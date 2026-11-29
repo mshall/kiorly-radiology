@@ -1,0 +1,98 @@
+import { createServer } from "node:http";
+import type { IncomingMessage, Server, ServerResponse } from "node:http";
+import { DomainError } from "@kiorly/radiology-domain";
+import type { App } from "./app.ts";
+import type { TokenService, Principal } from "./auth.ts";
+
+const STATUS: Record<string, number> = {
+  UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
+  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
+};
+const status = (e: unknown) => (e instanceof DomainError ? STATUS[e.code] ?? 422 : 500);
+
+/** Fixed-window limiter for the unauthenticated verify endpoint (per client key). */
+export class RateLimiter {
+  private hits = new Map<string, { n: number; reset: number }>();
+  private readonly max: number; private readonly windowMs: number;
+  constructor(max: number, windowMs: number) { this.max = max; this.windowMs = windowMs; }
+  allow(key: string, now = Date.now()): boolean { const h = this.hits.get(key); if (!h || h.reset <= now) { this.hits.set(key, { n: 1, reset: now + this.windowMs }); return true; } h.n++; return h.n <= this.max; }
+}
+
+type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
+interface Route { method: string; re: RegExp; auth: boolean; h: Handler }
+
+export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter } = {}): Server {
+  const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
+  const routes: Route[] = [];
+  const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
+  const B = (x: any, k: string) => x?.[k];
+
+  add("POST", "/v1/admin/organizations", ({ p, body }) => app.provisionOrganization(p, body));
+  add("POST", "/v1/branches", ({ p, body }) => app.addBranch(p, body));
+  add("POST", "/v1/departments", ({ p, body }) => app.addDepartment(p, body));
+  add("POST", "/v1/services", ({ p, body }) => app.addService(p, body));
+  add("POST", "/v1/equipment", ({ p, body }) => app.addEquipment(p, body));
+  add("POST", "/v1/equipment/:id/breakdown", ({ p, params, body }) => app.reportBreakdown(p, params[0]!, B(body, "reason")));
+  add("PUT", "/v1/config/:key", ({ p, params, body }) => app.setConfig(p, params[0] as any, body.value, body.reason));
+  add("POST", "/v1/config/:key/rollback", ({ p, params, body }) => app.rollbackConfig(p, params[0] as any, body.toVersion, body.reason));
+  add("GET", "/v1/config/:key/history", ({ p, params }) => app.configHistory(p, params[0] as any));
+  add("POST", "/v1/mode", ({ p, body }) => app.operatingMode(p, body));
+  add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
+  add("POST", "/v1/patients", ({ p, body }) => app.registerPatient(p, body));
+  add("POST", "/v1/referrals", ({ p, body }) => app.issueDigitalReferral(p, body));
+  add("POST", "/v1/referrals/paper", ({ p, body }) => app.receivePaper(p, body));
+  add("POST", "/v1/referrals/claim", ({ p, body }) => app.claim(p, body));
+  add("POST", "/v1/referrals/:id/confirm", ({ p, params, body }) => app.confirmPaper(p, params[0]!, body.method));
+  add("POST", "/v1/referrals/:id/cancel", ({ p, params, body }) => app.cancelDigitalReferral(p, params[0]!, body.reason));
+  add("POST", "/v1/referrals/:id/amend", ({ p, params, body }) => app.amendDigitalReferral(p, params[0]!, body.changes, body.reason));
+  add("POST", "/v1/bookings", ({ p, body, headers }) => app.createBooking(p, { ...body, bookingId: body.bookingId ?? (headers["idempotency-key"] as string | undefined) }));
+  add("POST", "/v1/bookings/:id/pay", ({ p, params, body, headers }) => app.pay(p, params[0]!, body.how, (headers["idempotency-key"] as string) ?? `${params[0]}:pay`));
+  add("POST", "/v1/bookings/:id/:event", ({ p, params, headers }) => app.bookingEvent(p, params[0]!, params[1]!.replace(/-/g, "_") as any, (headers["idempotency-key"] as string) ?? `${params[0]}:${params[1]}`));
+  add("POST", "/v1/exams", ({ p, body }) => app.createExam(p, body.bookingId));
+  add("POST", "/v1/exams/:id/identity", ({ p, params, body }) => app.confirmIdentity(p, params[0]!, body.proof));
+  add("POST", "/v1/exams/:id/screen", ({ p, params, body }) => app.screen(p, params[0]!, body.answers, body.decision));
+  add("POST", "/v1/exams/:id/schedule", ({ p, params, body }) => app.scheduleOnEquipment(p, params[0]!, body.equipmentId));
+  add("POST", "/v1/exams/:id/start", ({ p, params }) => app.startExam(p, params[0]!));
+  add("POST", "/v1/exams/:id/acquisition", ({ p, params, body }) => app.completeAcquisition(p, params[0]!, body.outcome));
+  add("POST", "/v1/exams/:id/qc", ({ p, params, body }) => app.qualityControl(p, params[0]!, !!body.pass));
+  add("POST", "/v1/exams/:id/upload", ({ p, params, body }) => app.manualUpload(p, params[0]!, { bytes: Buffer.from(body.base64, "base64"), declaredSha256: body.sha256 }));
+  add("POST", "/v1/exams/:id/image-access", ({ p, params }) => app.issueImageAccess(p, params[0]!));
+  add("POST", "/v1/exams/:id/report", ({ p, params, body }) => app.assignReport(p, params[0]!, body.radiologistId));
+  add("PUT", "/v1/reports/:id/draft", ({ p, params, body }) => app.saveReportDraft(p, params[0]!, body.content, !!body.aiAssisted));
+  add("POST", "/v1/reports/:id/sign", ({ p, params }) => app.signReport(p, params[0]!));
+  add("POST", "/v1/reports/:id/release", ({ p, params }) => app.releaseReport(p, params[0]!));
+  add("POST", "/v1/reports/:id/amend", ({ p, params, body }) => app.amendReport(p, params[0]!, body.kind, body.reason));
+  add("GET", "/v1/reports/:id", ({ p, params }) => app.getReport(p, params[0]!));
+  add("POST", "/v1/reports/:id/critical", ({ p, params, body }) => app.raiseCritical(p, params[0]!, body));
+  add("POST", "/v1/critical/:id/acknowledge", ({ p, params }) => app.acknowledgeCritical(p, params[0]!));
+  add("GET", "/v1/worklists/:kind", ({ p, params }) => app.worklist(p, params[0]!.toUpperCase() as any));
+  add("GET", "/v1/me/reports", ({ p }) => app.patientReports(p));
+  add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
+  add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));
+  // public: uniform answer, rate limited
+  add("POST", "/v1/public/verify", async ({ body, headers }) => {
+    if (!limiter.allow(String(headers["x-forwarded-for"] ?? "local"))) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return app.verifyPublic(String(body?.reference ?? ""));
+  }, false);
+  add("GET", "/healthz", async () => ({ ok: true }), false);
+
+  const send = (res: ServerResponse, code: number, payload: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(payload)); };
+  return createServer(async (req, res) => {
+    try {
+      const url = new URL(req.url ?? "/", "http://x");
+      const route = routes.find((r) => r.method === req.method && r.re.test(url.pathname));
+      if (!route) return send(res, 404, { error: "NOT_FOUND" });
+      const chunks: Buffer[] = []; let size = 0;
+      for await (const ch of req) { size += (ch as Buffer).length; if (size > 600 * 1024 * 1024) return send(res, 413, { error: "TOO_LARGE" }); chunks.push(ch as Buffer); }
+      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
+      const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
+      const out = await route.h({ p, body, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
+      send(res, 200, out);
+    } catch (e) {
+      const code = e instanceof DomainError && e.code === "RATE_LIMITED" ? 429 : status(e);
+      // never leak internals; domain codes are safe, everything else is opaque
+      send(res, code, e instanceof DomainError ? { error: e.code, message: e.message, ...((e as any).blockers ? { blockers: (e as any).blockers } : {}) } : { error: "INTERNAL" });
+      if (code === 500) console.error(e);
+    }
+  });
+}

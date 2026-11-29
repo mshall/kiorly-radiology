@@ -14,6 +14,7 @@ export const radiologyManifest: VerticalManifest = {
   permissions: [
     { key: "radiology.view", description: "View radiology records in own scope" },
     { key: "radiology.register", description: "Register patients and book examinations (reception)" },
+    { key: "radiology.referral.issue", description: "Issue digital imaging referrals (verified referring professionals)" },
     { key: "radiology.screen", description: "Record clinical safety screening decisions" },
     { key: "radiology.acquire", description: "Perform and record acquisition (radiographer)" },
     { key: "radiology.report", description: "Draft reports (radiologist)" },

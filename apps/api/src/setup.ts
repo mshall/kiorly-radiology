@@ -1,0 +1,179 @@
+import { createHash, randomUUID } from "node:crypto";
+import { DomainError, radiologyManifest } from "@kiorly/radiology-domain";
+import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
+import type { OperatingContext, OrganizationType, KiorexConnectivity } from "@kiorly/vertical-framework";
+import { audit } from "./db.ts";
+import type { Tx } from "./db.ts";
+import { requirePermission, requireRole } from "./auth.ts";
+import type { Principal } from "./auth.ts";
+import type { Deps } from "./deps.ts";
+
+const sha = (s: string) => createHash("sha256").update(s).digest("hex");
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules"] as const;
+type ConfigKey = (typeof CONFIG_KEYS)[number];
+
+export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
+  const r = await c.query("select value from config_versions where org_id=$1 and key=$2 order by version desc limit 1", [orgId, key]);
+  return r.rowCount ? (r.rows[0].value as T) : fallback;
+}
+
+export function setupApi(d: Deps) {
+  const { db } = d;
+
+  /** Kiorly staff provisioning of a tenant. Entitlements start empty: nothing is on until explicitly granted. */
+  async function provisionOrganization(p: Principal, i: { id: string; name: string; orgCode: string; structure: OrganizationType; kiorex: KiorexConnectivity; hostVerticals?: string[]; country?: string }) {
+    requireRole(p, "KIORLY_ADMIN");
+    return db.system(async (c) => {
+      await c.query("insert into organizations(id,name,org_code,structure,kiorex,host_verticals,country) values($1,$2,$3,$4,$5,$6,$7)", [i.id, i.name, i.orgCode, i.structure, i.kiorex, i.hostVerticals ?? [], i.country ?? "EG"]);
+      await audit(c, i.id, p.userId, "ORG_PROVISIONED", "organization", i.id, { structure: i.structure, kiorex: i.kiorex });
+      return { id: i.id };
+    });
+  }
+
+  async function addBranch(p: Principal, i: { id: string; name: string }) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => { await c.query("insert into branches(id,org_id,name) values($1,$2,$3)", [i.id, p.orgId, i.name]); await audit(c, p.orgId, p.userId, "BRANCH_ADDED", "branch", i.id); return i; });
+  }
+  async function addDepartment(p: Principal, i: { id: string; branchId: string; type: string; name: string }) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => {
+      if (!radiologyManifest.departmentTypes.includes(i.type)) throw new DomainError("UNSUPPORTED_DEPARTMENT_TYPE", i.type);
+      const b = await c.query("select 1 from branches where id=$1", [i.branchId]); if (!b.rowCount) throw new DomainError("NOT_FOUND", "branch");
+      await c.query("insert into departments(id,org_id,branch_id,type,name) values($1,$2,$3,$4,$5)", [i.id, p.orgId, i.branchId, i.type, i.name]);
+      await audit(c, p.orgId, p.userId, "DEPARTMENT_ADDED", "department", i.id); return i;
+    });
+  }
+  async function addService(p: Principal, i: { id: string; departmentId: string; modality: string; code: string; nameEn: string; nameAr?: string; priceMinor: number }) {
+    requirePermission(p, "radiology.admin", i.departmentId);
+    return db.tenant(p.orgId, async (c) => {
+      const dep = await c.query("select 1 from departments where id=$1", [i.departmentId]); if (!dep.rowCount) throw new DomainError("NOT_FOUND", "department");
+      await c.query("insert into services(id,org_id,department_id,modality,code,name_en,name_ar,price_minor) values($1,$2,$3,$4,$5,$6,$7,$8)", [i.id, p.orgId, i.departmentId, i.modality, i.code, i.nameEn, i.nameAr ?? "", i.priceMinor]);
+      await audit(c, p.orgId, p.userId, "SERVICE_ADDED", "service", i.id); return i;
+    });
+  }
+  async function addEquipment(p: Principal, i: { id: string; branchId: string; name: string; modalities: string[]; requiredQualification?: string; turnaroundMinutes?: number }) {
+    requirePermission(p, "radiology.equipment.manage");
+    return db.tenant(p.orgId, async (c) => {
+      await c.query("insert into equipment(id,org_id,branch_id,name,modalities,required_qualification,turnaround_minutes) values($1,$2,$3,$4,$5,$6,$7)", [i.id, p.orgId, i.branchId, i.name, i.modalities, i.requiredQualification ?? null, i.turnaroundMinutes ?? 10]);
+      await audit(c, p.orgId, p.userId, "EQUIPMENT_ADDED", "equipment", i.id); return i;
+    });
+  }
+
+  /**
+   * Versioned configuration. Safety rules that ordinary configuration cannot bypass:
+   * - entitlements are granted only by a Kiorly admin (an org cannot grant itself a paid or locked capability);
+   * - a launch-locked flag turns on only with gate evidence (ADR-024); the clinical-AI flag also needs the manifest's DISABLED default lifted by an AI gate reference;
+   * - release policy and retention are validated; retention below the 10-year floor is refused (founder default).
+   */
+  async function setConfig(p: Principal, key: ConfigKey, value: unknown, reason: string) {
+    if (!CONFIG_KEYS.includes(key)) throw new DomainError("UNKNOWN_CONFIG_KEY", key);
+    if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "configuration changes need a reason");
+    if (key === "entitlements" || key === "walk_in_modalities") requireRole(p, "KIORLY_ADMIN"); else requirePermission(p, "radiology.admin");
+    validateConfig(key, value, p);
+    return db.tenant(p.orgId, async (c) => {
+      const cur = await c.query("select coalesce(max(version),0) v from config_versions where org_id=$1 and key=$2", [p.orgId, key]);
+      const version = (cur.rows[0].v as number) + 1;
+      await c.query("insert into config_versions(org_id,key,version,value,created_by,reason) values($1,$2,$3,$4,$5,$6)", [p.orgId, key, version, JSON.stringify(value), p.userId, reason]);
+      await audit(c, p.orgId, p.userId, "CONFIG_CHANGED", "config", key, { version, reason });
+      return { key, version };
+    });
+  }
+  function validateConfig(key: ConfigKey, value: unknown, p: Principal) {
+    const v = value as Record<string, unknown>;
+    if (key === "entitlements") {
+      const valid = new Set(radiologyManifest.entitlements.map((e) => e.key));
+      if (!Array.isArray(value) || value.some((x) => !valid.has(x as string))) throw new DomainError("INVALID_CONFIG", "unknown entitlement");
+    } else if (key === "flags") {
+      const defs = new Map(radiologyManifest.featureFlags.map((f) => [f.key, f]));
+      const enabled = (v?.enabled ?? []) as string[]; const evidence = (v?.gateEvidence ?? {}) as Record<string, string>;
+      for (const f of enabled) {
+        const def = defs.get(f); if (!def) throw new DomainError("INVALID_CONFIG", `unknown flag ${f}`);
+        if (def.launchLocked && !evidence[f]?.trim()) throw new DomainError("LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE", `${f} needs gate evidence`);
+      }
+    } else if (key === "release_policy") {
+      if (typeof v?.releaseRequiresPayment !== "boolean" || typeof v?.peerReviewRequired !== "boolean") throw new DomainError("INVALID_CONFIG", "release policy needs two booleans");
+    } else if (key === "retention") {
+      if (typeof v?.imageRetentionYears !== "number" || v.imageRetentionYears < 10) throw new DomainError("RETENTION_BELOW_FLOOR", "retention floor is 10 years");
+    } else if (key === "walk_in_modalities") {
+      // country policy, not an organisation choice (FD-R03): role enforced in setConfig
+      if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
+    } else if (key === "screening_rules") {
+      if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    }
+  }
+  async function rollbackConfig(p: Principal, key: ConfigKey, toVersion: number, reason: string) {
+    requirePermission(p, "radiology.admin");
+    if (key === "entitlements") requireRole(p, "KIORLY_ADMIN");
+    const old = await db.tenant(p.orgId, async (c) => (await c.query("select value from config_versions where org_id=$1 and key=$2 and version=$3", [p.orgId, key, toVersion])).rows[0]);
+    if (!old) throw new DomainError("NOT_FOUND", "config version");
+    return setConfig(p, key, old.value, `rollback to v${toVersion}: ${reason}`);
+  }
+  async function configHistory(p: Principal, key: ConfigKey) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => (await c.query("select version,value,created_by,reason,created_at from config_versions where org_id=$1 and key=$2 order by version", [p.orgId, key])).rows);
+  }
+
+  async function loadContext(c: Tx, p: Principal, scope: { branchId: string; departmentId: string; serviceId?: string }): Promise<OperatingContext> {
+    const org = (await c.query("select * from organizations where id=$1", [p.orgId])).rows[0];
+    if (!org) throw new DomainError("NOT_FOUND", "organization");
+    const br = (await c.query("select marketplace_enabled from branches where id=$1", [scope.branchId])).rows[0];
+    const dep = (await c.query("select marketplace_enabled from departments where id=$1", [scope.departmentId])).rows[0];
+    const svc = scope.serviceId ? (await c.query("select marketplace_enabled from services where id=$1", [scope.serviceId])).rows[0] : { marketplace_enabled: true };
+    if (!br || !dep || !svc) throw new DomainError("NOT_FOUND", "scope");
+    const ent = await getConfig<string[]>(c, p.orgId, "entitlements", []);
+    const flags = await getConfig<{ enabled?: string[] }>(c, p.orgId, "flags", {});
+    return {
+      structure: org.structure, kiorex: org.kiorex, country: org.country, grantedEntitlements: ent, enabledFlags: flags.enabled ?? [],
+      hostOrganizationVerticals: org.host_verticals,
+      marketplaceSwitches: { organization: org.marketplace_enabled, branch: br.marketplace_enabled, department: dep.marketplace_enabled, service: svc.marketplace_enabled },
+      kiorexReachable: true,
+    };
+  }
+
+  /** Effective capabilities and marketplace decision for a scope, resolved by the framework (one code path for all four modes). */
+  async function operatingMode(p: Principal, scope: { branchId: string; departmentId: string; serviceId?: string }) {
+    requirePermission(p, "radiology.view", scope.departmentId);
+    return db.tenant(p.orgId, async (c) => {
+      const ctx = await loadContext(c, p, scope);
+      return { mode: resolveOperatingMode(radiologyManifest, ctx), marketplace: marketplaceDecision(radiologyManifest, ctx) };
+    });
+  }
+
+  type Level = "organization" | "branch" | "department" | "service";
+  /** Switch marketplace connectivity at any level without redeploy. Disabling never cancels or deletes in-flight work. */
+  async function setMarketplaceSwitch(p: Principal, level: Level, id: string, enabled: boolean, reason: string) {
+    requirePermission(p, "radiology.admin");
+    if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "reason required");
+    const table = { organization: "organizations", branch: "branches", department: "departments", service: "services" }[level];
+    return db.tenant(p.orgId, async (c) => {
+      const r = await c.query(`update ${table} set marketplace_enabled=$2 where id=$1`, [id, enabled]);
+      if (!r.rowCount) throw new DomainError("NOT_FOUND", level);
+      const inflight = await c.query("select count(*)::int n from bookings where channel='KIOREX' and state in ('REQUESTED','CONFIRMED','CHECKED_IN')");
+      await audit(c, p.orgId, p.userId, enabled ? "MARKETPLACE_ENABLED" : "MARKETPLACE_DISABLED", level, id, { reason, inFlightKept: inflight.rows[0].n });
+      return { level, id, enabled, inFlightBookingsKept: inflight.rows[0].n as number };
+    });
+  }
+
+  // ---- Patients (radiology-local registry; integrated departments reuse the host organisation's registry through the Patient port) ----
+  const norm = (s: string) => s.replace(/[^0-9]/g, "");
+  async function registerPatient(p: Principal, i: { fullName: string; dob: string; phone: string; externalPatientKey?: string; confirmNotDuplicate?: string }) {
+    requirePermission(p, "radiology.register");
+    return db.tenant(p.orgId, async (c) => {
+      const org = (await c.query("select org_code from organizations where id=$1", [p.orgId])).rows[0];
+      const phoneHash = sha(`${org.org_code}:${norm(i.phone)}`);
+      const dup = (await c.query("select patient_key, full_name from patients where dob=$1 and phone_hash=$2", [i.dob, phoneHash])).rows;
+      if (dup.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone exists"), { candidates: dup.map((x) => x.patient_key) });
+      const key = i.externalPatientKey ?? `pk_${randomUUID()}`;
+      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash) values($1,$2,$3,$4,$5,$6)", [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash]);
+      await audit(c, p.orgId, p.userId, "PATIENT_REGISTERED", "patient", key, dup.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
+      return { patientKey: key, duplicateCandidates: dup.map((x) => x.patient_key as string) };
+    });
+  }
+
+  async function auditTrail(p: Principal) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => (await c.query("select action,entity,entity_id,actor,at from audit_log where org_id=$1 order by id", [p.orgId])).rows);
+  }
+
+  return { provisionOrganization, addBranch, addDepartment, addService, addEquipment, setConfig, rollbackConfig, configHistory, operatingMode, setMarketplaceSwitch, registerPatient, auditTrail, loadContext };
+}

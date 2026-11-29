@@ -30,8 +30,8 @@ export const bookingMachine: MachineDef<BookingState, BookingEvent> = {
 };
 
 /** Examination: the clinical and technical work on one ordered procedure. */
-export type ExamState = "AWAITING_SCREENING" | "SCREENING_HOLD" | "IDENTITY_HOLD" | "SCREENED" | "SCHEDULED_ON_EQUIPMENT" | "RESCHEDULE_REQUIRED" | "IN_PROGRESS" | "ACQUIRED" | "INCOMPLETE" | "TRANSFER_FAILED" | "IMAGES_RECEIVED" | "QC_PASSED" | "QC_FAILED" | "REPEAT_REQUIRED" | "REJECTED_BY_CLINICIAN" | "DUPLICATE" | "CANCELLED";
-export type ExamEvent = "hold_screening" | "clear_screening" | "flag_identity_mismatch" | "resolve_identity" | "schedule_equipment" | "equipment_breakdown" | "start" | "complete_acquisition" | "mark_incomplete" | "transfer_failed" | "retry_transfer" | "images_received" | "qc_pass" | "qc_fail" | "order_repeat" | "reject" | "mark_duplicate" | "cancel";
+export type ExamState = "AWAITING_SCREENING" | "SCREENING_HOLD" | "IDENTITY_HOLD" | "SCREENED" | "SCHEDULED_ON_EQUIPMENT" | "RESCHEDULE_REQUIRED" | "IN_PROGRESS" | "ACQUIRED" | "INCOMPLETE" | "TRANSFER_FAILED" | "STUDY_HOLD" | "IMAGES_RECEIVED" | "QC_PASSED" | "QC_FAILED" | "REPEAT_REQUIRED" | "REJECTED_BY_CLINICIAN" | "DUPLICATE" | "CANCELLED";
+export type ExamEvent = "hold_screening" | "clear_screening" | "flag_identity_mismatch" | "resolve_identity" | "schedule_equipment" | "equipment_breakdown" | "start" | "complete_acquisition" | "mark_incomplete" | "transfer_failed" | "retry_transfer" | "study_mismatch" | "resolve_study" | "images_received" | "qc_pass" | "qc_fail" | "order_repeat" | "reject" | "mark_duplicate" | "cancel";
 export const examMachine: MachineDef<ExamState, ExamEvent> = {
   name: "exam", initial: "AWAITING_SCREENING",
   terminal: ["QC_PASSED", "REJECTED_BY_CLINICIAN", "DUPLICATE", "CANCELLED"],
@@ -44,7 +44,8 @@ export const examMachine: MachineDef<ExamState, ExamEvent> = {
     RESCHEDULE_REQUIRED: { schedule_equipment: "SCHEDULED_ON_EQUIPMENT", cancel: "CANCELLED" },
     IN_PROGRESS: { complete_acquisition: "ACQUIRED", mark_incomplete: "INCOMPLETE", equipment_breakdown: "INCOMPLETE" },
     INCOMPLETE: { order_repeat: "REPEAT_REQUIRED", cancel: "CANCELLED" },
-    ACQUIRED: { images_received: "IMAGES_RECEIVED", transfer_failed: "TRANSFER_FAILED" },
+    ACQUIRED: { images_received: "IMAGES_RECEIVED", transfer_failed: "TRANSFER_FAILED", study_mismatch: "STUDY_HOLD" },
+    STUDY_HOLD: { resolve_study: "ACQUIRED", cancel: "CANCELLED" },
     TRANSFER_FAILED: { retry_transfer: "ACQUIRED", cancel: "CANCELLED" },
     IMAGES_RECEIVED: { qc_pass: "QC_PASSED", qc_fail: "QC_FAILED", mark_duplicate: "DUPLICATE" },
     QC_FAILED: { order_repeat: "REPEAT_REQUIRED", reject: "REJECTED_BY_CLINICIAN" },
