@@ -3,11 +3,16 @@
   "private": true,
   "version": "0.0.1",
   "description": "Kiorly Radiology Management (RM): Kiorly Vertical Framework (KVF) plus the Radiology domain core. Phase 0 slice 1: pure TypeScript, no database, no network.",
-  "workspaces": ["packages/*"],
-  "engines": { "node": ">=24" },
+  "workspaces": [
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
-    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain",
+    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain && npm run test:arch",
     "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain",
-    "scaffold": "node packages/vertical-framework/scripts/scaffold.ts"
+    "scaffold": "node packages/vertical-framework/scripts/scaffold.ts",
+    "test:arch": "node --test \"test/*.test.ts\""
   }
 }
