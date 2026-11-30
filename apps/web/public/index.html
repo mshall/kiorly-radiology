@@ -10,7 +10,7 @@
   <h1 data-i="title">Kiorly Radiology</h1>
   <span class="badge" data-i="notDiag">Preview image viewer: not for diagnostic use</span>
   <span class="spacer"></span>
-  <button id="lang" type="button" aria-label="Language">العربية</button>
+  <button id="lang" type="button" lang="ar">العربية</button>
 </header>
 <main>
   <section aria-labelledby="auth-h"><h2 id="auth-h" data-i="signin">Session</h2>
@@ -25,6 +25,7 @@
     <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
     <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Radiologist</button>
     <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
+    <button role="tab" data-tab="integrations" data-i="integrations" aria-selected="false">Integrations</button>
   </nav>
   <section id="reception" class="panel">
     <h2 data-i="newBooking">New booking</h2>
@@ -72,6 +73,59 @@
   <section id="admin" class="panel" hidden><h2 data-i="config">Configuration (versioned, audited)</h2>
     <form data-act="config"><label>Key <input name="key" required></label><label>Value (JSON) <textarea name="value" rows="3" required>{}</textarea></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
     <form data-act="switch"><label>Level <select name="level"><option>organization</option><option>branch</option><option>department</option><option>service</option></select></label><label>ID <input name="id" required></label><label><input type="checkbox" name="enabled"> <span data-i="marketplaceOn">Marketplace listing on</span></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
+  </section>
+  <section id="integrations" class="panel" hidden>
+    <div class="row"><h2 data-i="integrations">Integrations</h2><span class="spacer"></span><button id="ixrefresh" type="button" data-i="refresh">Refresh</button></div>
+    <p id="ixmsg" role="status" aria-live="polite" class="hint"></p>
+
+    <h2 data-i="ixPacsTitle">PACS (DICOMweb)</h2>
+    <p class="hint" data-i="ixPacsHint">Connect this centre's image archive.</p>
+    <p id="ixpacsstatus" aria-live="polite"></p>
+    <form id="ixpacsform" data-act="ixpacs">
+      <label><span data-i="ixBaseUrl">DICOMweb address (HTTPS)</span> <input name="baseUrl" type="url" dir="ltr" autocomplete="off" required></label>
+      <label><span data-i="ixAuth">Authentication</span>
+        <select name="authType"><option value="basic" data-i="ixAuthBasic">Username and password</option><option value="bearer" data-i="ixAuthBearer">Bearer token</option><option value="none" data-i="ixAuthNone">None (local only)</option></select></label>
+      <label data-for="user"><span data-i="ixUserRef">Username secret</span> <input name="usernameRef" dir="ltr" autocomplete="off" placeholder="secret://pacs-user"></label>
+      <label data-for="secret"><span data-i="ixPassRef">Password secret</span> <input name="secretRef" dir="ltr" autocomplete="off" placeholder="secret://pacs-password"></label>
+      <label><span data-i="ixCaRef">Server certificate authority secret (optional)</span> <input name="caRef" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="ixCertRef">Client certificate secret (optional)</span> <input name="clientCertRef" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="ixKeyRef">Client key secret (optional)</span> <input name="clientKeyRef" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="ixTimeout">Timeout (milliseconds)</span> <input name="timeoutMs" type="number" min="500" max="120000" inputmode="numeric" dir="ltr"></label>
+      <label><span data-i="ixViewer">Viewer address template</span> <input name="viewer" type="text" dir="ltr" autocomplete="off"></label>
+      <label class="check"><input type="checkbox" name="autoAttach"> <span data-i="ixAutoAttach">Attach released reports to the archive automatically</span></label>
+      <label class="check"><input type="checkbox" name="enabled"> <span data-i="ixEnable">Enable this connection</span></label>
+      <div class="row"><button type="submit" data-i="ixSave">Save</button> <button type="button" id="ixtest" data-i="ixTest">Test connection</button></div>
+    </form>
+    <form id="ixpacsoffform"><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="ixDisable">Disable</button></form>
+
+    <h3 data-i="ixSecrets">Secrets (write-only)</h3>
+    <p class="hint" data-i="ixSecretHint">A value can be replaced but never read back.</p>
+    <form id="ixsecretform"><label><span data-i="ixSecretName">Secret name</span> <input name="name" dir="ltr" autocomplete="off" pattern="[a-z0-9][a-z0-9._\-]{0,62}" required></label>
+      <label><span data-i="ixSecretValue">Secret value</span> <input name="value" type="password" autocomplete="new-password" spellcheck="false" required></label>
+      <button type="submit" data-i="ixSecretStore">Store secret</button></form>
+    <ul id="ixsecrets" class="list" aria-live="polite"></ul>
+
+    <h3 data-i="ixStudyTools">Study, viewer and report</h3>
+    <form id="ixstudyform"><label><span data-i="ixExamId">Examination ID</span> <input name="examId" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="ixReportId">Report ID</span> <input name="reportId" dir="ltr" autocomplete="off"></label>
+      <div class="row"><button type="button" data-act3="sync" data-i="ixSync">Find study in the archive</button> <button type="button" data-act3="study" data-i="ixStudy">Study status</button> <button type="button" data-act3="viewer" data-i="ixLaunch">Open viewer</button> <button type="button" data-act3="attach" data-i="ixAttach">Attach report to archive</button></div>
+      <p class="hint" data-i="ixViewerNote">The viewer is a preview, not for diagnostic use.</p></form>
+    <h3 data-i="ixAttachments">Report attach-back queue</h3>
+    <ul id="ixattach" class="list" aria-live="polite"></ul>
+
+    <h2 data-i="ixDriveTitle">Google Drive export</h2>
+    <p class="hint" data-i="ixDriveHint">Send released reports and images to a folder in your own Google Drive.</p>
+    <p id="ixdrivestatus" aria-live="polite"></p>
+    <div id="ixconsentblock"><h3 data-i="ixConsentTitle">Consent</h3>
+      <p data-i="ixConsentText">I confirm that I am authorised to share this centre's reports and images with the Google Drive account I sign in with.</p>
+      <label class="check"><input type="checkbox" id="ixconsent"> <span data-i="ixConsentCheck">I have read and agree</span></label>
+      <button type="button" id="ixconnect" disabled data-i="ixConnect">Connect Google Drive</button></div>
+    <div id="ixdrivesettings" hidden><label class="check"><input type="checkbox" id="ixauto"> <span data-i="ixAutoExport">Export each released report automatically</span></label></div>
+    <form id="ixdriveexportform" hidden><label><span data-i="ixSourceId">Report ID or examination ID</span> <input name="sourceId" dir="ltr" autocomplete="off"></label>
+      <div class="row"><button type="button" data-act4="report" data-i="ixExportReport">Export report</button> <button type="button" data-act4="study" data-i="ixExportImages">Export images</button></div></form>
+    <form id="ixdriveoffform" hidden><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="ixDisconnect">Disconnect and revoke access</button></form>
+    <h3 data-i="ixExports">Exports</h3>
+    <ul id="ixexports" class="list" aria-live="polite"></ul>
   </section>
   <section aria-live="polite"><h2 data-i="result">Last result</h2><pre id="out" tabindex="0"></pre></section>
 </main>

@@ -1,3 +1,4 @@
+import { initIntegrations } from "./integrations.js";
 // Presentation only: every rule lives in the API. All server text is written with textContent only.
 const T = {
   en: { title: "Kiorly Radiology", notDiag: "Preview image viewer: not for diagnostic use", signin: "Session", token: "Access token", save: "Use token", reception: "Reception", tech: "Technician", rad: "Radiologist", admin: "Configuration",
@@ -51,6 +52,52 @@ Object.assign(T.ar, {
   e_PATIENT_ALREADY_EXISTS: "يوجد مريض مطابق مسجل بالفعل. اربط ذلك المريض بدلًا من إنشاء سجل جديد.", e_DUPLICATE_SUSPECTED: "يوجد مريض بنفس تاريخ الميلاد والهاتف. راجع القائمة أعلاه.",
   e_NATIONAL_ID_INVALID: "الرقم القومي غير صالح.", e_FORBIDDEN: "ليس لديك صلاحية لهذا الإجراء.", e_UNAUTHENTICATED: "أدخل رمز دخول صالحًا أولًا.", e_DOB_INVALID: "أدخل تاريخ ميلاد صحيحًا.",
 });
+Object.assign(T.en, {
+  integrations: "Integrations", ixPacsTitle: "PACS (DICOMweb)", ixPacsHint: "Connect this centre's image archive. Passwords and keys are never typed here. Store them once as secrets below and refer to them by name, for example secret://pacs-password.",
+  ixFlagOn: "Feature on", ixFlagOff: "Feature off", ixFlagOffHint: "This feature is switched off for your organisation. Ask Kiorly to enable it.", ixNotConfigured: "Not configured", ixEnabled: "Enabled", ixDisabled: "Disabled",
+  ixLastTest: "Last test", ixOk: "OK", ixFailed: "Failed", ixBaseUrl: "DICOMweb address (HTTPS)", ixAuth: "Authentication", ixAuthBasic: "Username and password", ixAuthBearer: "Bearer token", ixAuthNone: "None (local only)",
+  ixUserRef: "Username secret", ixPassRef: "Password secret", ixTokenRef: "Token secret", ixCaRef: "Server certificate authority secret (optional)", ixCertRef: "Client certificate secret (optional)", ixKeyRef: "Client key secret (optional)",
+  ixTimeout: "Timeout (milliseconds)", ixViewer: "Viewer address template", ixAutoAttach: "Attach released reports to the archive automatically", ixEnable: "Enable this connection", ixSave: "Save", ixTest: "Test connection", ixDisable: "Disable",
+  ixSecrets: "Secrets (write-only)", ixSecretHint: "A value can be replaced but never read back.", ixSecretName: "Secret name", ixSecretValue: "Secret value", ixSecretStore: "Store secret", ixSecretNone: "No secrets stored.", ixSecretStored: "Stored as", ixDelete: "Delete",
+  ixStudyTools: "Study, viewer and report", ixExamId: "Examination ID", ixReportId: "Report ID", ixSync: "Find study in the archive", ixStudy: "Study status", ixLaunch: "Open viewer", ixAttach: "Attach report to archive",
+  ixViewerNote: "The viewer is a preview, not for diagnostic use.", ixAttachments: "Report attach-back queue", ixRetry: "Retry", ixNone: "Nothing here yet.", ixSaved: "Saved", ixDone: "Done",
+  ixa_PENDING: "Waiting", ixa_DONE: "Attached", ixa_FAILED: "Retrying", ixa_DEAD: "Needs attention", ixa_CANCELLED: "Cancelled",
+  ixDriveTitle: "Google Drive export", ixDriveHint: "Send released reports and images to a folder in your own Google Drive. Kiorly can only see the files it creates there.", ixDriveOff: "Google Drive is not configured on this server yet.", ixTestMode: "TEST MODE. No real Google account is used.",
+  ixConsentTitle: "Consent", ixConsentText: "I confirm that I am authorised to share this centre's patient reports and images with the Google Drive account I sign in with. I understand that Kiorly creates its own folder there, that exported files stay in my Drive if I disconnect, and that I can disconnect at any time.",
+  ixConsentCheck: "I have read and agree", ixConsentGiven: "Consent recorded", ixConnect: "Connect Google Drive", ixConnected: "Google Drive connected.", ixDisconnect: "Disconnect and revoke access", ixDisconnected: "Disconnected. Nothing more will be sent.",
+  ixFolder: "Folder", ixAutoExport: "Export each released report automatically", ixSourceId: "Report ID or examination ID", ixExportReport: "Export report", ixExportImages: "Export images", ixQueued: "Queued.", ixExports: "Exports",
+  ixds_NOT_CONNECTED: "Not connected", ixds_CONNECTED: "Connected", ixds_DISABLED: "Disconnected", ixds_AUTH_LOST: "Connection lost. Connect again",
+  ixe_PENDING: "Waiting", ixe_UPLOADING: "Uploading", ixe_FAILED: "Retrying", ixe_DONE: "Done", ixe_DEAD: "Needs attention", ixe_CANCELLED: "Cancelled",
+  e_FEATURE_DISABLED: "This feature is switched off for your organisation.", e_SECRET_REF_INVALID: "Use a secret reference such as secret://name, never the value itself.", e_SECRET_NOT_FOUND: "A referenced secret does not exist yet. Store it first.",
+  e_SECRETS_NOT_CONFIGURED: "The secret store is not configured on this server.", e_PACS_CONFIG: "The connection settings are not acceptable (HTTPS, host and references are checked).", e_PACS_AUTH: "The archive rejected the credentials.",
+  e_PACS_TIMEOUT: "The archive did not answer in time.", e_PACS_TLS: "The archive's certificate is not trusted.", e_PACS_UNAVAILABLE: "The archive cannot be reached.", e_PACS_NOT_FOUND: "Not found in the archive.", e_PACS_REJECTED: "The archive refused the request.",
+  e_DRIVE_NOT_CONFIGURED: "Google Drive is not configured on this server yet.", e_DRIVE_NOT_CONNECTED: "Google Drive is not connected.", e_CONSENT_REQUIRED: "Tick the consent box to continue.", e_NO_STUDY: "There is no matched study for this examination yet.",
+  e_REPORT_NOT_RELEASED: "Only released reports can be sent.", e_VIEWER_NOT_CONFIGURED: "No viewer address is configured.", e_REASON_REQUIRED: "A reason is required.", e_DRIVE_FORBIDDEN: "Google did not grant exactly the limited access that Kiorly asks for.",
+  e_DRIVE_QUOTA_EXCEEDED: "The Google Drive is full.", e_DRIVE_AUTH_REVOKED: "Google access was withdrawn. Connect again.", e_DRIVE_RATE_LIMITED: "Google asked us to slow down. It will retry.", e_DRIVE_TRANSIENT: "Google Drive could not be reached. It will retry.", e_DRIVE_CONSENT_DENIED: "Google access was not granted.", e_OAUTH_STATE_INVALID: "This sign-in link was already used or is not valid. Start again.", e_OAUTH_STATE_EXPIRED: "The sign-in took too long. Start again.",
+});
+Object.assign(T.ar, {
+  integrations: "التكاملات", ixPacsTitle: "نظام PACS (DICOMweb)", ixPacsHint: "اربط أرشيف صور المركز. لا تُكتب كلمات المرور والمفاتيح هنا. احفظها مرة واحدة كأسرار أدناه وأشِر إليها بالاسم، مثل secret://pacs-password.",
+  ixFlagOn: "الخدمة مفعّلة", ixFlagOff: "الخدمة متوقفة", ixFlagOffHint: "هذه الخدمة غير مفعّلة لمؤسستك. اطلب من كيورلي تفعيلها.", ixNotConfigured: "غير مضبوط", ixEnabled: "مفعّل", ixDisabled: "متوقف",
+  ixLastTest: "آخر اختبار", ixOk: "ناجح", ixFailed: "فشل", ixBaseUrl: "عنوان DICOMweb (‏HTTPS)", ixAuth: "المصادقة", ixAuthBasic: "اسم مستخدم وكلمة مرور", ixAuthBearer: "رمز وصول", ixAuthNone: "بدون (محلي فقط)",
+  ixUserRef: "سر اسم المستخدم", ixPassRef: "سر كلمة المرور", ixTokenRef: "سر الرمز", ixCaRef: "سر جهة إصدار شهادة الخادم (اختياري)", ixCertRef: "سر شهادة العميل (اختياري)", ixKeyRef: "سر مفتاح العميل (اختياري)",
+  ixTimeout: "المهلة (بالمللي ثانية)", ixViewer: "قالب عنوان العارض", ixAutoAttach: "إرفاق التقارير المعتمدة بالأرشيف تلقائيًا", ixEnable: "تفعيل هذا الاتصال", ixSave: "حفظ", ixTest: "اختبار الاتصال", ixDisable: "إيقاف",
+  ixSecrets: "الأسرار (للكتابة فقط)", ixSecretHint: "يمكن استبدال القيمة لكن لا يمكن قراءتها مرة أخرى.", ixSecretName: "اسم السر", ixSecretValue: "قيمة السر", ixSecretStore: "حفظ السر", ixSecretNone: "لا توجد أسرار محفوظة.", ixSecretStored: "تم الحفظ باسم", ixDelete: "حذف",
+  ixStudyTools: "الدراسة والعارض والتقرير", ixExamId: "رقم الفحص", ixReportId: "رقم التقرير", ixSync: "البحث عن الدراسة في الأرشيف", ixStudy: "حالة الدراسة", ixLaunch: "فتح العارض", ixAttach: "إرفاق التقرير بالأرشيف",
+  ixViewerNote: "العارض للمعاينة فقط وغير مخصص للتشخيص.", ixAttachments: "قائمة إرفاق التقارير", ixRetry: "إعادة المحاولة", ixNone: "لا شيء هنا بعد.", ixSaved: "تم الحفظ", ixDone: "تم",
+  ixa_PENDING: "بالانتظار", ixa_DONE: "تم الإرفاق", ixa_FAILED: "إعادة المحاولة", ixa_DEAD: "يحتاج إلى تدخل", ixa_CANCELLED: "ملغى",
+  ixDriveTitle: "التصدير إلى جوجل درايف", ixDriveHint: "أرسل التقارير والصور المعتمدة إلى مجلد في حساب جوجل درايف الخاص بك. لا يرى كيورلي إلا الملفات التي ينشئها هناك.", ixDriveOff: "جوجل درايف غير مضبوط على هذا الخادم بعد.", ixTestMode: "وضع الاختبار. لا يُستخدم حساب جوجل حقيقي.",
+  ixConsentTitle: "الموافقة", ixConsentText: "أقرّ بأنني مخوّل بمشاركة تقارير وصور مرضى هذا المركز مع حساب جوجل درايف الذي أسجّل به الدخول. وأفهم أن كيورلي ينشئ مجلدًا خاصًا به هناك، وأن الملفات المصدّرة تبقى في حسابي إذا قطعت الاتصال، وأنني أستطيع قطع الاتصال في أي وقت.",
+  ixConsentCheck: "قرأت وأوافق", ixConsentGiven: "تم تسجيل الموافقة", ixConnect: "ربط جوجل درايف", ixConnected: "تم ربط جوجل درايف.", ixDisconnect: "قطع الاتصال وإلغاء الصلاحية", ixDisconnected: "تم قطع الاتصال. لن يُرسل شيء بعد الآن.",
+  ixFolder: "المجلد", ixAutoExport: "تصدير كل تقرير معتمد تلقائيًا", ixSourceId: "رقم التقرير أو رقم الفحص", ixExportReport: "تصدير التقرير", ixExportImages: "تصدير الصور", ixQueued: "أُضيف إلى القائمة.", ixExports: "عمليات التصدير",
+  ixds_NOT_CONNECTED: "غير مرتبط", ixds_CONNECTED: "مرتبط", ixds_DISABLED: "تم قطع الاتصال", ixds_AUTH_LOST: "انقطع الاتصال. اربط من جديد",
+  ixe_PENDING: "بالانتظار", ixe_UPLOADING: "جارٍ الرفع", ixe_FAILED: "إعادة المحاولة", ixe_DONE: "تم", ixe_DEAD: "يحتاج إلى تدخل", ixe_CANCELLED: "ملغى",
+  e_FEATURE_DISABLED: "هذه الخدمة غير مفعّلة لمؤسستك.", e_SECRET_REF_INVALID: "استخدم مرجع سر مثل secret://name وليس القيمة نفسها.", e_SECRET_NOT_FOUND: "أحد الأسرار المشار إليها غير موجود بعد. احفظه أولًا.",
+  e_SECRETS_NOT_CONFIGURED: "مخزن الأسرار غير مضبوط على هذا الخادم.", e_PACS_CONFIG: "إعدادات الاتصال غير مقبولة (يتم فحص HTTPS والمضيف والمراجع).", e_PACS_AUTH: "رفض الأرشيف بيانات الدخول.",
+  e_PACS_TIMEOUT: "لم يستجب الأرشيف في الوقت المحدد.", e_PACS_TLS: "شهادة الأرشيف غير موثوقة.", e_PACS_UNAVAILABLE: "تعذّر الوصول إلى الأرشيف.", e_PACS_NOT_FOUND: "غير موجود في الأرشيف.", e_PACS_REJECTED: "رفض الأرشيف الطلب.",
+  e_DRIVE_NOT_CONFIGURED: "جوجل درايف غير مضبوط على هذا الخادم بعد.", e_DRIVE_NOT_CONNECTED: "جوجل درايف غير مرتبط.", e_CONSENT_REQUIRED: "ضع علامة على مربع الموافقة للمتابعة.", e_NO_STUDY: "لا توجد دراسة مطابقة لهذا الفحص بعد.",
+  e_REPORT_NOT_RELEASED: "لا يمكن إرسال إلا التقارير المعتمدة.", e_VIEWER_NOT_CONFIGURED: "لم يتم ضبط عنوان للعارض.", e_REASON_REQUIRED: "السبب مطلوب.", e_DRIVE_FORBIDDEN: "لم تمنح جوجل الصلاحية المحدودة التي يطلبها كيورلي بالضبط.",
+  e_DRIVE_QUOTA_EXCEEDED: "مساحة جوجل درايف ممتلئة.", e_DRIVE_AUTH_REVOKED: "تم سحب صلاحية جوجل. اربط من جديد.", e_DRIVE_RATE_LIMITED: "طلبت جوجل التمهل. ستتم إعادة المحاولة.", e_DRIVE_TRANSIENT: "تعذّر الوصول إلى جوجل درايف. ستتم إعادة المحاولة.", e_DRIVE_CONSENT_DENIED: "لم يتم منح الوصول من جوجل.", e_OAUTH_STATE_INVALID: "رابط تسجيل الدخول هذا مستخدم من قبل أو غير صالح. ابدأ من جديد.", e_OAUTH_STATE_EXPIRED: "استغرق تسجيل الدخول وقتًا طويلًا. ابدأ من جديد.",
+});
 let lang = "en", token = "";
 try { token = sessionStorage.getItem("rm_token") ?? ""; } catch { /* storage may be blocked */ }
 const $ = (s, r = document) => r.querySelector(s);
@@ -60,7 +107,8 @@ const show = (v) => { out.textContent = typeof v === "string" ? v : JSON.stringi
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   for (const el of document.querySelectorAll("[data-i]")) { const t = T[lang][el.dataset.i]; if (t) el.textContent = t; }
-  $("#lang").textContent = lang === "ar" ? "English" : "العربية";
+  $("#lang").textContent = lang === "ar" ? "English" : "العربية"; $("#lang").lang = lang === "ar" ? "en" : "ar";
+  document.dispatchEvent(new CustomEvent("kx-lang"));
 }
 async function api(method, path, body, headers = {}) {
   const res = await fetch(path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}), ...headers }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -178,4 +226,5 @@ if ("BarcodeDetector" in window) {
     } catch { stop(); }
   });
 }
+initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang });
 applyLang(); if (token) $("#who").textContent = T[lang].ready;

@@ -20,4 +20,8 @@ npm run typecheck
 RM_MODE=simulated DATABASE_URL=... RM_TOKEN_SECRET=... RM_ATTESTATION_SECRET=... RM_IMAGE_SECRET=... npm start -w @kiorly/radiology-api   # local development only
 ```
 
-Safety statements: clinical AI is disabled; every integration is NOT_VALIDATED; PACS, Pay and notification adapters are simulators and the server refuses to start in any other mode; no UI, no deploy, no real device or clinical validation. Synthetic data only.
+Safety statements: clinical AI is disabled; every integration is NOT_VALIDATED; the deployment-default PACS, Pay and notification adapters are simulators and the server refuses to start in any other mode (a tenant can additionally enable its own DICOMweb PACS and Google Drive export behind launch-locked flags: see `_docs/radiology/RAD_PACS_DRIVE_INTEGRATION.md`); no deploy, no real device or clinical validation. Synthetic data only.
+
+
+## PACS (DICOMweb) and Google Drive (1 Dec 2026)
+Per-tenant DICOMweb archive (QIDO/WADO/STOW, TLS and mTLS, credentials by secret reference), viewer launch with a read-only proxy, report attach-back as DICOM SR, worklist builder and MPPS mapping; Google Drive export with consent, `drive.file`, resumable upload and disconnect. Local test PACS: `scripts/orthanc-test-env.sh up` (Orthanc in Docker, synthetic data). Drive test mode: `RM_DRIVE_MODE=mock`. Everything is off until the flags `radiology.pacs.dicomweb` and `radiology.drive_sync` are enabled for an organisation. Docs: `_docs/radiology/RAD_PACS_DRIVE_INTEGRATION.md`, ADR-098.

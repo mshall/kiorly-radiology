@@ -9,6 +9,7 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
+    "@kiorly/radiology-adapters": "*",
     "@kiorly/radiology-domain": "*",
     "@kiorly/vertical-framework": "*",
     "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",

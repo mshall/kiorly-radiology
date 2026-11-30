@@ -1,4 +1,8 @@
 import { HmacAttestor, SimulatedPacs } from "@kiorly/radiology-domain";
+import { MockDrive, GOOGLE_ENDPOINTS, DEFAULT_POLICY } from "@kiorly/radiology-adapters";
+import type { PacsLogger } from "@kiorly/radiology-adapters";
+import { pgSecretStore } from "./secret-store.ts";
+import type { DriveRuntime } from "./deps.ts";
 import { Db } from "./db.ts";
 import { TokenService } from "./auth.ts";
 import { buildApp } from "./app.ts";
@@ -14,11 +18,30 @@ await db.migrate();
 const tokens = new TokenService(env.RM_TOKEN_SECRET);
 const attestor = new HmacAttestor(env.RM_ATTESTATION_SECRET);
 const sim = { async confirmIdentity() { return false; }, async findDuplicates() { return []; } };
+const publicBaseUrl = (env.RM_PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ?? 4600}`).replace(/\/$/, "");
+// PACS and Drive integrations. Both are off per organisation until a feature flag is enabled with gate evidence; Drive is also off per deployment unless RM_DRIVE_MODE is mock or real.
+const secrets = env.RM_SECRETS_KEY ? pgSecretStore(db, env.RM_SECRETS_KEY) : undefined;
+const pacsLogger: PacsLogger = { event: (name, f) => console.log(JSON.stringify({ name, ...f })) }; // closed field set: op, status, code, ms. No PHI is representable.
+const pacsPolicy = { ...DEFAULT_POLICY, allowInsecureLoopback: env.RM_PACS_ALLOW_LOOPBACK_HTTP === "true", allowedHosts: env.RM_PACS_ALLOWED_HOSTS ? env.RM_PACS_ALLOWED_HOSTS.split(",").map((x) => x.trim()).filter(Boolean) : undefined };
+let drive: DriveRuntime | undefined;
+const driveMode = env.RM_DRIVE_MODE ?? "off";
+if (driveMode === "mock") {
+  // TEST MODE: an in-process mock Drive and OAuth server. Never reaches Google. Auto-consents so the flow can be clicked through locally.
+  const mock = new MockDrive(); const endpoints = await mock.start();
+  env.KX_SECRET_GOOGLE_CLIENT_ID ??= mock.clientId; env.KX_SECRET_GOOGLE_CLIENT_SECRET ??= mock.clientSecret;
+  drive = { mode: "mock", endpoints, redirectUri: `${publicBaseUrl}/v1/integrations/drive/callback`, clientIdRef: "env:KX_SECRET_GOOGLE_CLIENT_ID", clientSecretRef: "env:KX_SECRET_GOOGLE_CLIENT_SECRET" };
+} else if (driveMode === "real") {
+  // REAL MODE: the founder-provided OAuth client (KX_SECRET_GOOGLE_CLIENT_ID / KX_SECRET_GOOGLE_CLIENT_SECRET) and a registered redirect URI. Without them every connect attempt answers DRIVE_NOT_CONFIGURED.
+  drive = { mode: "real", endpoints: GOOGLE_ENDPOINTS, redirectUri: env.RM_DRIVE_REDIRECT_URI ?? `${publicBaseUrl}/v1/integrations/drive/callback`, clientIdRef: "env:KX_SECRET_GOOGLE_CLIENT_ID", clientSecretRef: "env:KX_SECRET_GOOGLE_CLIENT_SECRET" };
+} else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
+  secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
   db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env), pacs: new SimulatedPacs(), patients: sim,
   pay: { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: { async send() { return { delivered: false }; } },
 });
+// Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
+if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 buildServer(app, tokens).listen(Number(env.PORT ?? 4600), () => console.log("kiorly-radiology api (simulated adapters) listening"));
 
 /** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default) or real. Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */

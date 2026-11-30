@@ -5,12 +5,15 @@ import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
 import type { TokenService, Principal } from "./auth.ts";
+import { RawResponse } from "./pacs-integration.ts";
 
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
+  PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
+  DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
   PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
   NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 422, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
@@ -79,6 +82,33 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
   add("GET", "/v1/me/reports", ({ p }) => app.patientReports(p));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
   add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));
+  // PACS (DICOMweb) and Google Drive integrations (feature-flagged per organisation, audited)
+  add("PUT", "/v1/integrations/secrets/:name", ({ p, params, body }) => app.putSecret(p, params[0]!, String(body?.value ?? "")));
+  add("DELETE", "/v1/integrations/secrets/:name", ({ p, params }) => app.deleteSecret(p, params[0]!));
+  add("GET", "/v1/integrations/secrets", ({ p }) => app.listSecrets(p));
+  add("GET", "/v1/integrations/pacs", ({ p }) => app.getPacsConnection(p));
+  add("PUT", "/v1/integrations/pacs", ({ p, body }) => app.setPacsConnection(p, body));
+  add("POST", "/v1/integrations/pacs/test", ({ p }) => app.testPacsConnection(p));
+  add("POST", "/v1/integrations/pacs/disable", ({ p, body }) => app.disablePacsConnection(p, body?.reason));
+  add("GET", "/v1/integrations/pacs/attachments", ({ p }) => app.listPacsAttachments(p));
+  add("POST", "/v1/integrations/pacs/attachments/:id/:version/retry", ({ p, params }) => app.retryPacsAttachment(p, decodeURIComponent(params[0]!), Number(params[1])));
+  add("GET", "/v1/exams/:id/study", ({ p, params }) => app.studyLink(p, params[0]!));
+  add("POST", "/v1/exams/:id/pacs/sync", ({ p, params }) => app.syncStudy(p, params[0]!));
+  add("POST", "/v1/exams/:id/viewer-launch", ({ p, params }) => app.viewerLaunch(p, params[0]!));
+  add("POST", "/v1/reports/:id/attach-to-pacs", ({ p, params }) => app.attachReportToPacs(p, params[0]!));
+  add("GET", "/v1/dicomweb/(.+)", ({ params, query, headers }) => app.proxyDicomweb(headers.authorization?.replace(/^Bearer /, ""), "GET", "/" + params[0]!, query, typeof headers.accept === "string" ? headers.accept : undefined), false);
+  add("GET", "/v1/integrations/drive", ({ p }) => app.driveStatus(p));
+  add("POST", "/v1/integrations/drive/connect", ({ p, body }) => app.driveConnectStart(p, body));
+  add("GET", "/v1/integrations/drive/callback", async ({ query }) => {
+    try { await app.driveConnectCallback({ code: query.get("code") ?? undefined, state: query.get("state") ?? undefined, error: query.get("error") ?? undefined }); return new RawResponse(302, { location: "/app/?drive=connected" }, Buffer.alloc(0)); }
+    catch (e) { return new RawResponse(302, { location: `/app/?drive=error&code=${encodeURIComponent(e instanceof DomainError ? e.code : "INTERNAL")}` }, Buffer.alloc(0)); }
+  }, false);
+  add("POST", "/v1/integrations/drive/disable", ({ p, body }) => app.driveDisable(p, body?.reason));
+  add("PUT", "/v1/integrations/drive/settings", ({ p, body }) => app.driveSettings(p, body ?? {}));
+  add("GET", "/v1/integrations/drive/exports", ({ p }) => app.driveListExports(p));
+  add("POST", "/v1/integrations/drive/exports/:id/retry", ({ p, params }) => app.driveRetryExport(p, params[0]!));
+  add("POST", "/v1/reports/:id/drive-export", ({ p, params }) => app.driveExportReport(p, params[0]!));
+  add("POST", "/v1/exams/:id/drive-export", ({ p, params }) => app.driveExportStudy(p, params[0]!));
   // public: uniform answer, rate limited
   add("POST", "/v1/public/verify", async ({ body, headers }) => {
     if (!limiter.allow(String(headers["x-forwarded-for"] ?? "local"))) throw new DomainError("RATE_LIMITED", "too many attempts");
@@ -111,6 +141,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
       const out = await route.h({ p, body, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
+      if (out instanceof RawResponse) { res.writeHead(out.status, { "cache-control": "no-store", ...out.headers }); return void res.end(out.body); }
       send(res, 200, out);
     } catch (e) {
       const code = e instanceof DomainError && e.code === "RATE_LIMITED" ? 429 : status(e);

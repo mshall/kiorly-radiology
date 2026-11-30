@@ -1,7 +1,17 @@
 import type { Attestor, PacsAdapter, PatientPort, PayPort, NotificationPort } from "@kiorly/radiology-domain";
-import type { Db } from "./db.ts";
-import type { TokenService } from "./auth.ts";
+import type { SecretStore, PacsPolicy, PacsLogger, DriveEndpoints } from "@kiorly/radiology-adapters";
+import type { Db, Tx } from "./db.ts";
+import type { TokenService, Principal } from "./auth.ts";
 import type { KiorexPassportClient, PassportConn } from "./kiorex-passport.client.ts";
+
+/** Google Drive runtime. `mode: "mock"` talks to the in-process mock server (test mode); `real` needs the founder-provided OAuth client (secret references, never values). */
+export interface DriveRuntime {
+  mode: "mock" | "real";
+  endpoints: DriveEndpoints;
+  redirectUri: string;
+  clientIdRef: string; clientSecretRef: string;
+  chunkBytes?: number; fetch?: typeof fetch;
+}
 
 export interface Deps {
   db: Db; attestor: Attestor; pacs: PacsAdapter; patients: PatientPort; pay: PayPort; notify: NotificationPort;
@@ -10,4 +20,14 @@ export interface Deps {
   identityKey?: string;
   /** Kiorex Passport scan (provider side). Absent = the in-process mock (KIOREX_PASSPORT_MODE=mock is the default). `conn` returns the registered RADIOLOGY partner credentials for real mode. */
   passport?: { client: KiorexPassportClient; conn: () => PassportConn | null };
+  /** Secret store for PACS credentials and Drive tokens. Absent = the PACS and Drive integrations answer SECRETS_NOT_CONFIGURED (fail closed). */
+  secrets?: SecretStore;
+  pacsPolicy?: PacsPolicy; pacsLogger?: PacsLogger;
+  /** Google Drive export. Absent = off (DRIVE_NOT_CONFIGURED). */
+  drive?: DriveRuntime;
+  /** Public base URL of this API as seen by the viewer (for the DICOMweb proxy root returned at viewer launch). */
+  publicBaseUrl?: string;
+  /** Internal wiring (set by buildApp): per-tenant PACS and the release hook. Do not set from outside. */
+  pacsFor?: (orgId: string) => Promise<PacsAdapter>;
+  onReportReleased?: (c: Tx, p: Principal, r: { reportId: string; versionNo: number; examId: string }) => Promise<void>;
 }

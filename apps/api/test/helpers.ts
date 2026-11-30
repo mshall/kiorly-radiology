@@ -22,7 +22,7 @@ export interface World {
 }
 
 /** Fresh database per test file: dropped and recreated, migrated from the real migration files. */
-export async function createWorld(): Promise<World> {
+export async function createWorld(extra?: (db: Db) => Partial<import("../src/deps.ts").Deps>): Promise<World> {
   const admin = new pg.Client({ connectionString: ADMIN_URL }); await admin.connect();
   const name = `${TEST_DB}_${process.pid}_${Math.floor(Math.random() * 1e6)}`;
   await admin.query(`create database ${name}`); await admin.end();
@@ -37,7 +37,7 @@ export async function createWorld(): Promise<World> {
   const notify = { sent: [] as { key: string; to: string; channel: string }[], failChannels: new Set<string>(), failAll: false,
     async send(i: { idempotencyKey: string; recipientUserId: string; channel: string }) { if (notify.failAll || notify.failChannels.has(i.channel)) throw new Error("provider down"); notify.sent.push({ key: i.idempotencyKey, to: i.recipientUserId, channel: i.channel }); return { delivered: true }; } };
   const patients: PatientPort = { async confirmIdentity(key, proof) { return proof === `ok:${key}`; }, async findDuplicates() { return []; } };
-  const app = buildApp({ db, attestor, pacs, patients, pay, notify, tokens, imageSecret, now, identityKey: "synthetic-identity-key-0123456789" });
+  const app = buildApp({ db, attestor, pacs, patients, pay, notify, tokens, imageSecret, now, identityKey: "synthetic-identity-key-0123456789", ...(extra ? extra(db) : {}) });
   return { db, app, tokens, pacs, clock, now, pay, notify, patients, attestor, imageSecret, async close() { await db.close(); const a = new pg.Client({ connectionString: ADMIN_URL }); await a.connect(); await a.query(`drop database if exists ${name} with (force)`); await a.end(); } };
 }
 
@@ -84,7 +84,7 @@ export { integrity };
 export const slot = (hh: string, mm = "00", len = 30) => { const s = new Date(`2027-01-11T${hh}:${mm}:00.000Z`); return { start: s.toISOString(), end: new Date(s.getTime() + len * 60000).toISOString() }; };
 
 /** Runs one complete, valid clinical flow with the doctor's digital referral. Returns ids for further assertions. */
-export async function fullFlow(w: World, s: Site, o: { hh?: string } = {}) {
+export async function fullFlow(w: World, s: Site, o: { hh?: string; until?: "acquired" } = {}): Promise<any> {
   const clinic = `clinic_${s.orgId}`; const doc = who.doctor(clinic);
   await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLN", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" }).catch(() => undefined);
   const refId = `ref_${randomUUID().slice(0, 8)}`;
@@ -101,6 +101,7 @@ export async function fullFlow(w: World, s: Site, o: { hh?: string } = {}) {
   await w.app.scheduleOnEquipment(tech, ex.examId, s.ct);
   await w.app.startExam(tech, ex.examId);
   await w.app.completeAcquisition(tech, ex.examId, "COMPLETE");
+  if (o.until === "acquired") return { refId, bookingId: bk.bookingId, examId: ex.examId, recep, tech, rad };
   const bytesA = dicomLike("AAAA"); const study = `1.2.${randomUUID().slice(0, 6)}`;
   w.pacs.registerStudyPatient(study, s.patientKey);
   const ing = await w.app.ingestStudy(tech, ex.examId, { studyInstanceUid: study, seriesInstanceUid: `${study}.1`, instances: [{ sopInstanceUid: `${study}.1.1`, bytes: bytesA, declaredSha256: integrity(bytesA) }] });

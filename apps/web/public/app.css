@@ -23,3 +23,5 @@ h3{font-size:.95rem;margin:1rem 0 .4rem}video{max-width:100%;max-height:14rem;bo
 .sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [hidden]{display:none!important}
 @media (max-width:480px){main{padding:.75rem}}
+label.check{display:flex;gap:.5rem;align-items:center;color:var(--fg)}
+.cand .mono{overflow-wrap:anywhere}

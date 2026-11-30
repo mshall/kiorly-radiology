@@ -1,0 +1,280 @@
+import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
+import { DomainError, reconcileStudy, examMachine, sha256, verifySeal } from "@kiorly/radiology-domain";
+import type { PacsAdapter, ReportVersion } from "@kiorly/radiology-domain";
+import { DicomWebClient, DicomWebPacsAdapter, resolvePacsConnection, validatePacsConfig, buildViewerUrl, buildReportSr, DEFAULT_POLICY, isDicomUid, SECRET_NAME } from "@kiorly/radiology-adapters";
+import type { PacsConnectionConfig } from "@kiorly/radiology-adapters";
+import { audit, transitionRow } from "./db.ts";
+import type { Tx } from "./db.ts";
+import { emit } from "./outbox.ts";
+import { requirePermission } from "./auth.ts";
+import type { Principal } from "./auth.ts";
+import type { Deps } from "./deps.ts";
+
+type Row = Record<string, any>;
+export const FLAG_PACS = "radiology.pacs.dicomweb";
+export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean> {
+  const r = await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId]);
+  return ((r.rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? []).includes(key);
+}
+export const secretsOf = (d: Deps) => { if (!d.secrets) throw new DomainError("SECRETS_NOT_CONFIGURED", "no secret store is configured (RM_SECRETS_KEY)"); return d.secrets; };
+const MAX_ATTEMPTS = 8;
+const backoffMs = (attempts: number) => Math.min(30_000 * 2 ** (attempts - 1), 3_600_000);
+
+/** Raw HTTP answer for the DICOMweb proxy (the JSON router recognises it). */
+export class RawResponse { readonly status: number; readonly headers: Record<string, string>; readonly body: Buffer; constructor(status: number, headers: Record<string, string>, body: Buffer) { this.status = status; this.headers = headers; this.body = body; } }
+
+export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Principal, examId: string) => Promise<{ token: string; expiresInSeconds: number }> }) {
+  const { db } = d;
+  const policy = d.pacsPolicy ?? DEFAULT_POLICY;
+
+  async function loadConn(c: Tx, orgId: string): Promise<Row | undefined> { return (await c.query("select * from pacs_connections where org_id=$1", [orgId])).rows[0]; }
+  async function clientFor(orgId: string, cfg: PacsConnectionConfig): Promise<DicomWebClient> { return new DicomWebClient(await resolvePacsConnection(orgId, cfg, secretsOf(d), policy), d.pacsLogger); }
+
+  /** Per-tenant PACS: the tenant's DICOMweb archive when it is enabled AND the flag is on; otherwise the deployment default. An enabled-but-broken connection fails closed, it never silently falls back. */
+  async function pacsFor(orgId: string): Promise<PacsAdapter> {
+    const row = await db.tenant(orgId, async (c) => { const r = await loadConn(c, orgId); return r?.enabled && (await flagOn(c, orgId, FLAG_PACS)) ? r : undefined; });
+    if (!row) return d.pacs;
+    return new DicomWebPacsAdapter(await clientFor(orgId, row.config as PacsConnectionConfig));
+  }
+
+  // ---------- secrets (write-only) ----------
+  async function putSecret(p: Principal, name: string, value: string) {
+    requirePermission(p, "radiology.admin");
+    const ref = await secretsOf(d).put(p.orgId, name, value);
+    await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "SECRET_STORED", "secret", name));
+    return { ref };
+  }
+  async function deleteSecret(p: Principal, name: string) {
+    requirePermission(p, "radiology.admin"); if (!SECRET_NAME.test(name)) throw new DomainError("SECRET_REF_INVALID", "bad name");
+    await secretsOf(d).delete(p.orgId, `secret://${name}`);
+    await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "SECRET_DELETED", "secret", name));
+    return { deleted: true };
+  }
+  async function listSecrets(p: Principal) { requirePermission(p, "radiology.admin"); return { names: await secretsOf(d).list(p.orgId) }; }
+
+  // ---------- configuration ----------
+  async function setConnection(p: Principal, i: { config: PacsConnectionConfig; settings?: { autoAttachReports?: boolean }; enabled: boolean }) {
+    requirePermission(p, "radiology.admin");
+    validatePacsConfig(i.config, policy);
+    if (i.enabled) {
+      // refuse to enable what cannot work: every reference must resolve now
+      await resolvePacsConnection(p.orgId, i.config, secretsOf(d), policy);
+    }
+    return db.tenant(p.orgId, async (c) => {
+      if (i.enabled && !(await flagOn(c, p.orgId, FLAG_PACS))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PACS} is off for this organisation`);
+      const cur = await loadConn(c, p.orgId);
+      const version = (cur?.version ?? 0) + 1;
+      await c.query("insert into pacs_connections(org_id,config,settings,enabled,version,updated_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id) do update set config=$2, settings=$3, enabled=$4, version=$5, updated_by=$6, updated_at=now(), last_test=null",
+        [p.orgId, JSON.stringify(i.config), JSON.stringify({ autoAttachReports: !!i.settings?.autoAttachReports }), i.enabled, version, p.userId]);
+      // the audit detail carries the host and auth type only: no path, no references, no secrets
+      await audit(c, p.orgId, p.userId, i.enabled ? "PACS_CONFIG_ENABLED" : "PACS_CONFIG_SAVED", "pacs", p.orgId, { host: new URL(i.config.baseUrl).host, auth: i.config.auth.type, tls: !!i.config.tls, version, autoAttach: !!i.settings?.autoAttachReports });
+      return { version, enabled: i.enabled };
+    });
+  }
+  async function disableConnection(p: Principal, reason: string) {
+    requirePermission(p, "radiology.admin"); if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "a reason is required");
+    return db.tenant(p.orgId, async (c) => {
+      const r = await c.query("update pacs_connections set enabled=false, updated_by=$2, updated_at=now() where org_id=$1 returning version", [p.orgId, p.userId]);
+      if (!r.rowCount) throw new DomainError("NOT_FOUND", "no PACS connection");
+      await c.query("update pacs_attachments set state='CANCELLED', updated_at=now() where org_id=$1 and state in ('PENDING','FAILED')", [p.orgId]);
+      await audit(c, p.orgId, p.userId, "PACS_CONFIG_DISABLED", "pacs", p.orgId, { reason });
+      return { enabled: false };
+    });
+  }
+  async function getConnection(p: Principal) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => {
+      const r = await loadConn(c, p.orgId); const flag = await flagOn(c, p.orgId, FLAG_PACS);
+      const pending = (await c.query("select state, count(*)::int n from pacs_attachments where org_id=$1 group by state", [p.orgId])).rows;
+      return { flagOn: flag, configured: !!r, enabled: !!r?.enabled, version: r?.version ?? 0, config: r?.config ?? null, settings: r?.settings ?? {}, lastTest: r?.last_test ?? null, updatedAt: r?.updated_at ?? null, attachments: Object.fromEntries(pending.map((x) => [x.state, x.n])) };
+    });
+  }
+  async function testConnection(p: Principal) {
+    requirePermission(p, "radiology.admin");
+    const row = await db.tenant(p.orgId, (c) => loadConn(c, p.orgId)); if (!row) throw new DomainError("NOT_FOUND", "no PACS connection");
+    let result: { ok: boolean; code?: string; ms?: number };
+    try { const client = await clientFor(p.orgId, row.config); const r = await client.ping(); result = { ok: true, ms: r.ms }; }
+    catch (e) { result = { ok: false, code: e instanceof DomainError ? e.code : "PACS_UNAVAILABLE" }; }
+    await db.tenant(p.orgId, async (c) => { await c.query("update pacs_connections set last_test=$2 where org_id=$1", [p.orgId, JSON.stringify({ ...result, at: d.now() })]); await audit(c, p.orgId, p.userId, "PACS_TESTED", "pacs", p.orgId, { ok: result.ok, code: result.code ?? "OK" }); });
+    return result;
+  }
+
+  // ---------- study link, sync, viewer ----------
+  async function loadExam(c: Tx, p: Principal, examId: string, perm: string): Promise<Row> {
+    const e = (await c.query("select * from exams where id=$1", [examId])).rows[0]; if (!e) throw new DomainError("NOT_FOUND", "exam");
+    requirePermission(p, perm, e.department_id); return e;
+  }
+  async function studyLink(p: Principal, examId: string) {
+    requirePermission(p, "radiology.images.view");
+    const { ex, st, conn } = await db.tenant(p.orgId, async (c) => {
+      const ex = await loadExam(c, p, examId, "radiology.images.view");
+      return { ex, st: (await c.query("select study_instance_uid, instance_count, reconciliation from study_refs where exam_id=$1", [examId])).rows[0], conn: await loadConn(c, p.orgId) };
+    });
+    const out: Record<string, unknown> = { examId, studyInstanceUid: st?.study_instance_uid ?? null, reconciliation: st?.reconciliation ?? null, instanceCount: st?.instance_count ?? 0, viewerConfigured: !!conn?.config?.viewer, live: null };
+    if (st && conn?.enabled) {
+      try { const found = await (await pacsFor(p.orgId)).findStudiesByAccession(ex.accession); const s = found.find((x) => x.studyInstanceUid === st.study_instance_uid); out.live = s ? { ok: true, seriesCount: s.seriesCount, instanceCount: s.instanceCount } : { ok: false, code: "STUDY_NOT_IN_ARCHIVE" }; }
+      catch (e) { out.live = { ok: false, code: e instanceof DomainError ? e.code : "PACS_UNAVAILABLE" }; }
+    }
+    return out;
+  }
+
+  /** Pull path: the modality sent the images to the archive over DICOM; Kiorly finds the study by accession, reconciles patient and accession, and links it to the exam. */
+  async function syncStudy(p: Principal, examId: string) {
+    requirePermission(p, "radiology.acquire");
+    const now = d.now();
+    const ex = await db.tenant(p.orgId, async (c) => { if (!(await flagOn(c, p.orgId, FLAG_PACS))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PACS} is off`); return loadExam(c, p, examId, "radiology.acquire"); });
+    const pacs = await pacsFor(p.orgId);
+    let found;
+    try { found = await pacs.findStudiesByAccession(ex.accession); }
+    catch (e) {
+      if (["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) await db.tenant(p.orgId, async (c) => { await transitionRow(c, "exams", examMachine, examId, "transfer_failed", { key: `tf:${examId}:${ex.state_version}`, actor: p.userId, at: now }).catch(() => undefined); await audit(c, p.orgId, p.userId, "TRANSFER_FAILED", "exam", examId, { code: (e as DomainError).code }); });
+      throw e;
+    }
+    if (!found.length) return { outcome: "NO_STUDY_YET", state: ex.state };
+    const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? ex.patient_key : s.patientKey })));
+    const chosen = found[0]!;
+    return db.tenant(p.orgId, async (c) => {
+      const cur = await loadExam(c, p, examId, "radiology.acquire");
+      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, chosen.studyInstanceUid, ex.accession, chosen.instanceCount, outcome]);
+      if (outcome !== "MATCHED") {
+        if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${outcome}`, actor: p.userId, at: now });
+        await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome, source: "pacs-sync" });
+        return { outcome, state: "STUDY_HOLD" };
+      }
+      let state = cur.state;
+      if (cur.state === "ACQUIRED") { state = (await transitionRow(c, "exams", examMachine, examId, "images_received", { key: `ir:${examId}`, actor: p.userId, at: now })).tracked.state; await emit(c, p.orgId, "ImagingStudyReceived", { examId, studyInstanceUidHash: sha256(chosen.studyInstanceUid), instanceCount: chosen.instanceCount }, `ImagingStudyReceived:${examId}`, now); }
+      await audit(c, p.orgId, p.userId, "STUDY_LINKED_FROM_PACS", "exam", examId, { instances: chosen.instanceCount });
+      return { outcome, state, instanceCount: chosen.instanceCount };
+    });
+  }
+
+  async function viewerLaunch(p: Principal, examId: string) {
+    requirePermission(p, "radiology.images.view");
+    const conn = await db.tenant(p.orgId, async (c) => { if (!(await flagOn(c, p.orgId, FLAG_PACS))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PACS} is off`); return loadConn(c, p.orgId); });
+    const tpl = (conn?.config as PacsConnectionConfig | undefined)?.viewer?.urlTemplate;
+    if (!conn?.enabled || !tpl) throw new DomainError("VIEWER_NOT_CONFIGURED", "no viewer is configured for this organisation");
+    const access = await hooks.issueImageAccess(p, examId); // requires a reconciled study; audited there
+    const studyUid = await db.tenant(p.orgId, async (c) => (await c.query("select study_instance_uid from study_refs where exam_id=$1 and reconciliation='MATCHED'", [examId])).rows[0]?.study_instance_uid as string);
+    await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "VIEWER_LAUNCHED", "exam", examId, { studyUidHash: sha256(studyUid).slice(0, 16) }));
+    return { url: buildViewerUrl(tpl, studyUid, access.token), dicomwebRoot: `${d.publicBaseUrl ?? ""}/v1/dicomweb`, expiresInSeconds: access.expiresInSeconds, notForDiagnosticUse: true };
+  }
+
+  /** Verifies a short-lived image token (issued by `issueImageAccess`) and returns what it authorises. */
+  function readImageToken(token: string | undefined): { orgId: string; userId: string; studyUid: string } {
+    const [body, mac] = (token ?? "").split("."); if (!body || !mac) throw new DomainError("UNAUTHENTICATED", "image token required");
+    const exp = createHmac("sha256", d.imageSecret).update(body).digest("base64url");
+    if (exp.length !== mac.length || !timingSafeEqual(Buffer.from(exp), Buffer.from(mac))) throw new DomainError("UNAUTHENTICATED", "invalid image token");
+    const c = JSON.parse(Buffer.from(body, "base64url").toString()) as { o: string; u: string; s: string; exp: number };
+    if (!(c.exp > Date.parse(d.now()))) throw new DomainError("UNAUTHENTICATED", "image token expired");
+    return { orgId: c.o, userId: c.u, studyUid: c.s };
+  }
+  const PROXY_PATH = /^\/studies\/([0-9.]+)(\/(metadata|series(\/[0-9.]+(\/(metadata|instances(\/[0-9.]+(\/(metadata|rendered|thumbnail|frames\/[0-9,]+(\/rendered)?))?)?))?)?))?$/;
+  /** Read-only DICOMweb proxy for the browser viewer. Only the study the token names; credentials stay on the server; no write verbs. */
+  async function proxyDicomweb(token: string | undefined, method: string, path: string, query: URLSearchParams, accept?: string): Promise<RawResponse> {
+    if (method !== "GET") throw new DomainError("FORBIDDEN", "the viewer proxy is read-only");
+    const t = readImageToken(token);
+    const m = PROXY_PATH.exec(path); if (!m || m[1] !== t.studyUid || !isDicomUid(m[1]!)) throw new DomainError("FORBIDDEN", "this token does not cover that study");
+    const row = await db.tenant(t.orgId, async (c) => (await flagOn(c, t.orgId, FLAG_PACS)) ? loadConn(c, t.orgId) : undefined);
+    if (!row?.enabled) throw new DomainError("FEATURE_DISABLED", "PACS integration is off");
+    const resolved = await resolvePacsConnection(t.orgId, row.config, secretsOf(d), policy);
+    const client = new DicomWebClient(resolved, d.pacsLogger);
+    const allowed = new Set(["limit", "offset", "includefield", "viewport", "quality", "SOPInstanceUID", "SeriesInstanceUID", "Modality"]);
+    const q: [string, string][] = []; for (const [k, v] of query) if (allowed.has(k)) q.push([k, v]);
+    const r = await client.passthrough(path, q, accept);
+    return new RawResponse(r.status, { "content-type": String(r.headers["content-type"] ?? "application/octet-stream"), "cache-control": "no-store" }, r.body);
+  }
+
+  // ---------- report attach-back ----------
+  function attachmentRow(r: Row) { return { id: r.id as string, reportId: r.report_id as string, versionNo: r.version_no as number, state: r.state as string, attempts: r.attempts as number, lastError: (r.last_error ?? null) as string | null, sopInstanceUidHash: r.sop_instance_uid ? sha256(r.sop_instance_uid).slice(0, 16) : null }; }
+
+  /** Queue (idempotent per report version) and try once now. A failure leaves a FAILED row that the worker retries with backoff, then dead-letters. */
+  async function attachReport(p: Principal, reportId: string) {
+    requirePermission(p, "radiology.release");
+    const { version } = await db.tenant(p.orgId, async (c) => {
+      if (!(await flagOn(c, p.orgId, FLAG_PACS))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PACS} is off`);
+      const rep = (await c.query("select r.*, e.department_id from reports r join exams e on e.id=r.exam_id where r.id=$1", [reportId])).rows[0]; if (!rep) throw new DomainError("NOT_FOUND", "report");
+      requirePermission(p, "radiology.release", rep.department_id);
+      const v = (await c.query("select data from report_versions where report_id=$1 and state='RELEASED' order by version_no desc limit 1", [reportId])).rows[0]?.data as ReportVersion | undefined;
+      if (!v) throw new DomainError("REPORT_NOT_RELEASED", "only a released report version is attached to the archive");
+      await c.query("insert into pacs_attachments(id,org_id,report_id,version_no,exam_id,created_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,report_id,version_no) do nothing", [randomUUID(), p.orgId, reportId, v.versionNo, rep.exam_id, p.userId]);
+      return { version: v };
+    });
+    return runAttachment(p.orgId, p.userId, reportId, version.versionNo);
+  }
+
+  async function runAttachment(orgId: string, actor: string, reportId: string, versionNo: number) {
+    const claimed = await db.tenant(orgId, async (c) => {
+      const r = (await c.query("select * from pacs_attachments where org_id=$1 and report_id=$2 and version_no=$3 for update", [orgId, reportId, versionNo])).rows[0] as Row | undefined;
+      if (!r) throw new DomainError("NOT_FOUND", "attachment");
+      return r;
+    });
+    if (claimed.state === "DONE") return { ...attachmentRow(claimed), replayed: true };
+    if (claimed.state === "CANCELLED" || claimed.state === "DEAD") return attachmentRow(claimed);
+    try {
+      const { sop, studyUid } = await db.tenant(orgId, async (c) => {
+        const ex = (await c.query("select * from exams where id=$1", [claimed.exam_id])).rows[0] as Row;
+        const st = (await c.query("select study_instance_uid from study_refs where exam_id=$1 and reconciliation='MATCHED'", [claimed.exam_id])).rows[0];
+        if (!st) throw new DomainError("NO_STUDY", "no reconciled study to attach the report to");
+        const v = (await c.query("select data from report_versions where report_id=$1 and version_no=$2", [reportId, versionNo])).rows[0].data as ReportVersion;
+        if (v.state.state !== "RELEASED" || !verifySeal(v)) throw new DomainError("REPORT_NOT_RELEASED", "released and sealed versions only");
+        const row = await loadConn(c, orgId); if (!row?.enabled) throw new DomainError("PACS_CONFIG", "PACS integration is not enabled");
+        return { sop: { v, ex, cfg: row.config as PacsConnectionConfig }, studyUid: st.study_instance_uid as string };
+      });
+      const client = await clientFor(orgId, sop.cfg);
+      const ident = await client.studyIdentity(studyUid);
+      if (!ident) throw new DomainError("PACS_NOT_FOUND", "the study is not in the archive");
+      if (ident.accessionNumber !== sop.ex.accession) throw new DomainError("STUDY_ASSOCIATION_MISMATCH", "archive accession differs from the examination");
+      const sr = buildReportSr(ident, { reportId, versionNo, releasedAt: d.now(), verified: true, technique: sop.v.content.technique, findings: sop.v.content.findings, impression: sop.v.content.impression, sealSha256: sop.v.seal?.contentHash });
+      const r = await client.store([sr.bytes], studyUid);
+      if (r.failed || !r.stored) throw new DomainError("PACS_REJECTED", "archive did not accept the report object");
+      await db.tenant(orgId, async (c) => {
+        await c.query("update pacs_attachments set state='DONE', attempts=attempts+1, last_error=null, study_instance_uid=$4, sop_instance_uid=$5, updated_at=now() where org_id=$1 and report_id=$2 and version_no=$3", [orgId, reportId, versionNo, studyUid, sr.sopInstanceUid]);
+        await audit(c, orgId, actor, "PACS_REPORT_ATTACHED", "report", reportId, { versionNo, sopUidHash: sha256(sr.sopInstanceUid).slice(0, 16) });
+      });
+    } catch (e) {
+      const code = e instanceof DomainError ? e.code : "PACS_UNAVAILABLE";
+      const retryable = ["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes(code);
+      const row = await db.tenant(orgId, async (c) => {
+        const attempts = (claimed.attempts as number) + 1; const dead = !retryable || attempts >= MAX_ATTEMPTS;
+        const r = await c.query("update pacs_attachments set state=$4, attempts=$5, last_error=$6, next_attempt_at=$7, updated_at=now() where org_id=$1 and report_id=$2 and version_no=$3 returning *", [orgId, reportId, versionNo, dead ? "DEAD" : "FAILED", attempts, code, new Date(Date.parse(d.now()) + backoffMs(attempts))]);
+        await audit(c, orgId, actor, dead ? "PACS_ATTACH_DEAD" : "PACS_ATTACH_FAILED", "report", reportId, { versionNo, code, attempts });
+        return r.rows[0] as Row;
+      });
+      return attachmentRow(row);
+    }
+    return attachmentRow(await db.tenant(orgId, async (c) => (await c.query("select * from pacs_attachments where org_id=$1 and report_id=$2 and version_no=$3", [orgId, reportId, versionNo])).rows[0] as Row));
+  }
+
+  async function retryAttachment(p: Principal, reportId: string, versionNo: number) {
+    requirePermission(p, "radiology.admin");
+    await db.tenant(p.orgId, async (c) => {
+      const r = await c.query("update pacs_attachments set state='PENDING', attempts=0, next_attempt_at=now(), last_error=null, updated_at=now() where org_id=$1 and report_id=$2 and version_no=$3 and state in ('DEAD','FAILED')", [p.orgId, reportId, versionNo]);
+      if (!r.rowCount) throw new DomainError("INVALID_TRANSITION", "only failed or dead-lettered attachments can be retried");
+      await audit(c, p.orgId, p.userId, "PACS_ATTACH_REQUEUED", "report", reportId, { versionNo });
+    });
+    return runAttachment(p.orgId, p.userId, reportId, versionNo);
+  }
+  async function listAttachments(p: Principal) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => (await c.query("select * from pacs_attachments where org_id=$1 order by created_at desc limit 100", [p.orgId])).rows.map(attachmentRow));
+  }
+
+  /** Worker tick: retries FAILED/PENDING attachments that are due (backoff), across tenants. */
+  async function pacsTick(now = new Date(d.now())): Promise<{ attempted: number; done: number }> {
+    const due = await db.system(async (c) => (await c.query("select org_id, report_id, version_no, created_by from pacs_attachments where state in ('PENDING','FAILED') and next_attempt_at <= $1 order by next_attempt_at limit 50", [now])).rows);
+    let done = 0;
+    for (const r of due) { const out = await runAttachment(r.org_id, r.created_by, r.report_id, r.version_no).catch(() => null); if (out?.state === "DONE") done++; }
+    return { attempted: due.length, done };
+  }
+
+  /** Release hook: when the tenant opted in, queue the attach-back in the same transaction (no network inside it). */
+  async function onReportReleased(c: Tx, p: Principal, r: { reportId: string; versionNo: number; examId: string }) {
+    const conn = await loadConn(c, p.orgId);
+    if (!conn?.enabled || !conn.settings?.autoAttachReports || !(await flagOn(c, p.orgId, FLAG_PACS))) return;
+    await c.query("insert into pacs_attachments(id,org_id,report_id,version_no,exam_id,created_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,report_id,version_no) do nothing", [randomUUID(), p.orgId, r.reportId, r.versionNo, r.examId, p.userId]);
+    await audit(c, p.orgId, p.userId, "PACS_ATTACH_QUEUED", "report", r.reportId, { versionNo: r.versionNo });
+  }
+
+  return { pacsFor, onReportReleased, putSecret, deleteSecret, listSecrets, setPacsConnection: setConnection, disablePacsConnection: disableConnection, getPacsConnection: getConnection, testPacsConnection: testConnection,
+    studyLink, syncStudy, viewerLaunch, proxyDicomweb, attachReportToPacs: attachReport, retryPacsAttachment: retryAttachment, listPacsAttachments: listAttachments, pacsTick };
+}

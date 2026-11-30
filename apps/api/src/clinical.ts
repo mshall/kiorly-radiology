@@ -21,6 +21,8 @@ const iso = (d: unknown) => (d instanceof Date ? d.toISOString() : String(d));
 
 export function clinicalApi(d: Deps) {
   const { db } = d;
+  /** The tenant's own PACS when its DICOMweb integration is enabled, otherwise the deployment default. */
+  const pacsOf = (orgId: string) => (d.pacsFor ? d.pacsFor(orgId) : Promise.resolve(d.pacs));
   const setup = setupApi(d);
 
   // ================= Referrals =================
@@ -355,18 +357,19 @@ export function clinicalApi(d: Deps) {
       return e;
     });
     const results: { sop: string; duplicate: boolean }[] = [];
+    const pacs = await pacsOf(p.orgId);
     try {
       for (const i of study.instances) {
-        const r = await ingestInstance(d.pacs, i.bytes, { sopInstanceUid: i.sopInstanceUid, seriesInstanceUid: study.seriesInstanceUid, studyInstanceUid: study.studyInstanceUid, accessionNumber: ex.accession }, i.declaredSha256);
+        const r = await ingestInstance(pacs, i.bytes, { sopInstanceUid: i.sopInstanceUid, seriesInstanceUid: study.seriesInstanceUid, studyInstanceUid: study.studyInstanceUid, accessionNumber: ex.accession }, i.declaredSha256);
         results.push({ sop: i.sopInstanceUid, duplicate: r.duplicate });
       }
     } catch (e) {
-      if ((e as DomainError).code === "PACS_UNAVAILABLE") {
+      if (["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) {
         await db.tenant(p.orgId, async (c) => { await transitionRow(c, "exams", examMachine, examId, "transfer_failed", { key: `tf:${examId}:${ex.state_version}`, actor: p.userId, at: now }).catch(() => undefined); await audit(c, p.orgId, p.userId, "TRANSFER_FAILED", "exam", examId); });
       }
       throw e;
     }
-    const found = await d.pacs.findStudiesByAccession(ex.accession);
+    const found = await pacs.findStudiesByAccession(ex.accession);
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
     return db.tenant(p.orgId, async (c) => {
       const cur = await loadExam(c, p, examId, "radiology.acquire");
@@ -400,8 +403,9 @@ export function clinicalApi(d: Deps) {
     const kind = MAGIC.find((m) => m.test(file.bytes))?.name;
     if (!kind) throw new DomainError("UPLOAD_TYPE_REJECTED", "only DICOM, PDF, JPEG and PNG are accepted");
     const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
+    const pacs = await pacsOf(p.orgId);
     const uid = `manual.${ex.accession}`;
-    const r = await ingestInstance(d.pacs, file.bytes, { sopInstanceUid: `${uid}.${integrity(file.bytes).slice(0, 16)}`, seriesInstanceUid: `${uid}.s`, studyInstanceUid: uid, accessionNumber: ex.accession }, file.declaredSha256);
+    const r = await ingestInstance(pacs, file.bytes, { sopInstanceUid: `${uid}.${integrity(file.bytes).slice(0, 16)}`, seriesInstanceUid: `${uid}.s`, studyInstanceUid: uid, accessionNumber: ex.accession }, file.declaredSha256);
     await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "MANUAL_UPLOAD", "exam", examId, { kind, duplicate: r.duplicate }));
     return { kind, duplicate: r.duplicate };
   }
@@ -497,6 +501,7 @@ export function clinicalApi(d: Deps) {
         await emit(c, p.orgId, "RadiologyReportAmended", { reportId, versionNo: v.versionNo, supersedesVersionNo: v.supersedesVersionNo }, `RadiologyReportAmended:${reportId}:${v.versionNo}`, now);
       }
       await audit(c, p.orgId, p.userId, "REPORT_RELEASED", "report", reportId, { versionNo: v.versionNo });
+      await d.onReportReleased?.(c, p, { reportId, versionNo: v.versionNo, examId: ex.id });
       await emit(c, p.orgId, "RadiologyReportReleased", { reportId, versionNo: v.versionNo, patientKey: ex.patient_key }, `RadiologyReportReleased:${reportId}:${v.versionNo}`, now);
       let notified = false;
       if (ex.referral_id) {
