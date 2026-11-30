@@ -25,3 +25,23 @@ Safety statements: clinical AI is disabled; every integration is NOT_VALIDATED; 
 
 ## PACS (DICOMweb) and Google Drive (1 Dec 2026)
 Per-tenant DICOMweb archive (QIDO/WADO/STOW, TLS and mTLS, credentials by secret reference), viewer launch with a read-only proxy, report attach-back as DICOM SR, worklist builder and MPPS mapping; Google Drive export with consent, `drive.file`, resumable upload and disconnect. Local test PACS: `scripts/orthanc-test-env.sh up` (Orthanc in Docker, synthetic data). Drive test mode: `RM_DRIVE_MODE=mock`. Everything is off until the flags `radiology.pacs.dicomweb` and `radiology.drive_sync` are enabled for an organisation. Docs: `_docs/radiology/RAD_PACS_DRIVE_INTEGRATION.md`, ADR-098.
+
+
+---
+
+## Status and documentation (1 Dec 2026)
+
+Radiology (RM), Dental (DM) and the Vertical Framework.
+
+| Area | Status |
+|---|---|
+| Radiology domain, API, web, Edge Gateway core | **BUILT**; clinical AI disabled; integrations NOT_VALIDATED |
+| PACS over DICOMweb (QIDO, WADO, STOW, TLS, mTLS, viewer proxy, DICOM SR attach-back, MWL/MPPS builders) | **FIXTURE_TESTED** against a local Orthanc 1.13.1 with synthetic data; **OFF** (`radiology.pacs.dicomweb`) |
+| Google Drive export | **FIXTURE_TESTED** against a mock server only; **OFF** (`radiology.drive_sync`, `RM_DRIVE_MODE=off|mock|real`) |
+| Real Google OAuth, vendor PACS, real modality, KMS-backed secret store | **UNVERIFIED**; `RM_SECRETS_KEY` and `RM_IDENTITY_KEY` needed before enablement |
+| Referral intake from the Clinic | contracts 1.19.0 events **BUILT** on the Clinic side |
+| Dental (KDE) | **BUILT**, `dental.*` flags **OFF** (ADR-095) |
+
+Run and test: see the sections above.
+
+Labels: **BUILT** (code and tests pushed), **FIXTURE_TESTED** (local mocks or fixtures only), **SIMULATED** (built-in simulator), **OFF** (flag or mode keeps it disabled), **UNVERIFIED** (needs a human, vendor, regulator or counsel). Nothing is deployed from this programme. Diagram atlas (system, eRx, Lab, Radiology, provider config, identity, environments): `kiorex-v2/_docs/architecture/SYSTEM_DIAGRAMS.md`. Handoff and remaining work: `kiorex-v2/_docs/LLM_HANDOFF.md` (section 12 and later). Go-live checklist: `kiorex-v2/_docs/LAUNCH_PREPARATION_GUIDE.md`.
