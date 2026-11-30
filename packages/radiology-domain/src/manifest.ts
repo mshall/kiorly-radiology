@@ -81,7 +81,7 @@ export const radiologyManifest: VerticalManifest = {
     { name: "RadiologyReportSigned", version: "1.0.0", description: "Report signed" },
     { name: "RadiologyReportAmended", version: "1.0.0", description: "Amendment signed" },
     { name: "RadiologyReportReleased", version: "1.0.0", description: "Released to patient/referrer" },
-    { name: "CriticalFindingEscalated", version: "1.0.0", description: "Escalated one level" },
+    { name: "RadiologyCriticalFindingEscalated", version: "1.0.0", description: "Escalated one level (published to Clinic)" },
     { name: "CriticalFindingAcknowledged", version: "1.0.0", description: "Acknowledged by a clinician" },
   ],
   reportingCapabilities: ["exam_volume", "tat", "machine_utilization", "revenue_per_modality", "critical_ack_time"],
