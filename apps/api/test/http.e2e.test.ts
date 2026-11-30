@@ -82,3 +82,18 @@ test("performance (local, indicative only, not a capacity claim): 120 concurrent
   lat.sort((a, b) => a - b);
   console.log(`# perf (local Postgres, pool=10, synthetic): 120 bookings in ${total.toFixed(0)} ms, p50 ${lat[60]!.toFixed(0)} ms, p95 ${lat[113]!.toFixed(0)} ms`);
 });
+
+test("web UI: served with strict CSP, traversal and unknown types refused", async () => {
+  const w = await createWorld();
+  const server = buildServer(w.app, w.tokens); await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+  const base = `http://127.0.0.1:${(server.address() as any).port}`;
+  try {
+    const ok = await fetch(`${base}/app/`); const html = await ok.text();
+    assert.equal(ok.status, 200); assert.match(html, /Kiorly Radiology/); assert.match(ok.headers.get("content-security-policy")!, /script-src 'self'/);
+    assert.match(html, /not for diagnostic use/);
+    assert.equal((await fetch(`${base}/app/app.js`)).status, 200);
+    assert.equal((await fetch(`${base}/app/..%2f..%2fapi%2fpackage.json`)).status, 404);
+    assert.equal((await fetch(`${base}/app/package.json`)).status, 404);
+    assert.ok(!/innerHTML/.test(await (await fetch(`${base}/app/app.js`)).text()), "UI must never write server text via innerHTML");
+  } finally { server.close(); await w.close(); }
+});

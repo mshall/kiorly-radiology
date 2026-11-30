@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kiorly Radiology</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <h1 data-i="title">Kiorly Radiology</h1>
+  <span class="badge" data-i="notDiag">Preview image viewer: not for diagnostic use</span>
+  <span class="spacer"></span>
+  <button id="lang" type="button" aria-label="Language">العربية</button>
+</header>
+<main>
+  <section aria-labelledby="auth-h"><h2 id="auth-h" data-i="signin">Session</h2>
+    <label for="token" data-i="token">Access token</label>
+    <input id="token" type="password" autocomplete="off" spellcheck="false">
+    <button id="save" type="button" data-i="save">Use token</button>
+    <p id="who" role="status"></p>
+  </section>
+  <nav role="tablist" aria-label="Workspaces">
+    <button role="tab" data-tab="reception" data-i="reception" aria-selected="true">Reception</button>
+    <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
+    <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Radiologist</button>
+    <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
+  </nav>
+  <section id="reception" class="panel">
+    <h2 data-i="newBooking">New booking</h2>
+    <form data-act="booking">
+      <label>Service ID <input name="serviceId" required></label>
+      <label>Patient key <input name="patientKey" required></label>
+      <label>Equipment ID <input name="equipmentId" required></label>
+      <label>Start <input name="start" type="datetime-local" required></label>
+      <label>End <input name="end" type="datetime-local" required></label>
+      <label>Referral ID <input name="referralId"></label>
+      <button type="submit" data-i="create">Create</button>
+    </form>
+    <h2 data-i="claim">Claim a referral</h2>
+    <form data-act="claim"><label>Reference <input name="reference" required autocomplete="off"></label><label>Patient proof <input name="proof" type="password" autocomplete="off"></label><button type="submit" data-i="claim">Claim</button></form>
+  </section>
+  <section id="tech" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="technician" type="button" data-i="refresh">Refresh</button><ul class="list"></ul></section>
+  <section id="rad" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="radiologist" type="button" data-i="refresh">Refresh</button><ul class="list"></ul>
+    <form data-act="draft"><label>Report ID <input name="id" required></label><label><span data-i="content">Report text</span><textarea name="content" rows="6" required></textarea></label><button type="submit" data-i="saveDraft">Save draft</button></form>
+    <button data-act2="sign" type="button" data-i="sign">Sign (radiologists only)</button> <button data-act2="release" type="button" data-i="release">Release</button>
+  </section>
+  <section id="admin" class="panel" hidden><h2 data-i="config">Configuration (versioned, audited)</h2>
+    <form data-act="config"><label>Key <input name="key" required></label><label>Value (JSON) <textarea name="value" rows="3" required>{}</textarea></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
+    <form data-act="switch"><label>Level <select name="level"><option>organization</option><option>branch</option><option>department</option><option>service</option></select></label><label>ID <input name="id" required></label><label><input type="checkbox" name="enabled"> <span data-i="marketplaceOn">Marketplace listing on</span></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
+  </section>
+  <section aria-live="polite"><h2 data-i="result">Last result</h2><pre id="out" tabindex="0"></pre></section>
+</main>
+<script src="app.js" type="module"></script>
+</body>
+</html>

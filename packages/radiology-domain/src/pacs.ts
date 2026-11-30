@@ -6,7 +6,7 @@ import { DomainError } from "./errors.ts";
  * No binary pixel data crosses this interface into the transactional database: only references and metadata.
  */
 export interface StudyRef { studyInstanceUid: string; accessionNumber: string; patientKey: string; modality: string; seriesCount: number; instanceCount: number }
-export interface InstanceInput { sopInstanceUid: string; seriesInstanceUid: string; studyInstanceUid: string; accessionNumber: string; sha256: string; byteLength: number }
+export interface InstanceInput { sopInstanceUid: string; seriesInstanceUid: string; studyInstanceUid: string; accessionNumber: string; sha256: string; byteLength: number; /** Present on ingest so a real archive can persist it; never stored in the transactional DB. */ bytes?: Uint8Array }
 export interface PacsAdapter {
   readonly name: string;
   /** What the adapter actually supports; absence means NOT supported (never assumed). */
@@ -63,5 +63,5 @@ export class SimulatedPacs implements PacsAdapter {
 export async function ingestInstance(pacs: PacsAdapter, bytes: Uint8Array, meta: Omit<InstanceInput, "sha256" | "byteLength">, declaredSha256: string): Promise<{ stored: boolean; duplicate: boolean }> {
   const actual = integrity(bytes);
   if (actual !== declaredSha256) throw new DomainError("INTEGRITY_FAILED", "received bytes do not match the declared hash");
-  return pacs.store({ ...meta, sha256: actual, byteLength: bytes.byteLength });
+  return pacs.store({ ...meta, sha256: actual, byteLength: bytes.byteLength, bytes });
 }

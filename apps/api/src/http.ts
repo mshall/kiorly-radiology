@@ -1,4 +1,6 @@
 import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize, resolve } from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
@@ -21,7 +23,7 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter } = {}): Server {
+export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string } = {}): Server {
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
   const routes: Route[] = [];
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
@@ -77,9 +79,23 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
   add("GET", "/healthz", async () => ({ ok: true }), false);
 
   const send = (res: ServerResponse, code: number, payload: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(payload)); };
+  const WEB = resolve(opts.webRoot ?? join(import.meta.dirname, "../../web/public"));
+  const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
+  /** Static UI: GET /app/* only, traversal-safe, strict CSP (no inline script, no third-party origins). */
+  const serveStatic = async (pathname: string, res: ServerResponse) => {
+    const rel = pathname === "/app" || pathname === "/app/" ? "index.html" : pathname.slice("/app/".length);
+    const file = resolve(WEB, normalize(rel));
+    if (!file.startsWith(WEB + "/") || !MIME[extname(file)]) return send(res, 404, { error: "NOT_FOUND" });
+    try {
+      const data = await readFile(file);
+      res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff" });
+      res.end(data);
+    } catch { send(res, 404, { error: "NOT_FOUND" }); }
+  };
   return createServer(async (req, res) => {
     try {
       const url = new URL(req.url ?? "/", "http://x");
+      if (req.method === "GET" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) return await serveStatic(url.pathname, res);
       const route = routes.find((r) => r.method === req.method && r.re.test(url.pathname));
       if (!route) return send(res, 404, { error: "NOT_FOUND" });
       const chunks: Buffer[] = []; let size = 0;

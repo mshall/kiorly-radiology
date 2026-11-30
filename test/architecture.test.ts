@@ -11,7 +11,9 @@ const sources = (pkg: string) => walk(join(ROOT, "packages", pkg, "src")).filter
 const stripTemplates = (src: string) => src.replace(/`(?:\\.|[^`\\])*`/gs, "``");
 const imports = (file: string): string[] => [...stripTemplates(readFileSync(file, "utf8")).matchAll(/(?:from|import)\s+["']([^"']+)["']/g)].map((m) => m[1] as string);
 
-const PACKAGES = readdirSync(join(ROOT, "packages"));
+/** Adapters implement ports against external systems (HTTP). They are the only place network clients may live. */
+const ADAPTERS = "adapters";
+const PACKAGES = readdirSync(join(ROOT, "packages")).filter((p) => p !== ADAPTERS);
 const LAYER2 = "vertical-framework";
 const FORBIDDEN_RUNTIME = [/^@prisma\//, /^pg$/, /^@nestjs\//, /^express$/, /^axios$/, /^node:(http|https|net|dgram|child_process)$/, /^@aws-sdk\//];
 
@@ -69,4 +71,11 @@ test("domain events are never raw PHI-bearing: event contracts list only id-like
   const s = readFileSync(join(ROOT, "packages/radiology-domain/src/events.ts"), "utf8");
   const block = s.slice(s.indexOf("RADIOLOGY_EVENTS"), s.indexOf("as const"));
   for (const bad of ["patientName", "dob", "phone", "findings", "impression"]) assert.ok(!block.includes(`"${bad}"`), `event contract carries ${bad}`);
+});
+
+test("adapters depend only on the domain ports, node builtins and global fetch; no vendor SDKs, no database, no other adapters packages", () => {
+  for (const f of sources(ADAPTERS)) for (const i of imports(f)) {
+    assert.ok(i.startsWith("./") || i.startsWith("node:") || i === "@kiorly/radiology-domain", `${relative(ROOT, f)} imports ${i}`);
+    assert.ok(!/^(pg|@prisma\/|@aws-sdk\/|axios|express|@nestjs\/)/.test(i), `${relative(ROOT, f)} imports ${i}`);
+  }
 });
