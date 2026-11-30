@@ -13,6 +13,8 @@ export function renderVerticalScaffold(i: ScaffoldInput): Record<string, string>
   const camel = i.id.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase());
   const svc = i.marketplaceServiceType ?? `${i.id}_visit`;
   const caps = JSON.stringify(i.capabilities);
+  // KVF 1.2 fix: consuming ai-integration requires an AI flag (validator rule AI_FLAG); 1.1 emitted a manifest that failed validation.
+  const aiFlag = i.capabilities.includes("ai-integration") ? `\n    { key: "${i.id}.ai", description: "AI assistants (non-diagnostic); clinical AI stays disabled", defaultOn: false, launchLocked: true },` : "";
   const manifest = `import type { VerticalManifest } from "@kiorly/vertical-framework";
 
 export const ${camel}Manifest: VerticalManifest = {
@@ -33,7 +35,7 @@ export const ${camel}Manifest: VerticalManifest = {
   entitlements: [{ key: "${i.id}.access", description: "Base access to ${i.nameEn}", plans: [] }],
   featureFlags: [
     { key: "${i.id}.enabled", description: "Master switch", defaultOn: false, launchLocked: true },
-    { key: "${i.id}.marketplace", description: "Kiorex marketplace publishing", defaultOn: false, launchLocked: true },
+    { key: "${i.id}.marketplace", description: "Kiorex marketplace publishing", defaultOn: false, launchLocked: true },${aiFlag}
   ],
   navigation: [{ id: "home", labelKey: "${i.id}.nav.home", route: "/${i.id}", permission: "${i.id}.view" }],
   dashboardWidgets: [],
@@ -61,7 +63,7 @@ test("${i.id} passes the standard vertical conformance suite", () => {
     [`packages/${i.id}-domain/src/manifest.ts`]: manifest,
     [`packages/${i.id}-domain/src/index.ts`]: `export * from "./manifest.ts";\n// Domain-specific logic goes here. Platform capabilities are consumed, never re-implemented.\n`,
     [`packages/${i.id}-domain/test/conformance.test.ts`]: test,
-    [`packages/${i.id}-domain/package.json`]: JSON.stringify({ name: `@kiorly/${i.id}-domain`, version: "0.1.0", private: true, type: "module", main: "src/index.ts", dependencies: { "@kiorly/vertical-framework": "0.1.0" }, scripts: { test: 'node --test "test/*.test.ts"' } }, null, 2) + "\n",
+    [`packages/${i.id}-domain/package.json`]: JSON.stringify({ name: `@kiorly/${i.id}-domain`, version: "0.1.0", private: true, type: "module", main: "src/index.ts", dependencies: { "@kiorly/vertical-framework": "*" }, scripts: { test: 'node --test "test/*.test.ts"' } }, null, 2) + "\n",
   };
 }
 

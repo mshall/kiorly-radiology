@@ -30,6 +30,12 @@ export const CAPABILITY_CATALOGUE = {
   "subscription-management": { owner: "Subscription/entitlement kernel (kernel-adapter)", marketplaceFacing: false },
   "consent": { owner: "Consent engine (PatientConsent, record share consent)", marketplaceFacing: false },
   "patient-results-access": { owner: "Kiorex vault / patient portal", marketplaceFacing: true },
+  // KVF 1.2 (ADR dental golden path): reusable primitives that a second vertical needed; the owner is the KVF module plus the
+  // engine that already does the I/O. The vertical keeps its own chart schema, plan rules and work-order types.
+  "specialty-charting": { owner: "KVF charting.ts (versioned, sealed site-keyed chart snapshots and comparison); each vertical owns its chart schema", marketplaceFacing: false },
+  "multi-session-plans": { owner: "KVF plans.ts (phased, multi-session plan items with dependencies); Clinic AppointmentSeries books the sessions", marketplaceFacing: false },
+  "external-work-orders": { owner: "KVF work-orders.ts (lifecycle for work made by an outside vendor, remakes, due dates); Pay engine settles vendor bills", marketplaceFacing: false },
+  "diagnostic-imaging": { owner: "Kiorly Radiology engine (KRE): RadiologyReferral contracts, PacsAdapter, outbound-only edge gateway", marketplaceFacing: false },
 } as const;
 
 export type CapabilityId = keyof typeof CAPABILITY_CATALOGUE;

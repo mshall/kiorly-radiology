@@ -9,8 +9,8 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
-    "@kiorly/radiology-domain": "0.1.0",
-    "@kiorly/vertical-framework": "0.1.0",
+    "@kiorly/radiology-domain": "*",
+    "@kiorly/vertical-framework": "*",
     "pg": "^8.23.1"
   },
   "devDependencies": { "@types/pg": "^8.15.0", "@types/node": "^24.0.0", "typescript": "^5.9.0" }

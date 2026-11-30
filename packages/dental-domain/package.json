@@ -1,0 +1,15 @@
+{
+  "name": "@kiorly/dental-domain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "src/index.ts",
+  "dependencies": {
+    "@kiorly/vertical-framework": "*"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "types": "src/index.ts"
+}

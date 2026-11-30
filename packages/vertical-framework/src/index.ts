@@ -6,3 +6,8 @@ export * from "./registry.ts";
 export * from "./operating-mode.ts";
 export * from "./scaffold.ts";
 export * from "./conformance.ts";
+export * from "./errors.ts";
+export * from "./state-machine.ts";
+export * from "./charting.ts";
+export * from "./plans.ts";
+export * from "./work-orders.ts";
