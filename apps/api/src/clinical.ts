@@ -239,6 +239,11 @@ export function clinicalApi(d: Deps) {
       return { examId: id, accession };
     });
   }
+  /** Defence in depth next to the database trigger: the exam's patient is always its booking's patient (also catches rows created before the trigger existed). */
+  async function assertExamPatientMatchesBooking(c: Tx, ex: Row) {
+    const b = (await c.query("select patient_key from bookings where id=$1", [ex.booking_id])).rows[0];
+    if (!b || b.patient_key !== ex.patient_key) throw new DomainError("EXAM_PATIENT_MISMATCH", "the examination's patient differs from its booking's patient");
+  }
   const loadExam = async (c: Tx, p: Principal, id: string, perm: string) => {
     const e = nf((await c.query("select * from exams where id=$1", [id])).rows[0], "exam");
     requirePermission(p, perm, e.department_id); return e;
@@ -341,7 +346,14 @@ export function clinicalApi(d: Deps) {
   async function ingestStudy(p: Principal, examId: string, study: { studyInstanceUid: string; seriesInstanceUid: string; patientKeyInStudy?: string; instances: { sopInstanceUid: string; bytes: Uint8Array; declaredSha256: string }[] }) {
     requirePermission(p, "radiology.acquire");
     const now = d.now();
-    const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
+    const ex = await db.tenant(p.orgId, async (c) => {
+      const e = await loadExam(c, p, examId, "radiology.acquire");
+      await assertExamPatientMatchesBooking(c, e);
+      // a study is associated with exactly one exam (and so one patient): never overwrite or share another exam's study reference
+      const owner = (await c.query("select exam_id from study_refs where org_id=$1 and study_instance_uid=$2", [p.orgId, study.studyInstanceUid])).rows[0];
+      if (owner && owner.exam_id !== examId) throw new DomainError("STUDY_ASSOCIATED_WITH_OTHER_EXAM", "this study is already associated with another examination");
+      return e;
+    });
     const results: { sop: string; duplicate: boolean }[] = [];
     try {
       for (const i of study.instances) {
@@ -358,7 +370,7 @@ export function clinicalApi(d: Deps) {
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
     return db.tenant(p.orgId, async (c) => {
       const cur = await loadExam(c, p, examId, "radiology.acquire");
-      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome]);
+      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome]);
       if (outcome !== "MATCHED") {
         if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${outcome}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome });

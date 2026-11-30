@@ -37,7 +37,7 @@ export async function createWorld(): Promise<World> {
   const notify = { sent: [] as { key: string; to: string; channel: string }[], failChannels: new Set<string>(), failAll: false,
     async send(i: { idempotencyKey: string; recipientUserId: string; channel: string }) { if (notify.failAll || notify.failChannels.has(i.channel)) throw new Error("provider down"); notify.sent.push({ key: i.idempotencyKey, to: i.recipientUserId, channel: i.channel }); return { delivered: true }; } };
   const patients: PatientPort = { async confirmIdentity(key, proof) { return proof === `ok:${key}`; }, async findDuplicates() { return []; } };
-  const app = buildApp({ db, attestor, pacs, patients, pay, notify, tokens, imageSecret, now });
+  const app = buildApp({ db, attestor, pacs, patients, pay, notify, tokens, imageSecret, now, identityKey: "synthetic-identity-key-0123456789" });
   return { db, app, tokens, pacs, clock, now, pay, notify, patients, attestor, imageSecret, async close() { await db.close(); const a = new pg.Client({ connectionString: ADMIN_URL }); await a.connect(); await a.query(`drop database if exists ${name} with (force)`); await a.end(); } };
 }
 

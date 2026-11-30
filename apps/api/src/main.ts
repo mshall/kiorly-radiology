@@ -14,7 +14,7 @@ const tokens = new TokenService(env.RM_TOKEN_SECRET);
 const attestor = new HmacAttestor(env.RM_ATTESTATION_SECRET);
 const sim = { async confirmIdentity() { return false; }, async findDuplicates() { return []; } };
 const app = buildApp({
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", now: () => new Date().toISOString(), pacs: new SimulatedPacs(), patients: sim,
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), pacs: new SimulatedPacs(), patients: sim,
   pay: { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: { async send() { return { delivered: false }; } },
 });

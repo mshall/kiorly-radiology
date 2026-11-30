@@ -9,6 +9,7 @@ import type { TokenService, Principal } from "./auth.ts";
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
+  NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 422, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
 const status = (e: unknown) => (e instanceof DomainError ? STATUS[e.code] ?? 422 : 500);
 
@@ -40,6 +41,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
   add("GET", "/v1/config/:key/history", ({ p, params }) => app.configHistory(p, params[0] as any));
   add("POST", "/v1/mode", ({ p, body }) => app.operatingMode(p, body));
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
+  add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients", ({ p, body }) => app.registerPatient(p, body));
   add("POST", "/v1/referrals", ({ p, body }) => app.issueDigitalReferral(p, body));
   add("POST", "/v1/referrals/paper", ({ p, body }) => app.receivePaper(p, body));

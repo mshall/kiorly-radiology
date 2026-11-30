@@ -47,6 +47,8 @@ export class Db {
 function mapPgError(e: unknown): unknown {
   const code = (e as { code?: string })?.code;
   if (code === "23P01") return new DomainError("SLOT_UNAVAILABLE", "equipment slot already taken");
+  if (code === "RM001") return new DomainError("EXAM_PATIENT_MISMATCH", "an exam must belong to the same patient as its booking");
+  if (code === "RM002") return new DomainError("STUDY_ASSOCIATION_MISMATCH", "a study cannot be associated with a different exam or accession");
   if (code === "23505") return new DomainError("DUPLICATE", (e as Error).message);
   return e;
 }
