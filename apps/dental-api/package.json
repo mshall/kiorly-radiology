@@ -1,0 +1,17 @@
+{
+  "name": "@kiorly/dental-api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@kiorly/dental-domain": "*",
+    "@kiorly/vertical-framework": "*",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": { "@types/pg": "^8.15.0", "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+}
