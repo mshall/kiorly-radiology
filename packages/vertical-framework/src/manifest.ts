@@ -1,6 +1,6 @@
 import type { CapabilityId } from "./capabilities.ts";
 
-export const FRAMEWORK_VERSION = "1.0.0";
+export const FRAMEWORK_VERSION = "1.1.0";
 export const MANIFEST_SCHEMA_VERSION = 1;
 
 /** SCAFFOLD: reference/demo, never enabled. BUILD: in development, flags default off. BETA: pilot tenants only. GA: generally available. */
@@ -25,6 +25,13 @@ export interface IntegrationReq { id: string; kind: string; required: boolean; v
 export interface ConfigSchemaDef { key: string; description: string; fields: Record<string, "string" | "number" | "boolean" | "string[]"> }
 export interface EventDef { name: string; version: string; description: string }
 export interface DependencyDef { vertical: string; range: string }
+/**
+ * KVF 1.1 (ADR-074 addendum): binds the two framework roles to flag keys that already exist in the Kiorex control-plane
+ * catalogue (`kiorex-contracts/flags/catalogue.json`, ADR-023), so a live product never needs a second flag naming scheme.
+ * Defaults: `<id>.enabled` and `<id>.marketplace`. `enabled: null` means the vertical has no master flag (a base product
+ * gated by entitlement only); allowed only for BETA and GA verticals.
+ */
+export interface FlagBindings { enabled?: string | null; marketplace?: string }
 
 export interface VerticalManifest {
   manifestSchemaVersion: number;
@@ -52,9 +59,20 @@ export interface VerticalManifest {
   events: EventDef[];
   reportingCapabilities: string[];
   dependsOn: DependencyDef[];
+  /** KVF 1.1, optional: the product key in the flag catalogue and event index (for example "kiorly-lab"). */
+  productKey?: string;
+  /** KVF 1.1, optional. See FlagBindings. */
+  flagBindings?: FlagBindings;
   safety: {
     /** Clinical AI is never on by default; the validator rejects anything else. */
     clinicalAiDefault: "DISABLED";
     requiresCredentialedSignoff: boolean;
   };
 }
+
+/** The flag that switches the whole vertical, or null when it has none (base product). */
+export function enabledFlagKey(m: VerticalManifest): string | null {
+  return m.flagBindings && "enabled" in m.flagBindings ? (m.flagBindings.enabled ?? null) : `${m.id}.enabled`;
+}
+/** The flag that switches marketplace publishing for the vertical. */
+export function marketplaceFlagKey(m: VerticalManifest): string { return m.flagBindings?.marketplace ?? `${m.id}.marketplace`; }

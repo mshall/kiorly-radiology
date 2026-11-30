@@ -1,5 +1,6 @@
 import { CAPABILITY_CATALOGUE } from "./capabilities.ts";
 import type { VerticalManifest, OrganizationType } from "./manifest.ts";
+import { enabledFlagKey } from "./manifest.ts";
 import { resolveOperatingMode } from "./operating-mode.ts";
 import type { OperatingContext } from "./operating-mode.ts";
 import { validateManifest } from "./validate.ts";
@@ -41,7 +42,9 @@ export function runConformance(m: VerticalManifest): ConformanceResult {
       check(nonMarket.every((c) => down.effectiveCapabilities.includes(c)), `${tag}: Kiorex outage removed a non-marketplace capability`);
       check(!down.marketplaceActive, `${tag}: marketplace accepting bookings while Kiorex unreachable`);
       const off = resolveOperatingMode(m, { ...base, enabledFlags: [] });
-      check(!off.verticalAvailable, `${tag}: available with every flag off`);
+      if (enabledFlagKey(m) !== null) check(!off.verticalAvailable, `${tag}: available with every flag off`);
+      else check(nonMarket.every((c) => off.effectiveCapabilities.includes(c)), `${tag}: base product lost an internal capability with flags off`);
+      check(!off.marketplaceActive, `${tag}: marketplace active with every flag off`);
       const noEnt = resolveOperatingMode(m, { ...base, grantedEntitlements: [] });
       check(!noEnt.verticalAvailable, `${tag}: available without entitlement`);
       for (const level of ["organization", "branch", "department", "service"] as const) {

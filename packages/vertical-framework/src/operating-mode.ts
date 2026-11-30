@@ -1,6 +1,7 @@
 import { CAPABILITY_CATALOGUE } from "./capabilities.ts";
 import type { CapabilityId } from "./capabilities.ts";
 import type { OrganizationType, VerticalManifest } from "./manifest.ts";
+import { enabledFlagKey, marketplaceFlagKey } from "./manifest.ts";
 
 /**
  * The two independent operating dimensions (spec 3.3):
@@ -47,7 +48,8 @@ export function resolveOperatingMode(m: VerticalManifest, ctx: OperatingContext)
   if (!m.organizationTypes.includes(ctx.structure)) reasons.push("ORGANIZATION_TYPE_NOT_SUPPORTED");
   if (!(m.countries.includes("*") || m.countries.includes(ctx.country))) reasons.push("COUNTRY_NOT_SUPPORTED");
   if (!ctx.grantedEntitlements.includes(`${m.id}.access`)) reasons.push("NOT_ENTITLED");
-  if (!ctx.enabledFlags.includes(`${m.id}.enabled`)) reasons.push("VERTICAL_FLAG_OFF");
+  const master = enabledFlagKey(m);
+  if (master !== null && !ctx.enabledFlags.includes(master)) reasons.push("VERTICAL_FLAG_OFF");
   if (ctx.structure === "INTEGRATED_DEPARTMENT" && !(ctx.hostOrganizationVerticals?.length)) reasons.push("NO_HOST_ORGANIZATION");
 
   const available = reasons.length === 0;
@@ -96,7 +98,7 @@ export function marketplaceDecision(m: VerticalManifest, ctx: OperatingContext):
   if (!m.marketplace.eligible) r.push("VERTICAL_NOT_MARKETPLACE_ELIGIBLE");
   if (m.status === "SCAFFOLD") r.push("SCAFFOLD_NEVER_ENABLED");
   if (ctx.kiorex !== "CONNECTED") r.push("KIOREX_DISCONNECTED");
-  if (!ctx.enabledFlags.includes(`${m.id}.marketplace`)) r.push("MARKETPLACE_FLAG_OFF");
+  if (!ctx.enabledFlags.includes(marketplaceFlagKey(m))) r.push("MARKETPLACE_FLAG_OFF");
   const s = ctx.marketplaceSwitches;
   if (!s.organization) r.push("ORGANIZATION_SWITCH_OFF");
   if (!s.branch) r.push("BRANCH_SWITCH_OFF");

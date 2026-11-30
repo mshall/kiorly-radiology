@@ -173,3 +173,36 @@ test("scaffold generator output validates and passes conformance; the CLI writes
 test("capability catalogue covers the spec list", () => {
   for (const c of ["patient-management", "digital-referrals", "payments", "marketplace-publishing", "ai-integration", "audit-logging", "consent"]) assert.ok(CAPABILITY_IDS.includes(c as never));
 });
+
+// KVF 1.1 (ADR-074 addendum): flag bindings to the existing control-plane catalogue, base products, legacy event names.
+test("KVF 1.1: flag bindings route the master and marketplace switches to catalogue keys", () => {
+  const m = buildRef();
+  m.featureFlags = m.featureFlags.map((f) => ({ ...f, key: f.key.replace(/\.enabled$/, ".module").replace(/\.marketplace$/, ".kiorex_bookings") }));
+  assert.ok(validateManifest(m).some((i) => i.code === "MASTER_FLAG_UNDECLARED"), "unbound renamed master flag must be reported");
+  m.flagBindings = { enabled: `${m.id}.module`, marketplace: `${m.id}.kiorex_bookings` };
+  assert.deepEqual(validateManifest(m), []);
+  assert.equal(runConformance(m).passed, true, runConformance(m).failures.join("; "));
+  const r = resolveOperatingMode(m, ctx(m, { enabledFlags: [`${m.id}.module`] }));
+  assert.equal(r.verticalAvailable, true);
+  assert.equal(r.marketplaceActive, false, "marketplace needs its own bound flag");
+  assert.equal(resolveOperatingMode(m, ctx(m)).marketplaceActive, true);
+});
+
+test("KVF 1.1: a base product without a master flag is allowed only when BETA or GA, and stays internal-only with flags off", () => {
+  const m = buildRef(); m.flagBindings = { enabled: null };
+  assert.ok(validateManifest(m).some((i) => i.code === "MASTER_FLAG_REQUIRED"));
+  m.status = "BETA";
+  assert.deepEqual(validateManifest(m), []);
+  const res = runConformance(m); assert.equal(res.passed, true, res.failures.join("; "));
+  const off = resolveOperatingMode(m, ctx(m, { enabledFlags: [] }));
+  assert.equal(off.verticalAvailable, true); assert.equal(off.marketplaceActive, false);
+  assert.equal(resolveOperatingMode(m, ctx(m, { grantedEntitlements: [] })).verticalAvailable, false, "entitlement still gates a base product");
+});
+
+test("KVF 1.1: UPPER_SNAKE event names are accepted only for live (BETA or GA) verticals", () => {
+  const m = buildRef(); m.events = [{ name: "APPOINTMENT_CONFIRMED", version: "1.0.0", description: "legacy" }];
+  assert.ok(validateManifest(m).some((i) => i.code === "EVENT_NAME"));
+  m.status = "GA"; assert.ok(!validateManifest(m).some((i) => i.code === "EVENT_NAME"));
+  m.events = [{ name: "lower_snake", version: "1.0.0", description: "bad" }];
+  assert.ok(validateManifest(m).some((i) => i.code === "EVENT_NAME"));
+});
