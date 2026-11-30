@@ -1,6 +1,6 @@
 # Patient identity (Kiorly Radiology)
 
-Uses `@kiorex/patient-identity` 0.1.0 (vendored: `vendor/kiorex-patient-identity-0.1.0.tgz`, dependency of `apps/api`). Code: `apps/api/src/patient-identity.ts`, `registerPatient` in `apps/api/src/setup.ts`, migration `apps/api/migrations/002_patient_identity.sql`.
+Uses `@kiorex/patient-identity` 0.1.1 (vendored under `vendor/`, dependency of `apps/api`). Code: `apps/api/src/patient-identity.ts`, `registerPatient` in `apps/api/src/setup.ts`, migration `apps/api/migrations/002_patient_identity.sql`.
 
 ## Reuse rule (booking intake, `POST /v1/patients`)
 An inbound person reuses an existing patient only when:
@@ -22,9 +22,21 @@ Validated with the EG adapter (`NATIONAL_ID_INVALID`, HTTP 400). Stored as an HM
 - `ingestStudy` refuses a study UID already associated with another exam (`STUDY_ASSOCIATED_WITH_OTHER_EXAM`, 409) before storing any instance, and the upsert only updates the row of the same exam (previously a second exam could overwrite another exam's reconciliation result).
 - Existing study / patient mismatch holds (`PATIENT_MISMATCH` from PACS reconciliation) are unchanged.
 
+## Web: Patients workspace (30 Nov 2026)
+`apps/web/public` has a new "Patients" tab (no build, no framework): look up (`POST /v1/patients/identity/match`) with masked candidates, outcome, explainable agree / differ marks and "Use this patient" (fills the booking form), and register (`POST /v1/patients`; the older `DUPLICATE_SUSPECTED` stop shows as a message). EN / AR with RTL, dark mode through `prefers-color-scheme`, 44px targets, live regions, strict CSP (all server text through `textContent`, no inline script or style). `test/web-patients.e2e.test.ts` checks CSP rules, EN/AR key parity and label structure. A one-off browser run (Playwright with axe from another repo, not committed because this repo has no Playwright) found no serious or critical axe issue in en/ar, light/dark.
+
+## Kiorex Passport scan (provider side)
+Code: `apps/api/src/kiorex-passport.client.ts`, `passport-scan.ts`, migration `003_passport_scan.sql`.
+- **Mode** `KIOREX_PASSPORT_MODE=mock|real` (default `mock`, same code path, tokens `kxhp1.mock.<scenario>.<person>_<nonce>`, scenarios as in the Pharmacy doc). Real mode needs the registered RADIOLOGY partner on Kiorex: `KIOREX_BASE_URL`, `KIOREX_PARTNER_CLIENT_KEY`, `KIOREX_PARTNER_CLIENT_SECRET` (its webhook secret). Radiology has no other Kiorex client, so the request is signed in-house with the same scheme as `signKiorlyRequest` (checked equal to `@kiorex/contracts`; the secret is never sent).
+- **Endpoints** (permission `radiology.register`): `POST /v1/patients/identity/passport/redeem {token}`, `GET .../approvals/:id`, `POST .../confirm {action: LINK | CREATE, kiorexPatientRef, patientKey?, draft?}`.
+- **Where the ref lives:** new nullable `patients.kiorex_passport_ref` (unique per organisation), NOT `patient_key`: `patient_key` is referenced by bookings, exams and reports and is the key hosts and Kiorex send, so a link must never rewrite it or collide with `externalPatientKey`. A created patient gets a normal `pk_...` key.
+- **Never automatic.** Link sets only the ref. Create refuses a silent reuse (`PATIENT_ALREADY_EXISTS`: link instead) and keeps the dob + phone stop (`DUPLICATE_SUSPECTED`). Date of birth is mandatory here: if the patient did not share it, staff enter it.
+- Audit rows (`PASSPORT_SCAN_OUTCOME`, `PASSPORT_SCAN_REFUSED`, `PATIENT_PASSPORT_LINKED`, `PATIENT_REGISTERED_FROM_PASSPORT`) hold codes and counts only.
+
 ## Gaps
-- No web form: the web app is a static page without a patient registration screen, so there is no "possible existing patients" panel yet (the endpoint is ready).
 - `sex` is optional at registration (the radiology completeness policy asks for it at level L1; the match response reports it as missing). Make it mandatory when the DICOM worklist integration is built.
 - Candidates cannot be compared by phone number, only by hash; a shared phone shows as an agreeing `mobile` reason.
 - Integrated departments (host organisation registry through the Patient port) are not touched.
 - Thresholds are the engine's uncalibrated defaults.
+- Real mode is covered by a stubbed-fetch test only; not run against a live Kiorex.
+- No committed Playwright for the new tab (the repo has none).

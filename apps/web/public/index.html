@@ -21,6 +21,7 @@
   </section>
   <nav role="tablist" aria-label="Workspaces">
     <button role="tab" data-tab="reception" data-i="reception" aria-selected="true">Reception</button>
+    <button role="tab" data-tab="patients" data-i="patients" aria-selected="false">Patients</button>
     <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
     <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Radiologist</button>
     <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
@@ -38,6 +39,30 @@
     </form>
     <h2 data-i="claim">Claim a referral</h2>
     <form data-act="claim"><label>Reference <input name="reference" required autocomplete="off"></label><label>Patient proof <input name="proof" type="password" autocomplete="off"></label><button type="submit" data-i="claim">Claim</button></form>
+  </section>
+  <section id="patients" class="panel" hidden>
+    <h2 data-i="ptTitle">Find or register a patient</h2>
+    <p class="hint" data-i="ptHint">Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.</p>
+    <form data-act="ptlookup" id="ptform">
+      <label><span data-i="ptName">Full name</span> <input name="fullName" autocomplete="off"></label>
+      <label><span data-i="ptDob">Date of birth</span> <input name="dob" type="date"></label>
+      <label><span data-i="ptSex">Sex</span> <select name="sex"><option value="" data-i="ptSexNone">Not stated</option><option value="F" data-i="ptF">Female</option><option value="M" data-i="ptM">Male</option></select></label>
+      <label><span data-i="ptPhone">Phone</span> <input name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="ptNid">National ID</span> <input name="nationalId" inputmode="numeric" dir="ltr" autocomplete="off"></label>
+      <div class="row"><button type="submit" data-i="ptLookup">Look up</button> <button type="button" id="ptregister" data-i="ptRegister">Register new patient</button></div>
+      <p id="ptstatus" role="status"></p>
+    </form>
+    <h3 data-i="ptMatches">Possible existing patients</h3>
+    <ul id="ptmatches" class="list" aria-live="polite"></ul>
+    <h2 data-i="ppTitle">Kiorex Passport</h2>
+    <p class="hint" data-i="ppHint">Ask the patient to show their Kiorex Passport code. The patient approves on their own phone; you only receive what they allow.</p>
+    <form data-act="passport" id="ppform">
+      <label><span data-i="ppToken">Code text</span> <input name="token" dir="ltr" autocomplete="off" spellcheck="false"></label>
+      <div class="row"><button type="submit" data-i="ppRead">Read code</button> <button type="button" id="ppcamera" data-i="ppCamera" hidden>Scan with camera</button></div>
+      <video id="ppvideo" muted playsinline hidden aria-label="Camera"></video>
+      <p id="ppstatus" role="status"></p>
+    </form>
+    <div id="ppresult" aria-live="polite"></div>
   </section>
   <section id="tech" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="technician" type="button" data-i="refresh">Refresh</button><ul class="list"></ul></section>
   <section id="rad" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="radiologist" type="button" data-i="refresh">Refresh</button><ul class="list"></ul>

@@ -161,7 +161,14 @@ export function setupApi(d: Deps) {
    * Booking intake. Reuse of an existing patient only on externalPatientKey, national-id equality or phone + same full name + same date of birth
    * (patient-identity.ts); the dob + phone "possible duplicate" stop with an audited override is kept; a shared phone creates a new record and audits SHARED_PHONE_NEW_RECORD.
    */
-  async function registerPatient(p: Principal, i: { fullName: string; dob: string; phone: string; sex?: "M" | "F"; nationalId?: string; externalPatientKey?: string; confirmNotDuplicate?: string }) {
+  type RegisterInput = { fullName: string; dob: string; phone: string; sex?: "M" | "F"; nationalId?: string; externalPatientKey?: string; confirmNotDuplicate?: string };
+  async function registerPatient(p: Principal, i: RegisterInput) { return registerPatientCore(p, i, {}); }
+
+  /**
+   * Same intake, with two INTERNAL options for the Kiorex Passport scan (never reachable from a request body):
+   * `passportRef` is stored on the new patient; `noReuse` refuses the silent reuse (PATIENT_ALREADY_EXISTS) because the staff member chose to CREATE after seeing the candidates.
+   */
+  async function registerPatientCore(p: Principal, i: RegisterInput, o: { passportRef?: string; noReuse?: boolean }) {
     requirePermission(p, "radiology.register");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(i.dob ?? "")) throw new DomainError("DOB_INVALID", "dob must be YYYY-MM-DD");
     if (i.sex !== undefined && i.sex !== "M" && i.sex !== "F") throw new DomainError("SEX_INVALID", "sex must be M or F");
@@ -169,6 +176,7 @@ export function setupApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const orgCode = await ident.orgCodeOf(c, p.orgId);
       const r = await ident.resolveExisting(c, p.orgId, orgCode, i, nid);
+      if (r.reuse && o.noReuse) throw new DomainError("PATIENT_ALREADY_EXISTS", `a patient matching these details is already registered (${r.reuse.patient_key}): link it instead of creating a new record`);
       if (r.reuse) {
         await audit(c, p.orgId, p.userId, "PATIENT_REUSED", "patient", r.reuse.patient_key, { by: r.reusedBy });
         return { patientKey: r.reuse.patient_key, duplicateCandidates: [] as string[], reused: true, reusedBy: r.reusedBy };
@@ -177,9 +185,9 @@ export function setupApi(d: Deps) {
       if (dup.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone exists"), { candidates: dup.map((x) => x.patient_key) });
       const key = i.externalPatientKey ?? ident.newPatientKey();
       const phoneHash = sha(`${orgCode}:${canonicalPhoneDigits(i.phone)}`);
-      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4) values($1,$2,$3,$4,$5,$6,$7,$8,$9)",
-        [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null]);
-      await audit(c, p.orgId, p.userId, "PATIENT_REGISTERED", "patient", key, dup.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
+      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorex_passport_ref) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+        [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null]);
+      await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, dup.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
       await ident.auditSharedPhone(c, p, key, r.samePhone, "booking_intake");
       return { patientKey: key, duplicateCandidates: dup.map((x) => x.patient_key), reused: false, reusedBy: undefined };
     });
@@ -190,5 +198,5 @@ export function setupApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => (await c.query("select action,entity,entity_id,actor,at from audit_log where org_id=$1 order by id", [p.orgId])).rows);
   }
 
-  return { provisionOrganization, addBranch, addDepartment, addService, addEquipment, setConfig, rollbackConfig, configHistory, operatingMode, setMarketplaceSwitch, registerPatient, auditTrail, loadContext };
+  return { provisionOrganization, addBranch, addDepartment, addService, addEquipment, setConfig, rollbackConfig, configHistory, operatingMode, setMarketplaceSwitch, registerPatient, registerPatientCore, auditTrail, loadContext };
 }

@@ -15,5 +15,11 @@ input,textarea,select{min-height:44px;padding:.4rem .6rem;border:1px solid var(-
 input[type=checkbox]{width:auto;min-height:0}
 .list{list-style:none;padding:0}.list li{padding:.5rem;border-bottom:1px solid var(--line)}
 pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:.75rem;overflow:auto;white-space:pre-wrap;min-height:3rem}
+.row{display:flex;gap:.5rem;flex-wrap:wrap}.hint{color:var(--muted);font-size:.9rem;margin:.25rem 0}
+h3{font-size:.95rem;margin:1rem 0 .4rem}video{max-width:100%;max-height:14rem;border:1px solid var(--line);border-radius:8px}
+.cand{display:flex;gap:.5rem 1rem;flex-wrap:wrap;align-items:center}.cand .mono{font-family:ui-monospace,monospace;color:var(--muted);direction:ltr;unicode-bidi:isolate}
+.tag{border:1px solid var(--line);border-radius:999px;padding:.05rem .5rem;font-size:.8rem;background:var(--card)}.tag.ok{border-color:var(--accent);color:var(--fg)}.tag.warn{border-color:var(--warn);color:var(--warn)}
+.cand .go{margin-inline-start:auto;min-height:44px}
+.sr{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 [hidden]{display:none!important}
 @media (max-width:480px){main{padding:.75rem}}
