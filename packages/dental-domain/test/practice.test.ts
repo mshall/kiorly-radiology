@@ -46,7 +46,7 @@ test("clinical notes: draft editable by author only, signed is sealed and immuta
 });
 
 test("consent: starter forms are drafts and cannot be signed; approval needs a legal review reference; minors need a guardian; withdrawal ends support", () => {
-  const draft: ConsentTemplate = { id: "t1", kind: "EXTRACTION_SURGERY", version: 1, ...STARTER_CONSENT_TEMPLATES[3]!, status: "DRAFT" };
+  const draft: ConsentTemplate = { ...STARTER_CONSENT_TEMPLATES[3]!, id: "t1", version: 1, status: "DRAFT" };
   const base = { id: "c1", patientRef: "p", patientIsMinor: false, by: "PATIENT" as const, signerName: "Test Patient", method: "TYPED" as const, signature: "Test Patient", locale: "en" as const, at: T };
   assert.throws(() => signConsent(draft, base), /approved by legal review/);
   assert.throws(() => approveTemplate(draft, "admin", " ", T), /legal review/);
