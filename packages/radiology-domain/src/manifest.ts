@@ -24,6 +24,7 @@ export const radiologyManifest: VerticalManifest = {
     { key: "radiology.equipment.manage", description: "Manage equipment and maintenance" },
     { key: "radiology.finance.view", description: "Radiology financial reports" },
     { key: "radiology.admin", description: "Configure the department" },
+    { key: "radiology.gateway", description: "Edge Gateway service identity: read the modality worklist of a machine and report MPPS progress (no clinical or patient-record access)" },
   ],
   capabilities: ["patient-management", "staff-management", "organization-management", "branch-management", "department-management", "appointment-scheduling", "resource-scheduling", "service-catalog", "digital-orders", "digital-referrals", "clinical-documentation", "inventory-management", "equipment-management", "billing", "payments", "insurance", "notifications", "marketplace-publishing", "secure-documents", "audit-logging", "reporting", "ai-integration", "subscription-management", "consent", "patient-results-access"],
   entitlements: [

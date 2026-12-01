@@ -35,7 +35,7 @@ Radiology (RM), Dental (DM) and the Vertical Framework.
 
 | Area | Status |
 |---|---|
-| Radiology domain, API, web, Edge Gateway core | **BUILT**; clinical AI disabled; integrations NOT_VALIDATED |
+| Radiology RIS: referral, booking and drag-to-reschedule calendar, modality worklist and MPPS, acquisition, QC, reporting (templates, peer review, sign, release, addendum, critical results), sealed report with public verification, consented sharing, patient-app endpoints, billing hooks and invoices, KPIs, notifications, onboarding, demo seed, ops metrics and alerts; web console EN/AR RTL light/dark; Edge Gateway core | **BUILT** (tests in `RAD_COMPLETION_REPORT.md`); clinical AI disabled; PACS, Drive, notification provider, payments, modalities, e-signature **UNVERIFIED** (see `RAD_EXTERNAL_ITEMS.md`) |
 | PACS over DICOMweb (QIDO, WADO, STOW, TLS, mTLS, viewer proxy, DICOM SR attach-back, MWL/MPPS builders) | **FIXTURE_TESTED** against a local Orthanc 1.13.1 with synthetic data; **OFF** (`radiology.pacs.dicomweb`) |
 | Google Drive export | **FIXTURE_TESTED** against a mock server only; **OFF** (`radiology.drive_sync`, `RM_DRIVE_MODE=off|mock|real`) |
 | Real Google OAuth, vendor PACS, real modality, KMS-backed secret store | **UNVERIFIED**; `RM_SECRETS_KEY` and `RM_IDENTITY_KEY` needed before enablement |
@@ -45,3 +45,5 @@ Radiology (RM), Dental (DM) and the Vertical Framework.
 Run and test: see the sections above.
 
 Labels: **BUILT** (code and tests pushed), **FIXTURE_TESTED** (local mocks or fixtures only), **SIMULATED** (built-in simulator), **OFF** (flag or mode keeps it disabled), **UNVERIFIED** (needs a human, vendor, regulator or counsel). Nothing is deployed from this programme. Diagram atlas (system, eRx, Lab, Radiology, provider config, identity, environments): `kiorex-v2/_docs/architecture/SYSTEM_DIAGRAMS.md`. Handoff and remaining work: `kiorex-v2/_docs/LLM_HANDOFF.md` (section 12 and later). Go-live checklist: `kiorex-v2/_docs/LAUNCH_PREPARATION_GUIDE.md`.
+
+Run modes: `RM_MODE=simulated` (local development with in-process simulators and a dev sign-in) or `RM_MODE=production` (no simulators; unconfigured PACS, payment and notification providers fail closed; see `apps/api/src/production-adapters.ts`). Demo data: `node scripts/seed-demo.ts`. Gateway token: `node scripts/mint-gateway-token.ts`. Alert rules: `ops/alerts.yml`. Runbooks, diagrams and the list of things only a human, vendor, regulator or counsel can close: `kiorex-v2/_docs/radiology/`.

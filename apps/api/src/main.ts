@@ -8,12 +8,15 @@ import { TokenService } from "./auth.ts";
 import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import { identityFeatureEnabled } from "./patient-identity.ts";
+import { noPacs, noPay, manualIdentity, webhookNotifier, unconfiguredNotifier } from "./production-adapters.ts";
 import { MockKiorexPassportClient, RealKiorexPassportClient, passportMode } from "./kiorex-passport.client.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
 const env = process.env;
-if (env.RM_MODE !== "simulated") throw new Error("Real PACS, Pay and notification adapters are not implemented yet; start with RM_MODE=simulated for local development only.");
+const mode = env.RM_MODE;
+if (mode !== "simulated" && mode !== "production") throw new Error("RM_MODE must be simulated (local development, in-process simulators) or production (no simulators; unconfigured dependencies fail closed).");
+if (mode === "production") for (const k of ["DATABASE_URL", "RM_TOKEN_SECRET", "RM_ATTESTATION_SECRET", "RM_IMAGE_SECRET", "RM_SECRETS_KEY", "RM_PUBLIC_BASE_URL"]) if (!env[k]) throw new Error(`${k} is required when RM_MODE=production`);
 const db = new Db(env.DATABASE_URL ?? "");
 await db.migrate();
 const tokens = new TokenService(env.RM_TOKEN_SECRET);
@@ -37,15 +40,16 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env), pacs: new SimulatedPacs(), patients: sim,
-  pay: { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
-  notify: { async send() { return { delivered: false }; } },
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env),
+  pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: mode === "production" ? manualIdentity : sim,
+  pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
+  notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
 });
 // Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
 if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
-buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log("kiorly-radiology api (simulated adapters) listening"));
+buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
 
 /** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default) or real. Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv) {

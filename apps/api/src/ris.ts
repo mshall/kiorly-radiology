@@ -98,6 +98,20 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
+  /** An administrator hands an unfinished report to another radiologist (someone left, is away or conflicted). Only an open draft moves; a signed version never changes hands. */
+  async function reassignReport(p: Principal, reportId: string, radiologistId: string, reason: string) {
+    requirePermission(p, "radiology.admin");
+    if (!radiologistId?.trim() || !reason?.trim()) throw new DomainError("REASON_REQUIRED", "name the new radiologist and give a reason");
+    return db.tenant(p.orgId, async (c) => {
+      const { report, version } = await loadReport(c, reportId, true);
+      if (!["DRAFT", "IN_REVIEW"].includes(version.state.state)) throw new DomainError("INVALID_TRANSITION", `report is ${version.state.state}`);
+      await c.query("update reports set assignee=$2 where id=$1", [reportId, radiologistId]);
+      if (version.state.state === "IN_REVIEW") await saveVersion(c, p.orgId, { ...version, state: applyEvent(reportMachine, version.state, "return_to_draft", { key: `${reportId}:v${version.versionNo}:reassign:${d.now()}`, actor: p.userId, at: d.now() }).entity });
+      await audit(c, p.orgId, p.userId, "REPORT_REASSIGNED", "report", reportId, { from: report.assignee, to: radiologistId, reason });
+      return { assignee: radiologistId };
+    });
+  }
+
   // ================= Peer review =================
   async function reviewReport(p: Principal, reportId: string, decision: "APPROVED" | "RETURNED", comment: string) {
     requirePermission(p, "radiology.sign");
@@ -497,7 +511,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
-  return { whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
+  return { reassignReport, whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
     patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis,
     onReportReleased, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
 }

@@ -221,3 +221,15 @@ test("no PHI leaks into the outbox: events carry ids only", async () => {
   assert.ok(rows.length > 10);
   for (const needle of ["Synthetic Patient", "findings", "impression", "1990-01-01", "clinicalIndication"]) assert.ok(!text.includes(needle), `outbox contains ${needle}`);
 });
+
+test("production adapters fail closed: no PACS, no payment, unsigned or unconfigured notifications, manual identity shape", async () => {
+  const { noPacs, noPay, manualIdentity, webhookNotifier, unconfiguredNotifier } = await import("../src/production-adapters.ts");
+  await rejectsCode(noPacs.store({} as any), "PACS_UNAVAILABLE"); await rejectsCode(noPacs.findStudiesByAccession("A"), "PACS_UNAVAILABLE"); await rejectsCode(noPay.createCharge({} as any), "PAY_NOT_CONFIGURED");
+  assert.equal(await manualIdentity.confirmIdentity("k", "ok:k"), false); assert.equal(await manualIdentity.confirmIdentity("k", { method: "ID_SIGHTED" }), false); assert.equal(await manualIdentity.confirmIdentity("k", { method: "ID_SIGHTED", checkedBy: "recep-1" }), true);
+  assert.deepEqual(await unconfiguredNotifier.send({} as any), { delivered: false });
+  assert.throws(() => webhookNotifier("http://example.com/hook", "s".repeat(32)), /https/); assert.throws(() => webhookNotifier("https://example.com/hook", "short"), /32/);
+  let seen: any; const n = webhookNotifier("https://notify.example/hook", "k".repeat(32), (async (_u: any, init: any) => { seen = init; return { ok: true }; }) as any);
+  assert.deepEqual(await n.send({ idempotencyKey: "k1", recipientUserId: "pt-1", template: "t", channel: "PUSH", data: {} }), { delivered: true });
+  const { createHmac } = await import("node:crypto"); assert.equal(seen.headers["x-kiorly-signature"], `sha256=${createHmac("sha256", "k".repeat(32)).update(seen.body).digest("hex")}`);
+  const bad = webhookNotifier("https://notify.example/hook", "k".repeat(32), (async () => ({ ok: false })) as any); assert.deepEqual(await bad.send({ idempotencyKey: "k2", recipientUserId: "x", template: "t", channel: "SMS", data: {} }), { delivered: false });
+});

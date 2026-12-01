@@ -61,6 +61,16 @@ test("peer review: sign is blocked until another radiologist approves; self revi
   assert.equal((await w.app.signReport(f.rad, f.reportId)).state, "SIGNED");
 });
 
+test("reassigning an open report: admin only, drafts and reviews only, new owner edits, old owner cannot", async () => {
+  const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "reas" }); const adm = who.admin(s.orgId);
+  const f = await draftFlow(s, "09"); const other = who.radiologist(s.orgId, { userId: "rad-9" });
+  await rejectsCode(w.app.reassignReport(f.rad, f.reportId, "rad-9", "leave"), "FORBIDDEN"); await rejectsCode(w.app.reassignReport(adm, f.reportId, "rad-9", ""), "REASON_REQUIRED");
+  await w.app.reassignReport(adm, f.reportId, "rad-9", "annual leave");
+  await rejectsCode(w.app.saveReportDraft(f.rad, f.reportId, { language: "en", technique: "", findings: "a", impression: "b" }), "NOT_ASSIGNED_RADIOLOGIST");
+  await w.app.saveReportDraft(other, f.reportId, { language: "en", technique: "", findings: "a (synthetic)", impression: "b (synthetic)" }); await w.app.signReport(other, f.reportId);
+  await rejectsCode(w.app.reassignReport(adm, f.reportId, "rad-1", "oops"), "INVALID_TRANSITION");
+});
+
 test("sealed document, public verification and tamper detection", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "seal" });
   const f = await fullFlow(w, s, { hh: "09" });
@@ -263,4 +273,20 @@ test("catalogue and read models respect tenant and department scope", async () =
   assert.equal((await w.app.listBookings(who.reception(a.orgId, { departmentIds: ["other"] }), "2027-01-11")).length, 0);
   const g = await w.app.opsGauges(); assert.equal(typeof g.outbox_pending, "number");
   void bytes;
+});
+
+test("demo seed: a usable centre with released, signed, draft, scheduled, booked and critical examples, created through the public API", async () => {
+  const { seedDemo } = await import("../src/seed.ts");
+  const id = `seed_${randomUUID().slice(0, 6)}`;
+  const out = await seedDemo(w.app, { orgId: id, date: "2027-01-11", registerStudy: (uid, key) => w.pacs.registerStudyPatient(uid, key) });
+  const adm = who.admin(id);
+  const exams = await w.app.listExams(adm); assert.equal(exams.length, 5);
+  const states = Object.fromEntries((await w.app.listBookings(who.reception(id), "2027-01-11")).map((b: any) => [b.id, b.state]));
+  assert.equal(states[out.booked.bookingId], "CONFIRMED"); assert.equal(states[out.released.bookingId], "COMPLETED");
+  const doc = (await w.app.sealedDocumentJson(who.radiologist(id, { userId: "demo-radiologist" }), out.released.reportId!)).document; assert.match(doc.findings, /Demo data/);
+  assert.equal((await w.app.listCritical(adm)).length, 1); assert.equal((await w.app.listInvoices(adm)).length, 1);
+  assert.equal((await w.app.listTemplates(adm)).length, 6);
+  assert.ok(!JSON.stringify(out.patients).match(/\d{14}/), "no national-id-like numbers");
+  await rejectsCode(seedDemo(w.app, { orgId: id, date: "2027-01-11" }), "DUPLICATE");
+  const boot = await w.app.mobileBootstrap(who.radiologist(id)); assert.equal(boot.modules.find((m: any) => m.key === "radiology.schedule")!.enabled, true, "the demo centre is switched on");
 });

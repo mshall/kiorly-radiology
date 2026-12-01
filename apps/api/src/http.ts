@@ -99,6 +99,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/v1/reports/:id/confirm-ai", ({ p, params }) => app.confirmAi(p, params[0]!));
   add("POST", "/v1/reports/:id/submit-review", ({ p, params }) => app.submitReportForReview(p, params[0]!));
   add("POST", "/v1/reports/:id/review", ({ p, params, body }) => app.reviewReport(p, params[0]!, body?.decision, String(body?.comment ?? "")));
+  add("POST", "/v1/reports/:id/reassign", ({ p, params, body }) => app.reassignReport(p, params[0]!, String(body?.radiologistId ?? ""), String(body?.reason ?? "")));
   add("GET", "/v1/reviews/queue", ({ p }) => app.peerReviewQueue(p));
   add("GET", "/v1/reports/:id/document", async ({ p, params, query }) => {
     const fmt = query.get("format") ?? "json";

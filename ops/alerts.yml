@@ -1,0 +1,54 @@
+# Prometheus alert rules for kiorly-radiology. Scrape GET /metrics with `Authorization: Bearer $RM_METRICS_TOKEN`.
+# Thresholds are starting points for a first deployment: tune them against real traffic. Not deployed anywhere by this repository.
+groups:
+  - name: kiorly-radiology
+    rules:
+      - alert: RadiologyApiDown
+        expr: up{job="kiorly-radiology"} == 0 or absent(rm_up)
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Radiology API is not answering", runbook: "_docs/radiology/RAD_RUNBOOKS.md#api-down" }
+      - alert: CriticalResultNeedsPhoneCall
+        expr: rm_critical_manual_fallback > 0
+        for: 1m
+        labels: { severity: page }
+        annotations: { summary: "A critical result passed every escalation step unacknowledged: someone must phone now", runbook: "_docs/radiology/RAD_RUNBOOKS.md#critical-results" }
+      - alert: CriticalResultsUnacknowledged
+        expr: rm_critical_unacknowledged > 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations: { summary: "Critical results open for more than 30 minutes", runbook: "_docs/radiology/RAD_RUNBOOKS.md#critical-results" }
+      - alert: OutboxDeadLetters
+        expr: rm_outbox_dead > 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Events to Kiorex are dead-lettered", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
+      - alert: OutboxBacklog
+        expr: rm_outbox_pending > 200
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { summary: "Outbox backlog is growing: Kiorex may be unreachable", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
+      - alert: PatientNotificationsDeadLettered
+        expr: rm_notifications_dead > 0
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Patient notifications could not be delivered after every retry", runbook: "_docs/radiology/RAD_RUNBOOKS.md#notifications" }
+      - alert: NotificationBacklog
+        expr: rm_notifications_pending > 100
+        for: 20m
+        labels: { severity: ticket }
+        annotations: { summary: "Notification provider may be down", runbook: "_docs/radiology/RAD_RUNBOOKS.md#notifications" }
+      - alert: ExamsStuckInTransferFailed
+        expr: rm_exams_transfer_failed > 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations: { summary: "Images did not reach the PACS", runbook: "_docs/radiology/RAD_RUNBOOKS.md#pacs-or-image-transfer-failing" }
+      - alert: ReviewQueueGrowing
+        expr: rm_reports_in_review > 25
+        for: 2h
+        labels: { severity: info }
+        annotations: { summary: "Peer review queue is long", runbook: "_docs/radiology/RAD_RUNBOOKS.md#peer-review" }
+      - alert: ServerErrors
+        expr: increase(rm_http_requests_total{class="5xx"}[10m]) > 5
+        labels: { severity: ticket }
+        annotations: { summary: "More than 5 server errors in 10 minutes", runbook: "_docs/radiology/RAD_RUNBOOKS.md#api-down" }
