@@ -496,6 +496,8 @@ export function clinicalApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const { report, version } = await loadReport(c, reportId);
       const ex = nf((await c.query("select * from exams where id=$1", [report.exam_id])).rows[0], "exam"); requirePermission(p, "radiology.release", ex.department_id);
+      // a retry of a release that already happened (lost response, double click) is a replay: nothing is written, sent or audited a second time
+      if (version.state.state === "RELEASED") return { state: "RELEASED" as const, referrerNotified: false, replayed: true };
       const pay = (await c.query("select state from payments where booking_id=$1", [ex.booking_id])).rows[0];
       const policy = await getConfig<{ releaseRequiresPayment?: boolean }>(c, p.orgId, "release_policy", {});
       const crit = (await c.query("select 1 from critical_findings where report_id=$1", [reportId])).rowCount! > 0;
