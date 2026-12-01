@@ -1,0 +1,285 @@
+// Radiology workspaces: bookings calendar (drag and drop), technician, reporting, critical results, billing, templates, policy, machines, onboarding.
+// Presentation only: the API decides every rule. Server text is written with textContent only (strict CSP, no innerHTML).
+import { renderDocument } from "./sealed-view.js";
+
+const pad = (n) => String(n).padStart(2, "0");
+const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+/** Offset (ms) of a time zone at a given instant. */
+function tzOffset(tz, at) {
+  const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const p = Object.fromEntries(f.formatToParts(at).map((x) => [x.type, x.value]));
+  return Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(at.getTime() / 1000) * 1000;
+}
+/** "2027-01-11" + "09:30" in the centre's zone -> ISO instant. */
+export function zonedToIso(date, time, tz) {
+  const [y, m, d] = date.split("-").map(Number), [hh, mm] = time.split(":").map(Number);
+  const guess = Date.UTC(y, m - 1, d, hh, mm); let t = guess - tzOffset(tz, new Date(guess)); t = guess - tzOffset(tz, new Date(t));
+  return new Date(t).toISOString();
+}
+const partsIn = (iso, tz) => { const f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }); return f.format(new Date(iso)); };
+const dayIn = (iso, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
+
+export function initRis({ api, tr, errText, el, $, getLang, T, show }) {
+  let me = null, catalog = null, tz = "UTC";
+  const toast = (msg, bad) => { const t = $("#toast"); t.textContent = msg; t.className = bad ? "toast bad" : "toast"; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 5000); };
+  const fail = (e) => toast(errText(e), true);
+  const can = (p) => !!me?.permissions?.includes(p);
+  const money = (minor) => new Intl.NumberFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { style: "currency", currency: "EGP" }).format(Number(minor) / 100);
+  const when = (iso) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const state = (s) => tr("st_" + s) === "st_" + s ? s.replace(/_/g, " ").toLowerCase() : tr("st_" + s);
+  const tone = (s) => (["COMPLETED", "RELEASED", "SIGNED", "PAID", "CHECKED_IN", "MATCHED", "ACQUIRED", "QC_PASSED"].includes(s) ? "ok" : ["NO_SHOW", "CANCELLED", "TRANSFER_FAILED", "INCOMPLETE", "QC_FAILED", "STUDY_HOLD", "REJECTED"].includes(s) ? "bad" : ["IN_REVIEW", "IN_PROGRESS", "DRAFT", "SCREENING_HOLD", "IDENTITY_HOLD"].includes(s) ? "warn" : "info");
+  const tag = (s) => el("span", state(s), `tag ${tone(s)}`);
+  const btn = (key, fn, cls) => { const b = el("button", tr(key), cls); b.type = "button"; b.addEventListener("click", () => fn(b)); return b; };
+  const guard = (fn) => async (b) => { if (b) b.disabled = true; try { await fn(); } catch (e) { fail(e); } finally { if (b) b.disabled = false; } };
+  const dlg = (id) => document.getElementById(id);
+  const empty = (box, key) => { box.replaceChildren(el("p", tr(key), "hint")); };
+
+  async function loadMe() {
+    try { me = await api("GET", "/v1/me"); tz = me.org.timezone || "UTC"; $("#orgchip").textContent = me.org.name; $("#orgchip").hidden = false; $("#whochip").textContent = `${me.clinicalRole ? tr("role_" + me.clinicalRole) : me.role}`; return true; }
+    catch { me = null; $("#orgchip").hidden = true; $("#whochip").textContent = ""; return false; }
+  }
+  async function loadCatalog() { try { catalog = await api("GET", "/v1/catalog"); } catch { catalog = null; } return catalog; }
+
+  // ---------------- Overview ----------------
+  async function overview() {
+    const status = $("#ovstatus"), cards = $("#ovcards"), attn = $("#ovattn"); status.textContent = ""; cards.replaceChildren(); attn.replaceChildren();
+    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    const from = $("#ovfrom").value || ymd(new Date(Date.now() - 6 * 864e5)), to = $("#ovto").value || ymd(new Date());
+    const card = (label, value, alert) => { const c = el("div", undefined, alert ? "kpi alert" : "kpi"); c.append(el("b", String(value)), el("span", label)); cards.append(c); };
+    try {
+      if (can("radiology.admin")) {
+        const k = await api("GET", `/v1/kpis?from=${from}&to=${to}`);
+        card(tr("kExams"), k.volume.reduce((s, v) => s + v.exams, 0)); card(tr("kNoShow"), `${Math.round(k.bookings.noShowRate * 100)}%`);
+        card(tr("kTat"), k.turnaround.length ? `${Math.round(Math.max(...k.turnaround.map((x) => Number(x.median_minutes))))} ${tr("min")}` : "-"); card(tr("kBilled"), money(k.billedMinor));
+        card(tr("kCritAck"), k.critical.avg_ack_minutes == null ? "-" : `${k.critical.avg_ack_minutes} ${tr("min")}`, k.critical.unacknowledged > 0);
+      }
+      const crit = await api("GET", "/v1/critical"); const open = crit.filter((c) => !c.acknowledged);
+      card(tr("kCritOpen"), open.length, open.length > 0);
+      for (const c of open) { const li = el("li"); li.append(el("span", `${tr("critical")}: ${c.accession} `, "mono"), el("span", c.description)); if (c.manual_fallback) li.append(el("span", tr("critPhone"), "tag bad")); attn.append(li); }
+      if (can("radiology.sign")) { const q = await api("GET", "/v1/reviews/queue"); card(tr("kReview"), q.length); }
+      if (!attn.children.length) attn.append(el("li", tr("allClear")));
+      status.textContent = `${from} - ${to}`;
+    } catch (e) { status.textContent = errText(e); }
+  }
+  $("#ovrefresh").addEventListener("click", overview);
+
+  // ---------------- Bookings calendar ----------------
+  const bk = { date: ymd(new Date()), rows: [], sel: null };
+  const HOURS = [8, 20];
+  const slotTimes = () => { const out = []; for (let h = HOURS[0]; h < HOURS[1]; h++) for (const m of [0, 30]) out.push(`${pad(h)}:${pad(m)}`); return out; };
+  async function calendar() {
+    const cal = $("#bkcal"), status = $("#bkstatus"); $("#bkdate").value = bk.date; status.textContent = "";
+    if (!(await loadMe())) { cal.replaceChildren(); status.textContent = tr("needSignin"); return; }
+    if (!can("radiology.register")) { cal.replaceChildren(); status.textContent = tr("noAccess"); return; }
+    try { await loadCatalog(); bk.rows = await api("GET", `/v1/bookings?date=${bk.date}`); } catch (e) { cal.replaceChildren(); status.textContent = errText(e); return; }
+    const machines = catalog?.equipment ?? []; if (!machines.length) { empty(cal, "noMachines"); return; }
+    const grid = el("div", undefined, "calgrid");
+    for (const m of machines) {
+      const col = el("div", undefined, "col"); col.append(el("h3", `${m.name}${m.status !== "IN_SERVICE" ? ` · ${tr("outOfService")}` : ""}`));
+      for (const t of slotTimes()) {
+        const s = el("div", undefined, "slot"); s.dataset.eq = m.id; s.dataset.time = t; s.append(el("time", t));
+        for (const r of bk.rows.filter((x) => x.equipment_id === m.id && partsIn(x.starts_at, tz) === t && dayIn(x.starts_at, tz) === bk.date)) s.append(bookingChip(r));
+        s.addEventListener("dragover", (e) => { if (m.status === "IN_SERVICE") { e.preventDefault(); s.classList.add("over"); } });
+        s.addEventListener("dragleave", () => s.classList.remove("over"));
+        s.addEventListener("drop", (e) => { e.preventDefault(); s.classList.remove("over"); const id = e.dataTransfer.getData("text/plain"); const r = bk.rows.find((x) => x.id === id); if (r) void move(r, m.id, t); });
+        col.append(s);
+      }
+      grid.append(col);
+    }
+    cal.replaceChildren(grid); status.textContent = bk.rows.length ? `${bk.rows.length} ${tr("bookingsCount")}` : tr("schedNone");
+    if (bk.sel) { const r = bk.rows.find((x) => x.id === bk.sel); r ? detail(r) : closeDetail(); }
+  }
+  const movable = (r) => r.state === "CONFIRMED"; // the booking machine only reschedules a confirmed booking
+  function bookingChip(r) {
+    const b = el("div", `${partsIn(r.starts_at, tz)} ${r.patient_name ?? ""} · ${r.procedure}`, `bk s-${r.state}`); b.setAttribute("role", "button"); b.tabIndex = 0; b.setAttribute("aria-pressed", String(bk.sel === r.id)); b.setAttribute("aria-label", `${partsIn(r.starts_at, tz)} ${r.patient_name ?? ""} ${r.procedure} ${state(r.state)}`);
+    b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); b.click(); } });
+    if (movable(r)) { b.draggable = true; b.addEventListener("dragstart", (e) => { e.dataTransfer.setData("text/plain", r.id); e.dataTransfer.effectAllowed = "move"; }); }
+    b.addEventListener("click", () => { bk.sel = r.id; detail(r); for (const x of document.querySelectorAll(".bk")) x.setAttribute("aria-pressed", String(x === b)); });
+    return b;
+  }
+  async function move(r, equipmentId, time) {
+    if (!movable(r)) return;
+    const startIso = zonedToIso(bk.date, time, tz), dur = Date.parse(r.ends_at) - Date.parse(r.starts_at), endIso = new Date(Date.parse(startIso) + dur).toISOString();
+    try { const nid = crypto.randomUUID(); await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/reschedule`, { newBookingId: nid, equipmentId, start: startIso, end: endIso }); await api("POST", `/v1/bookings/${encodeURIComponent(nid)}/confirm`); toast(tr("moved")); bk.sel = null; closeDetail(); await calendar(); }
+    catch (e) { fail(e); await calendar(); }
+  }
+  function closeDetail() { const d = $("#bkdetail"); d.hidden = true; d.replaceChildren(); bk.sel = null; }
+  function detail(r) {
+    const d = $("#bkdetail"); d.replaceChildren(); d.hidden = false;
+    d.append(el("h3", `${r.patient_name ?? ""} · ${r.procedure}`), el("p", `${when(r.starts_at)} · ${r.equipment_name ?? ""}`, "hint")); d.append(tag(r.state));
+    const row = el("div", undefined, "row"); const act = (key, ev, cls) => row.append(btn(key, guard(async () => { await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/${ev}`); toast(tr("done")); await calendar(); }), cls));
+    if (r.state === "REQUESTED") act("confirm", "confirm", "primary");
+    if (r.state === "CONFIRMED") { act("checkIn", "check-in", "primary"); act("noShow", "mark-no-show", "ghost"); }
+    if (["REQUESTED", "CONFIRMED", "CHECKED_IN"].includes(r.state)) act("cancel", "cancel", "danger");
+    if (r.state === "CHECKED_IN" && !r.exam_id) row.append(btn("openExam", guard(async () => { await api("POST", "/v1/exams", { bookingId: r.id }); toast(tr("done")); await calendar(); }), "primary"));
+    if (["CONFIRMED", "CHECKED_IN"].includes(r.state)) { row.append(btn("payCash", guard(async () => { await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/pay`, { how: "CASH" }); toast(tr("done")); }), "ghost")); }
+    d.append(row);
+    if (movable(r)) {
+      const f = el("form", undefined, "row"); f.addEventListener("submit", (e) => e.preventDefault());
+      const eq = el("select"); eq.setAttribute("aria-label", tr("machine")); for (const m of catalog.equipment) { const o = el("option", m.name); o.value = m.id; eq.append(o); } eq.value = r.equipment_id;
+      const tm = el("select"); tm.setAttribute("aria-label", tr("start")); for (const t of slotTimes()) { const o = el("option", t); o.value = t; tm.append(o); } tm.value = partsIn(r.starts_at, tz);
+      const go = btn("move", guard(() => move(r, eq.value, tm.value)), "primary"); f.append(eq, tm, go); d.append(f);
+    }
+    d.append(btn("close", closeDetail, "ghost"));
+  }
+  $("#bkdate").addEventListener("change", (e) => { if (e.target.value) { bk.date = e.target.value; closeDetail(); void calendar(); } });
+  const shiftDay = (n) => { const d = new Date(`${bk.date}T12:00:00`); d.setDate(d.getDate() + n); bk.date = ymd(d); closeDetail(); void calendar(); };
+  $("#bkprev").addEventListener("click", () => shiftDay(-1)); $("#bknext").addEventListener("click", () => shiftDay(1));
+  $("#bknew").addEventListener("click", async () => {
+    await loadCatalog(); const f = $("#bkform"); if (!catalog) return;
+    const sv = f.elements.serviceId, eqs = f.elements.equipmentId; sv.replaceChildren(); eqs.replaceChildren();
+    for (const s of catalog.services) { const o = el("option", `${getLang() === "ar" && s.name_ar ? s.name_ar : s.name_en} (${s.modality})`); o.value = s.id; sv.append(o); }
+    for (const m of catalog.equipment) { const o = el("option", m.name); o.value = m.id; eqs.append(o); }
+    f.elements.start.value = `${bk.date}T09:00`; $("#bkformerr").textContent = ""; dlg("bkdialog").showModal();
+  });
+  $("#bkcancel").addEventListener("click", () => dlg("bkdialog").close());
+  $("#bkform").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; const [d, t] = f.elements.start.value.split("T"); const svc = catalog.services.find((s) => s.id === f.elements.serviceId.value);
+    const start = zonedToIso(d, t, tz), eq = catalog.equipment.find((x) => x.id === f.elements.equipmentId.value); const end = new Date(Date.parse(start) + 30 * 60000).toISOString();
+    void svc; void eq;
+    try { await api("POST", "/v1/bookings", { serviceId: f.elements.serviceId.value, patientKey: f.elements.patientKey.value.trim(), equipmentId: f.elements.equipmentId.value, start, end, ...(f.elements.referralId.value ? { referralId: f.elements.referralId.value.trim() } : {}) }, { "idempotency-key": crypto.randomUUID() }); dlg("bkdialog").close(); toast(tr("done")); bk.date = d; await calendar(); }
+    catch (err) { $("#bkformerr").textContent = errText(err); }
+  });
+
+  // ---------------- Technician ----------------
+  async function tech() {
+    const box = $("#techlist"), status = $("#techstatus"); box.replaceChildren(); status.textContent = "";
+    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    let rows; try { rows = await api("GET", "/v1/worklists/technician"); } catch (e) { status.textContent = errText(e); return; }
+    if (!rows.length) { status.textContent = tr("nothingWaiting"); return; }
+    status.textContent = `${rows.length} ${tr("examsCount")}`;
+    for (const r of rows) {
+      const it = el("div", undefined, "item"); const head = el("div", undefined, "meta"); head.append(el("strong", r.accession, "mono"), el("span", r.modality), tag(r.state)); it.append(head);
+      const row = el("div", undefined, "row"); const call = (path, body, ok) => guard(async () => { await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/${path}`, body); toast(ok ?? tr("done")); await tech(); });
+      if (r.state === "SCHEDULED_ON_EQUIPMENT") row.append(btn("startExam", call("start"), "primary"));
+      if (r.state === "IN_PROGRESS") { row.append(btn("acqDone", call("acquisition", { outcome: "COMPLETE" }), "primary"), btn("acqIncomplete", call("acquisition", { outcome: "INCOMPLETE" }), "ghost")); }
+      if (r.state === "IMAGES_RECEIVED") row.append(btn("qcPass", call("qc", { pass: true }), "primary"), btn("qcFail", call("qc", { pass: false }), "danger"));
+      if (r.state === "INCOMPLETE") row.append(btn("repeat", guard(async () => { const why = prompt(tr("reason")); if (!why) return; await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/repeat`, { reason: why }); await tech(); }), "ghost"));
+      if (["ACQUIRED", "IMAGES_RECEIVED", "QC_PASSED"].includes(r.state)) row.append(btn("viewImages", guard(async () => { const v = await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/viewer-launch`); window.open(v.url, "_blank", "noopener,noreferrer"); }), "ghost"));
+      it.append(row); box.append(it);
+    }
+  }
+  $("#techrefresh").addEventListener("click", tech);
+
+  // ---------------- Reporting ----------------
+  const rep = { id: null, version: null, state: null };
+  async function rad() {
+    const box = $("#radlist"), peer = $("#peerlist"), status = $("#radstatus"); box.replaceChildren(); peer.replaceChildren(); status.textContent = "";
+    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    try {
+      const [mine, ready, queue] = await Promise.all([api("GET", "/v1/worklists/radiologist"), api("GET", "/v1/exams?state=QC_PASSED"), can("radiology.sign") ? api("GET", "/v1/reviews/queue") : Promise.resolve([])]);
+      for (const x of ready.filter((e) => !e.report_id)) { const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", x.accession, "mono"), el("span", x.modality), el("span", x.patient_name ?? ""), el("span", tr("readyToReport"), "tag info")); it.append(h); if (can("radiology.report")) it.append(btn("startReport", guard(async () => { const r = await api("POST", `/v1/exams/${encodeURIComponent(x.id)}/report`, { radiologistId: me.userId }); await rad(); await openReport(r.reportId); }), "primary")); box.append(it); }
+      for (const r of mine) box.append(reportItem(r, false));
+      for (const r of queue) peer.append(reportItem({ report_id: r.report_id, accession: r.accession, modality: r.modality, state: "IN_REVIEW" }, true));
+      if (!box.children.length) empty(box, "nothingWaiting"); if (!peer.children.length) empty(peer, "nothingToReview");
+    } catch (e) { status.textContent = errText(e); }
+  }
+  function reportItem(r, review) {
+    const it = el("button", undefined, `item${rep.id === r.report_id ? " sel" : ""}`); it.type = "button"; it.setAttribute("aria-pressed", String(rep.id === r.report_id));
+    const h = el("span", undefined, "meta"); h.append(el("strong", r.accession, "mono"), el("span", r.modality), tag(r.state)); it.append(h);
+    it.addEventListener("click", () => void openReport(r.report_id, review)); return it;
+  }
+  async function openReport(id, review = false) {
+    $("#rederr").textContent = "";
+    let r; try { r = await api("GET", `/v1/reports/${encodeURIComponent(id)}`); } catch (e) { fail(e); return; }
+    const v = r.versions.find((x) => x.versionNo === r.currentVersion); rep.id = id; rep.version = v.versionNo; rep.state = v.state; rep.review = review;
+    $("#radeditor").hidden = false; const f = $("#radform"); f.elements.id.value = id;
+    f.elements.technique.value = v.content.technique ?? ""; f.elements.content.value = v.content.findings ?? ""; f.elements.impression.value = v.content.impression ?? ""; f.elements.language.value = v.content.language ?? "en";
+    $("#restate").textContent = state(v.state); $("#restate").className = `tag ${tone(v.state)}`; $("#reinfo").textContent = `${tr("version")} ${v.versionNo}${v.kind !== "ORIGINAL" ? ` · ${v.kind === "ADDENDUM" ? tr("addendum") : tr("amendment")}` : ""}`;
+    const editable = v.state === "DRAFT" && !review; for (const x of f.querySelectorAll("textarea,select[name=language]")) x.disabled = !editable;
+    $("#tplselect").disabled = !editable; $("#tplserver").disabled = !editable;
+    const set = (sel, on) => { const b = f.querySelector(sel) ?? $(sel); if (b) b.hidden = !on; };
+    f.querySelector("button[type=submit]").hidden = !editable; set("[data-act2=review]", editable); set("[data-act2=sign]", !review && ["DRAFT", "IN_REVIEW"].includes(v.state)); set("[data-act2=release]", !review && v.state === "SIGNED");
+    $("#reshare").hidden = v.state !== "RELEASED"; $("#redoc").hidden = !["RELEASED", "SUPERSEDED"].includes(v.state); $("#reamend").hidden = !["RELEASED", "SIGNED"].includes(v.state) || review; $("#recrit").hidden = review;
+    const extra = $("#reextra"); extra.replaceChildren();
+    if (review) { const c = el("textarea"); c.rows = 2; c.setAttribute("aria-label", tr("comment")); extra.append(c, el("div", undefined, "row")); const row = extra.lastChild;
+      row.append(btn("approve", guard(async () => { await api("POST", `/v1/reports/${encodeURIComponent(id)}/review`, { decision: "APPROVED", comment: c.value }); toast(tr("done")); $("#radeditor").hidden = true; await rad(); }), "primary"), btn("returnDraft", guard(async () => { await api("POST", `/v1/reports/${encodeURIComponent(id)}/review`, { decision: "RETURNED", comment: c.value }); toast(tr("done")); $("#radeditor").hidden = true; await rad(); }), "danger")); }
+    await fillServerTemplates(); await rad_marks();
+  }
+  async function rad_marks() { for (const b of document.querySelectorAll("#radlist .item,#peerlist .item")) b.classList.toggle("sel", false); }
+  async function fillServerTemplates() {
+    const sel = $("#tplserver"); const keep = sel.value; sel.replaceChildren(); const none = el("option", tr("tplNone")); none.value = ""; sel.append(none);
+    try { for (const t of await api("GET", "/v1/templates")) { const o = el("option", `${getLang() === "ar" && t.name_ar ? t.name_ar : t.name_en} · ${t.modality} · ${t.language.toUpperCase()}`); o.value = t.id; sel.append(o); } } catch { /* optional */ }
+    sel.value = keep;
+  }
+  $("#tplserver").addEventListener("change", async (e) => { if (!e.target.value || !rep.id) return; try { const r = await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/apply-template`, { templateId: e.target.value }); const f = $("#radform"); f.elements.technique.value = r.content.technique; f.elements.content.value = r.content.findings; f.elements.impression.value = r.content.impression; f.elements.language.value = r.content.language; toast(tr("templateApplied")); } catch (err) { $("#rederr").textContent = errText(err); } e.target.value = ""; });
+  $("#radform").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; $("#rederr").textContent = "";
+    try { await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value }, aiAssisted: false }); toast(tr("saved")); } catch (err) { $("#rederr").textContent = errText(err); }
+  });
+  const reportCall = (path, after) => guard(async () => { $("#rederr").textContent = ""; try { if (rep.state === "DRAFT" && !rep.review) { const f = $("#radform"); await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value }, aiAssisted: false }); } await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/${path}`); toast(tr("done")); await openReport(rep.id); await rad(); after?.(); } catch (e) { $("#rederr").textContent = errText(e); } });
+  for (const b of document.querySelectorAll("[data-act2]")) b.addEventListener("click", () => reportCall({ review: "submit-review", sign: "sign", release: "release" }[b.dataset.act2])(b));
+  $("#reviewer").addEventListener("click", guard(async () => { const x = await api("GET", `/v1/reports/${encodeURIComponent(rep.id)}`); void x; const ex = await api("GET", "/v1/exams?state=QC_PASSED"); const row = ex.find((e) => e.report_id === rep.id); if (!row) throw Object.assign(new Error("none"), { data: { error: "NO_STUDY" } }); const v = await api("POST", `/v1/exams/${encodeURIComponent(row.id)}/viewer-launch`); window.open(v.url, "_blank", "noopener,noreferrer"); }));
+  async function showDocument(path) { const r = await api("GET", path); const box = $("#docbox"); box.replaceChildren(renderDocument(r.document, el)); dlg("docdialog").showModal(); }
+  $("#redoc").addEventListener("click", guard(() => showDocument(`/v1/reports/${encodeURIComponent(rep.id)}/document`)));
+  $("#docclose").addEventListener("click", () => dlg("docdialog").close()); $("#docprint").addEventListener("click", () => window.print());
+  $("#reamend").addEventListener("click", () => { $("#amenderr").textContent = ""; dlg("amenddialog").showModal(); });
+  $("#amendcancel").addEventListener("click", () => dlg("amenddialog").close());
+  $("#amendform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; try { await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/amend`, { kind: f.elements.kind.value, reason: f.elements.reason.value }); dlg("amenddialog").close(); f.reset(); toast(tr("done")); await openReport(rep.id); await rad(); } catch (err) { $("#amenderr").textContent = errText(err); } });
+  $("#recrit").addEventListener("click", () => { $("#criterr").textContent = ""; dlg("critdialog").showModal(); }); $("#critcancel").addEventListener("click", () => dlg("critdialog").close());
+  $("#critform").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; const ch = [...f.querySelectorAll("input[name=ch]:checked")].map((x) => x.value);
+    try { const r = await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/critical`, { description: f.elements.description.value, responsibleClinicianId: f.elements.responsible.value.trim(), channels: ch, chain: [{ level: 1, recipientUserId: f.elements.escalate.value.trim() || f.elements.responsible.value.trim(), ackWithinMinutes: Number(f.elements.minutes.value) || 15 }] }); dlg("critdialog").close(); f.reset(); toast(r.deliveryFailures.length ? `${tr("critSentPartly")}: ${r.deliveryFailures.join(", ")}` : tr("critSent"), r.deliveryFailures.length > 0); }
+    catch (err) { $("#criterr").textContent = errText(err); }
+  });
+  $("#reshare").addEventListener("click", async () => { $("#sharerr").textContent = ""; $("#shareout").replaceChildren(); dlg("sharedialog").showModal(); await listShares(); });
+  $("#sharecancel").addEventListener("click", () => dlg("sharedialog").close());
+  async function listShares() {
+    const ul = $("#sharelist"); ul.replaceChildren(); try { const rows = await api("GET", `/v1/reports/${encodeURIComponent(rep.id)}/shares`);
+      if (!rows.length) ul.append(el("li", tr("noShares")));
+      for (const s of rows) { const li = el("li", undefined, "cand"); li.append(el("span", tr("aud_" + s.audience)), el("span", `${tr("expires")} ${when(s.expires_at)}`, "mono"), el("span", `${s.access_count} ${tr("opens")}`)); if (s.revoked_at) li.append(el("span", tr("revoked"), "tag bad")); else li.append(btn("revoke", guard(async () => { await api("POST", `/v1/shares/${encodeURIComponent(s.id)}/revoke`); await listShares(); }), "danger")); ul.append(li); } } catch (e) { $("#sharerr").textContent = errText(e); }
+  }
+  $("#shareform").addEventListener("submit", async (e) => {
+    e.preventDefault(); const f = e.target; $("#sharerr").textContent = "";
+    try { const r = await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/shares`, { audience: f.elements.audience.value, basis: f.elements.basis.value, consentBy: f.elements.consentBy.value, expiresInHours: Number(f.elements.hours.value) || 72 });
+      const url = `${location.origin}/app/shared.html#${r.token}`; const out = $("#shareout"); out.replaceChildren(el("p", tr("shareOnce"), "hint")); const inp = el("input"); inp.readOnly = true; inp.value = url; inp.dir = "ltr"; inp.setAttribute("aria-label", tr("shareLink")); out.append(inp); inp.select(); await listShares(); }
+    catch (err) { $("#sharerr").textContent = errText(err); }
+  });
+
+  // ---------------- Critical results ----------------
+  async function critical() {
+    const box = $("#critlist"); box.replaceChildren(); if (!(await loadMe())) { empty(box, "needSignin"); return; }
+    let rows; try { rows = await api("GET", "/v1/critical"); } catch (e) { box.append(el("p", errText(e), "err")); return; }
+    if (!rows.length) { empty(box, "noCritical"); return; }
+    for (const c of rows) {
+      const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", c.accession, "mono"), el("span", when(c.raised_at)), el("span", c.acknowledged ? tr("acknowledged") : tr("unacknowledged"), `tag ${c.acknowledged ? "ok" : "bad"}`));
+      if (c.level) h.append(el("span", `${tr("level")} ${c.level}`, "tag warn")); if (c.manual_fallback) h.append(el("span", tr("critPhone"), "tag bad")); it.append(h, el("p", c.description));
+      if (!c.acknowledged) it.append(btn("acknowledge", guard(async () => { await api("POST", `/v1/critical/${encodeURIComponent(c.id)}/acknowledge`); toast(tr("done")); await critical(); }), "primary"));
+      box.append(it);
+    }
+  }
+  $("#critrefresh").addEventListener("click", critical);
+
+  // ---------------- Billing ----------------
+  async function billing() {
+    const out = $("#billout"), status = $("#billstatus"); out.replaceChildren(); status.textContent = "";
+    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    let rows; try { rows = await api("GET", `/v1/billing/charges${$("#billfilter").value ? `?status=${$("#billfilter").value}` : ""}`); } catch (e) { status.textContent = errText(e); return; }
+    if (!rows.length) { status.textContent = tr("noCharges"); return; }
+    const t = el("table", undefined, "grid"), thead = el("thead"), hr = el("tr"); for (const k of ["date", "service", "amount", "stateCol", "actions"]) { const th = el("th", tr(k)); th.scope = "col"; hr.append(th); } thead.append(hr); t.append(thead);
+    const tb = el("tbody");
+    for (const c of rows) { const tr_ = el("tr"); tr_.append(el("td", when(c.created_at)), el("td", `${c.code} · ${c.description}`), el("td", money(c.amount_minor), "mono")); const st = el("td"); st.append(el("span", state(c.status), `tag ${c.status === "VOIDED" ? "bad" : c.status === "INVOICED" ? "ok" : "info"}`)); tr_.append(st);
+      const act = el("td"); if (c.status === "CAPTURED") { act.append(btn("invoice", guard(async () => { const r = await api("POST", "/v1/billing/invoices", { bookingId: c.booking_id }); toast(`${tr("invoiceNo")} ${r.number}`); await billing(); }), "primary"), document.createTextNode(" "), btn("void", guard(async () => { const why = prompt(tr("reason")); if (!why) return; await api("POST", `/v1/billing/charges/${encodeURIComponent(c.id)}/void`, { reason: why }); await billing(); }), "danger")); } tr_.append(act); tb.append(tr_); }
+    t.append(tb); out.append(t);
+  }
+  $("#billrefresh").addEventListener("click", billing); $("#billfilter").addEventListener("change", billing);
+  $("#billexport").addEventListener("click", guard(async () => { const res = await fetch("/v1/billing/export", { headers: { authorization: `Bearer ${tokenOf()}` } }); if (!res.ok) throw Object.assign(new Error("x"), { data: await res.json().catch(() => ({})) }); const blob = await res.blob(); const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "charges.csv"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }));
+  const tokenOf = () => { try { return sessionStorage.getItem("rm_token") ?? ""; } catch { return ""; } };
+
+  // ---------------- Configuration: templates, policy, machines, onboarding ----------------
+  async function admin() {
+    if (!(await loadMe())) return;
+    const box = $("#tpladmin"); box.replaceChildren();
+    try { const rows = await api("GET", "/v1/templates"); if (!rows.length) empty(box, "noTemplates");
+      for (const t of rows) { const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", getLang() === "ar" && t.name_ar ? t.name_ar : t.name_en), el("span", t.modality), el("span", t.language.toUpperCase(), "tag"), el("span", `v${t.version}`, "tag info"), el("span", t.active ? tr("active") : tr("inactive"), t.active ? "tag ok" : "tag")); it.append(h, btn(t.active ? "deactivate" : "activate", guard(async () => { await api("PUT", `/v1/templates/${encodeURIComponent(t.id)}`, { active: !t.active }); await admin(); }), "ghost")); box.append(it); } } catch (e) { box.append(el("p", errText(e), "err")); }
+    try { const h = await api("GET", "/v1/config/release_policy/history"); const cur = h[h.length - 1]?.value ?? {}; const f = $("#polform"); f.elements.peerReviewRequired.checked = !!cur.peerReviewRequired; f.elements.releaseRequiresPayment.checked = !!cur.releaseRequiresPayment; f.elements.notifyPatient.checked = cur.notifyPatient !== false; f.elements.patientImages.checked = !!cur.patientImages; } catch { /* needs admin */ }
+    await loadCatalog(); const ml = $("#machlist"); ml.replaceChildren();
+    for (const m of catalog?.equipment ?? []) { const f = el("form", undefined, "row item"); f.addEventListener("submit", (e) => e.preventDefault()); const l = el("label", undefined, "grow"); l.append(el("span", `${m.name} · ${tr("aeTitle")}`)); const i = el("input"); i.value = m.ae_title ?? ""; i.dir = "ltr"; i.maxLength = 16; l.append(i); f.append(l, btn("save", guard(async () => { await api("PUT", `/v1/equipment/${encodeURIComponent(m.id)}/dicom`, { aeTitle: i.value }); toast(tr("saved")); }), "primary")); ml.append(f); }
+    $("#onbform").closest("h2")?.remove();
+  }
+  $("#tplform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#tplerr").textContent = ""; try { await api("POST", "/v1/templates", Object.fromEntries(["modality", "language", "nameEn", "nameAr", "technique", "findings", "impression"].map((k) => [k, f.elements[k].value]))); f.reset(); toast(tr("saved")); await admin(); } catch (err) { $("#tplerr").textContent = errText(err); } });
+  $("#polform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#polerr").textContent = ""; try { await api("PUT", "/v1/config/release_policy", { value: { peerReviewRequired: f.elements.peerReviewRequired.checked, releaseRequiresPayment: f.elements.releaseRequiresPayment.checked, notifyPatient: f.elements.notifyPatient.checked, patientImages: f.elements.patientImages.checked }, reason: f.elements.reason.value }); toast(tr("saved")); f.elements.reason.value = ""; } catch (err) { $("#polerr").textContent = errText(err); } });
+  $("#onbform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#onberr").textContent = ""; $("#onbok").textContent = ""; try { const mods = [...f.querySelectorAll("input[name=m]:checked")].map((x) => x.value); const r = await api("POST", "/v1/admin/onboard", { id: f.elements.id.value, orgCode: f.elements.orgCode.value, name: f.elements.name.value, structure: "INDEPENDENT_ORGANIZATION", kiorex: f.elements.kiorex.value, modalities: mods }); $("#onbok").textContent = `${tr("onbDone")}: ${r.organizationId}`; } catch (err) { $("#onberr").textContent = errText(err); } });
+
+  return { refresh: { overview, reception: calendar, tech, rad, critical, billing, admin }, loadMe };
+}

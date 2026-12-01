@@ -2,46 +2,67 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
-    <meta name="robots" content="noindex, nofollow" /><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>Kiorly Radiology</title>
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<header>
+<a class="skip" href="#content" data-i="skip">Skip to content</a>
+<header class="top">
+  <img src="logo.svg" alt="" width="32" height="32">
   <h1 data-i="title">Kiorly Radiology</h1>
-  <span class="badge" data-i="notDiag">Preview image viewer: not for diagnostic use</span>
+  <span id="orgchip" class="chip" hidden></span>
   <span class="spacer"></span>
-  <button id="lang" type="button" lang="ar">العربية</button>
+  <span id="whochip" class="chip" role="status"></span>
+  <button id="lang" type="button" lang="ar" class="ghost">العربية</button>
 </header>
-<main>
-  <section aria-labelledby="auth-h"><h2 id="auth-h" data-i="signin">Session</h2>
-    <label for="token" data-i="token">Access token</label>
-    <input id="token" type="password" autocomplete="off" spellcheck="false">
-    <button id="save" type="button" data-i="save">Use token</button>
+<div class="shell">
+<aside aria-label="Workspaces"><div role="tablist" aria-label="Workspaces" aria-orientation="vertical" class="side">
+  <button role="tab" data-tab="overview" data-i="overview" aria-selected="true">Overview</button>
+  <button role="tab" data-tab="reception" data-i="reception" aria-selected="false">Bookings</button>
+  <button role="tab" data-tab="patients" data-i="patients" aria-selected="false">Patients</button>
+  <button role="tab" data-tab="schedule" data-i="schedule" aria-selected="false">Schedule</button>
+  <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
+  <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Reporting</button>
+  <button role="tab" data-tab="critical" data-i="critical" aria-selected="false">Critical results</button>
+  <button role="tab" data-tab="billing" data-i="billing" aria-selected="false">Billing</button>
+  <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
+  <button role="tab" data-tab="integrations" data-i="integrations" aria-selected="false">Integrations</button>
+</div></aside>
+<main id="content" tabindex="-1">
+  <section aria-labelledby="auth-h" id="authbox" class="card"><h2 id="auth-h" data-i="signin">Session</h2>
+    <p class="hint" data-i="signinHint">Sign in with your Kiorex Passport. For a development server, paste the access token you were given.</p>
+    <div class="row"><label for="token" class="grow"><span data-i="token">Access token</span><input id="token" type="password" autocomplete="off" spellcheck="false"></label>
+    <button id="save" type="button" data-i="save">Use token</button></div>
     <p id="who" role="status"></p>
   </section>
-  <nav role="tablist" aria-label="Workspaces">
-    <button role="tab" data-tab="reception" data-i="reception" aria-selected="true">Reception</button>
-    <button role="tab" data-tab="patients" data-i="patients" aria-selected="false">Patients</button>
-    <button role="tab" data-tab="schedule" data-i="schedule" aria-selected="false">Schedule</button>
-    <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
-    <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Radiologist</button>
-    <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
-    <button role="tab" data-tab="integrations" data-i="integrations" aria-selected="false">Integrations</button>
-  </nav>
-  <section id="reception" class="panel">
-    <h2 data-i="newBooking">New booking</h2>
-    <form data-act="booking">
-      <label>Service ID <input name="serviceId" required></label>
-      <label>Patient key <input name="patientKey" required></label>
-      <label>Equipment ID <input name="equipmentId" required></label>
-      <label>Start <input name="start" type="datetime-local" required></label>
-      <label>End <input name="end" type="datetime-local" required></label>
-      <label>Referral ID <input name="referralId"></label>
-      <button type="submit" data-i="create">Create</button>
-    </form>
-    <h2 data-i="claim">Claim a referral</h2>
-    <form data-act="claim"><label>Reference <input name="reference" required autocomplete="off"></label><label>Patient proof <input name="proof" type="password" autocomplete="off"></label><button type="submit" data-i="claim">Claim</button></form>
+  <div id="toast" role="status" aria-live="polite" class="toast" hidden></div>
+  <section id="overview" class="panel">
+    <div class="row"><h2 data-i="ovTitle">Today at a glance</h2><span class="spacer"></span><label class="inline"><span data-i="from">From</span><input type="date" id="ovfrom" dir="ltr"></label><label class="inline"><span data-i="to">To</span><input type="date" id="ovto" dir="ltr"></label><button id="ovrefresh" type="button" data-i="refresh">Refresh</button></div>
+    <p id="ovstatus" class="hint" role="status"></p>
+    <div id="ovcards" class="cards"></div>
+    <h3 data-i="ovAttention">Needs attention</h3><ul id="ovattn" class="list"></ul>
+  </section>
+  <section id="reception" class="panel" hidden>
+    <div class="row"><h2 data-i="bkTitle">Bookings</h2><span class="spacer"></span>
+      <button id="bkprev" type="button" class="ghost" data-i="prevDay" aria-label="Previous day">‹</button><label class="inline"><span class="sr" data-i="schedDate">Date</span><input id="bkdate" type="date" dir="ltr"></label><button id="bknext" type="button" class="ghost" data-i="nextDay" aria-label="Next day">›</button>
+      <button id="bknew" type="button" data-i="bkNew">New booking</button></div>
+    <p class="hint" data-i="bkHint">Drag a booking to another time or machine, or select it and use Move. Everything is checked by the server.</p>
+    <p id="bkstatus" role="status" aria-live="polite" class="hint"></p>
+    <div id="bkcal" class="cal" aria-live="polite"></div>
+    <div id="bkdetail" class="card" hidden></div>
+    <dialog id="bkdialog" aria-labelledby="bkdh"><form method="dialog" id="bkform" class="stack"><h2 id="bkdh" data-i="bkNew">New booking</h2>
+      <label><span data-i="svc">Service</span><select name="serviceId" required></select></label>
+      <label><span data-i="patient">Patient</span><input name="patientKey" required dir="ltr" autocomplete="off" list="bkpatients"></label>
+      <label><span data-i="machine">Machine</span><select name="equipmentId" required></select></label>
+      <label><span data-i="start">Start</span><input name="start" type="datetime-local" required dir="ltr"></label>
+      <label><span data-i="refId">Referral ID</span><input name="referralId" dir="ltr" autocomplete="off"></label>
+      <p id="bkformerr" class="err" role="alert"></p>
+      <div class="row"><button type="submit" data-i="create">Create</button><button type="button" id="bkcancel" class="ghost" data-i="cancel">Cancel</button></div></form></dialog>
+    <h3 data-i="claim">Claim a referral</h3>
+    <form data-act="claim" class="stack"><label><span data-i="refRef">Reference</span><input name="reference" required autocomplete="off" dir="ltr"></label><label><span data-i="patientProof">Patient proof</span><input name="proof" type="password" autocomplete="off"></label><button type="submit" data-i="claim">Claim</button></form>
   </section>
   <section id="patients" class="panel" hidden>
     <h2 data-i="ptTitle">Find or register a patient</h2>
@@ -74,14 +95,72 @@
     <p id="schedstatus" role="status" aria-live="polite" class="hint"></p>
     <div id="schedout" aria-live="polite"></div>
   </section>
-  <section id="tech" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="technician" type="button" data-i="refresh">Refresh</button><ul class="list"></ul></section>
-  <section id="rad" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="radiologist" type="button" data-i="refresh">Refresh</button><ul class="list"></ul>
-    <form data-act="draft"><label><span data-i="tplLabel">Report layout</span> <select id="tplselect"></select></label><p class="hint" data-i="tplHint">A layout only adds empty section headings. The findings are always written by the radiologist.</p><label>Report ID <input name="id" required></label><label><span data-i="content">Report text</span><textarea name="content" rows="6" required></textarea></label><button type="submit" data-i="saveDraft">Save draft</button></form>
-    <button data-act2="sign" type="button" data-i="sign">Sign (radiologists only)</button> <button data-act2="release" type="button" data-i="release">Release</button>
+  <section id="tech" class="panel" hidden>
+    <div class="row"><h2 data-i="worklist">Technician worklist</h2><span class="spacer"></span><button id="techrefresh" type="button" data-i="refresh">Refresh</button></div>
+    <p id="techstatus" class="hint" role="status" aria-live="polite"></p>
+    <div id="techlist" class="stack"></div>
   </section>
-  <section id="admin" class="panel" hidden><h2 data-i="config">Configuration (versioned, audited)</h2>
-    <form data-act="config"><label>Key <input name="key" required></label><label>Value (JSON) <textarea name="value" rows="3" required>{}</textarea></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
-    <form data-act="switch"><label>Level <select name="level"><option>organization</option><option>branch</option><option>department</option><option>service</option></select></label><label>ID <input name="id" required></label><label><input type="checkbox" name="enabled"> <span data-i="marketplaceOn">Marketplace listing on</span></label><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="apply">Apply</button></form>
+  <section id="rad" class="panel" hidden>
+    <div class="split">
+      <div><div class="row"><h2 data-i="radTitle">Reporting worklist</h2><span class="spacer"></span><button id="radrefresh" type="button" data-i="refresh">Refresh</button></div>
+        <p id="radstatus" class="hint" role="status" aria-live="polite"></p>
+        <div id="radlist" class="stack"></div>
+        <h3 data-i="peerQueue">Peer review queue</h3><div id="peerlist" class="stack"></div></div>
+      <div id="radeditor" class="card" hidden>
+        <div class="row"><h2 id="redh" data-i="reportEditor">Report</h2><span id="restate" class="tag"></span></div>
+        <p id="reinfo" class="hint"></p>
+        <form id="radform" class="stack">
+          <input type="hidden" name="id">
+          <div class="row"><label class="grow"><span data-i="tplLabel">Report layout</span> <select id="tplselect"></select></label><label class="grow"><span data-i="tplSaved">Centre template</span> <select id="tplserver"></select></label></div>
+          <p class="hint" data-i="tplHint">A layout only adds empty section headings. The findings are always written by the radiologist.</p>
+          <label><span data-i="technique">Technique</span><textarea name="technique" rows="2"></textarea></label>
+          <label><span data-i="findings">Findings</span><textarea name="content" rows="8" required></textarea></label>
+          <label><span data-i="impression">Impression</span><textarea name="impression" rows="3" required></textarea></label>
+          <label><span data-i="reportLang">Report language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option></select></label>
+          <p id="rederr" class="err" role="alert"></p>
+          <div class="row"><button type="submit" data-i="saveDraft">Save draft</button><button type="button" data-act2="review" class="ghost" data-i="submitReview">Send for peer review</button><button type="button" data-act2="sign" data-i="sign">Sign</button><button type="button" data-act2="release" data-i="release">Release</button></div>
+        </form>
+        <div class="row"><button type="button" id="reviewer" class="ghost" data-i="viewImages">Open images</button><button type="button" id="redoc" class="ghost" data-i="sealedDoc">Sealed document</button><button type="button" id="reshare" class="ghost" data-i="share">Share</button><button type="button" id="reamend" class="ghost" data-i="amend">Amend or add addendum</button><button type="button" id="recrit" class="ghost" data-i="raiseCritical">Critical result</button></div>
+        <p class="hint" data-i="viewerNote">The image viewer is for review and comparison. Primary diagnosis follows your centre's cleared diagnostic workstation unless your regulator has cleared this viewer.</p>
+        <div id="reextra" class="stack"></div>
+      </div>
+    </div>
+  </section>
+  <section id="critical" class="panel" hidden>
+    <div class="row"><h2 data-i="critTitle">Critical results</h2><span class="spacer"></span><button id="critrefresh" type="button" data-i="refresh">Refresh</button></div>
+    <p class="hint" data-i="critHint">Every critical result stays here until someone acknowledges it. Unacknowledged results escalate automatically; past the last step, a person must phone.</p>
+    <div id="critlist" class="stack" aria-live="polite"></div>
+  </section>
+  <section id="billing" class="panel" hidden>
+    <div class="row"><h2 data-i="billTitle">Charges and invoices</h2><span class="spacer"></span><select id="billfilter" aria-label="Status"><option value="">All</option><option value="CAPTURED">Captured</option><option value="INVOICED">Invoiced</option><option value="VOIDED">Voided</option></select><button id="billrefresh" type="button" data-i="refresh">Refresh</button><button id="billexport" type="button" class="ghost" data-i="exportCsv">Export CSV</button></div>
+    <p id="billstatus" class="hint" role="status" aria-live="polite"></p>
+    <div id="billout" class="tablewrap"></div>
+  </section>
+  <section id="admin" class="panel" hidden>
+    <h2 data-i="tplTitle">Report templates</h2>
+    <p class="hint" data-i="tplAdminHint">Templates belong to your centre, are versioned and available in English and Arabic. They are starting points: the radiologist always edits and signs.</p>
+    <div id="tpladmin" class="stack"></div>
+    <form id="tplform" class="stack card"><h3 data-i="tplNew">New template</h3>
+      <div class="row"><label class="grow"><span data-i="modality">Modality</span><select name="modality"><option>XRAY</option><option>US</option><option>CT</option><option>MRI</option><option>MAMMO</option><option>DEXA</option></select></label><label class="grow"><span data-i="reportLang">Language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option></select></label></div>
+      <label><span data-i="tplName">Name</span><input name="nameEn" required></label><label><span data-i="tplNameAr">Arabic name</span><input name="nameAr" dir="rtl"></label>
+      <label><span data-i="technique">Technique</span><textarea name="technique" rows="2"></textarea></label><label><span data-i="findings">Findings</span><textarea name="findings" rows="4"></textarea></label><label><span data-i="impression">Impression</span><textarea name="impression" rows="2"></textarea></label>
+      <p id="tplerr" class="err" role="alert"></p><button type="submit" data-i="saveTemplate">Save template</button></form>
+    <h2 data-i="polTitle">Release policy</h2>
+    <form id="polform" class="stack card"><label class="check"><input type="checkbox" name="peerReviewRequired"> <span data-i="polPeer">Require peer review before signing</span></label><label class="check"><input type="checkbox" name="releaseRequiresPayment"> <span data-i="polPay">Hold release until paid</span></label><label class="check"><input type="checkbox" name="notifyPatient"> <span data-i="polNotify">Notify the patient when a report is released</span></label><label class="check"><input type="checkbox" name="patientImages"> <span data-i="polImages">Let patients open their images in the app</span></label>
+      <label><span data-i="reason">Reason</span><input name="reason" required></label><p id="polerr" class="err" role="alert"></p><button type="submit" data-i="save">Save</button></form>
+    <h2 data-i="machTitle">Machines and modality worklist</h2>
+    <p class="hint" data-i="machHint">Set the DICOM AE title of each machine. The Edge Gateway reads the day's worklist for that machine and reports progress back (MPPS).</p>
+    <div id="machlist" class="stack"></div>
+    <h2 data-i="onbTitle">Onboard a radiology centre (Kiorly administrators)</h2>
+    <form id="onbform" class="stack card"><div class="row"><label class="grow"><span data-i="onbId">Organisation ID</span><input name="id" required dir="ltr" pattern="[a-z0-9_-]{3,40}"></label><label class="grow"><span data-i="onbCode">Code (2-6 letters)</span><input name="orgCode" required dir="ltr" pattern="[A-Z0-9]{2,6}"></label></div>
+      <label><span data-i="onbName">Centre name</span><input name="name" required></label>
+      <fieldset class="row"><legend data-i="onbMods">Modalities</legend><label class="check"><input type="checkbox" name="m" value="XRAY" checked> X-ray</label><label class="check"><input type="checkbox" name="m" value="US" checked> US</label><label class="check"><input type="checkbox" name="m" value="CT"> CT</label><label class="check"><input type="checkbox" name="m" value="MRI"> MRI</label><label class="check"><input type="checkbox" name="m" value="MAMMO"> Mammography</label><label class="check"><input type="checkbox" name="m" value="DEXA"> DEXA</label></fieldset>
+      <label><span data-i="onbConn">Kiorex marketplace</span><select name="kiorex"><option value="DISCONNECTED">Not connected</option><option value="CONNECTED">Connected</option></select></label>
+      <p class="hint" data-i="onbHint">Everything starts switched off. Enabling the service needs gate evidence from the founder.</p><p id="onberr" class="err" role="alert"></p><p id="onbok" class="ok" role="status"></p><button type="submit" data-i="onbCreate">Create centre</button></form>
+    <details><summary data-i="advanced">Advanced configuration</summary>
+    <h3 data-i="config">Configuration (versioned, audited)</h3>
+    <form data-act="config" class="stack"><label><span>Key</span><input name="key" required></label><label><span>Value (JSON)</span><textarea name="value" rows="3" required>{}</textarea></label><label><span data-i="reason">Reason</span><input name="reason" required></label><button type="submit" data-i="save">Save</button></form>
+    <form data-act="switch" class="stack"><label><span>Level</span><select name="level"><option>organization</option><option>branch</option><option>department</option><option>service</option></select></label><label><span>ID</span><input name="id" required></label><label class="check"><input type="checkbox" name="enabled"> <span data-i="enabled">Enabled</span></label><label><span data-i="reason">Reason</span><input name="reason" required></label><button type="submit" data-i="save">Save</button></form></details>
   </section>
   <section id="integrations" class="panel" hidden>
     <div class="row"><h2 data-i="integrations">Integrations</h2><span class="spacer"></span><button id="ixrefresh" type="button" data-i="refresh">Refresh</button></div>
@@ -136,8 +215,28 @@
     <h3 data-i="ixExports">Exports</h3>
     <ul id="ixexports" class="list" aria-live="polite"></ul>
   </section>
-  <section aria-live="polite"><h2 data-i="result">Last result</h2><pre id="out" tabindex="0"></pre></section>
+  <details class="card"><summary data-i="result">Technical log</summary><pre id="out" tabindex="0"></pre></details>
 </main>
+</div>
+<dialog id="docdialog" aria-labelledby="docdh"><h2 id="docdh" class="sr" data-i="sealedDoc">Sealed document</h2><div id="docbox"></div><div class="row"><button type="button" id="docprint" data-i="print">Print or save as PDF</button><button type="button" id="docclose" class="ghost" data-i="close">Close</button></div></dialog>
+<dialog id="amenddialog" aria-labelledby="amdh"><form id="amendform" class="stack"><h2 id="amdh" data-i="amend">Amend or add addendum</h2>
+  <label><span data-i="kind">Type</span><select name="kind"><option value="ADDENDUM" data-i="addendum">Addendum</option><option value="AMENDMENT" data-i="amendment">Amendment</option></select></label>
+  <label><span data-i="reason">Reason</span><textarea name="reason" rows="3" required></textarea></label><p id="amenderr" class="err" role="alert"></p>
+  <div class="row"><button type="submit" data-i="create">Create</button><button type="button" id="amendcancel" class="ghost" data-i="cancel">Cancel</button></div></form></dialog>
+<dialog id="critdialog" aria-labelledby="crdh"><form id="critform" class="stack"><h2 id="crdh" data-i="raiseCritical">Critical result</h2>
+  <label><span data-i="critDesc">What was found</span><textarea name="description" rows="3" required></textarea></label>
+  <label><span data-i="critResponsible">Responsible clinician (user ID)</span><input name="responsible" required dir="ltr" autocomplete="off"></label>
+  <label><span data-i="critEscalate">Escalate to (user ID)</span><input name="escalate" dir="ltr" autocomplete="off"></label>
+  <label><span data-i="critMinutes">Acknowledge within (minutes)</span><input name="minutes" type="number" min="1" max="240" value="15" dir="ltr"></label>
+  <fieldset><legend data-i="critChannels">Channels (a phone or SMS fallback is required)</legend><label class="check"><input type="checkbox" name="ch" value="PUSH" checked> <span data-i="chPush">App notification</span></label><label class="check"><input type="checkbox" name="ch" value="SMS" checked> <span data-i="chSms">SMS</span></label><label class="check"><input type="checkbox" name="ch" value="PHONE_CALL"> <span data-i="chCall">Phone call</span></label></fieldset>
+  <p id="criterr" class="err" role="alert"></p><div class="row"><button type="submit" data-i="send">Send</button><button type="button" id="critcancel" class="ghost" data-i="cancel">Cancel</button></div></form></dialog>
+<dialog id="sharedialog" aria-labelledby="shdh"><h2 id="shdh" data-i="share">Share</h2><p class="hint" data-i="shareHint">Sharing needs a recorded consent. The link opens the sealed report only, expires, and can be withdrawn at any time.</p>
+  <form id="shareform" class="stack"><label><span data-i="audience">Who</span><select name="audience"><option value="PATIENT" data-i="aud_PATIENT">The patient</option><option value="REFERRER" data-i="aud_REFERRER">The referring clinician</option><option value="THIRD_PARTY" data-i="aud_THIRD_PARTY">Another party</option></select></label>
+  <label><span data-i="basis">Consent basis</span><select name="basis"><option value="PATIENT_REQUEST" data-i="b_PATIENT_REQUEST">The patient asked</option><option value="REFERRING_CLINICIAN_OF_RECORD" data-i="b_REFERRING_CLINICIAN_OF_RECORD">Referring clinician of record</option><option value="LEGAL_REQUIREMENT" data-i="b_LEGAL_REQUIREMENT">Legal requirement</option></select></label>
+  <label><span data-i="consentBy">Who gave consent</span><input name="consentBy" required autocomplete="off"></label>
+  <label><span data-i="hours">Link valid for (hours, 1 to 168)</span><input name="hours" type="number" min="1" max="168" value="72" dir="ltr"></label>
+  <p id="sharerr" class="err" role="alert"></p><div id="shareout" aria-live="polite"></div><div class="row"><button type="submit" data-i="createLink">Create link</button><button type="button" id="sharecancel" class="ghost" data-i="close">Close</button></div></form>
+  <h3 data-i="existingShares">Existing links</h3><ul id="sharelist" class="list" aria-live="polite"></ul></dialog>
 <script src="app.js" type="module"></script>
 </body>
 </html>

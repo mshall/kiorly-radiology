@@ -1,5 +1,6 @@
 -- Kiorly Radiology: RIS completion (additive, expand-only). Templates, peer review, report verification, sharing, billing, notifications, MPPS, DICOM station identity.
 alter table equipment add column if not exists ae_title text;
+alter table organizations add column if not exists timezone text not null default 'Africa/Cairo';
 alter table organizations add column if not exists invoice_seq bigint not null default 0;
 
 create table report_templates (

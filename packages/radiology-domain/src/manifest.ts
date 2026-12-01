@@ -77,6 +77,8 @@ export const radiologyManifest: VerticalManifest = {
     { name: "RadiologyReferralVerified", version: "1.0.0", description: "Referral claimed by a centre" },
     { name: "RadiologyAppointmentBooked", version: "1.0.0", description: "Booking confirmed" },
     { name: "RadiologyPatientCheckedIn", version: "1.0.0", description: "Check-in" },
+    { name: "RadiologyChargeCaptured", version: "1.0.0", description: "Billing hook: one charge per completed examination" },
+    { name: "RadiologyReportShared", version: "1.0.0", description: "A released report was shared with a patient, referrer or third party under recorded consent" },
     { name: "RadiologyExaminationStarted", version: "1.0.0", description: "Acquisition started" },
     { name: "RadiologyExaminationCompleted", version: "1.0.0", description: "Acquisition completed" },
     { name: "ImagingStudyReceived", version: "1.0.0", description: "Study reached the archive" },

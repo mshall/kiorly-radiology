@@ -12,7 +12,8 @@ import { requirePermission } from "./auth.ts";
 export const MOBILE_MODULES = [
   { key: "radiology.schedule", permission: "radiology.view", screens: ["/radiology/schedule"] },
   { key: "radiology.technician", permission: "radiology.acquire", screens: ["/radiology/worklist"] },
-  { key: "radiology.reporting", permission: "radiology.report", screens: ["/radiology/worklist"] },
+  { key: "radiology.reporting", permission: "radiology.report", screens: ["/radiology/worklist", "/radiology/report"] },
+  { key: "radiology.critical", permission: "radiology.view", screens: ["/radiology/critical"] },
 ] as const;
 
 export const DEV_ROLES: Record<string, { permissions: string[]; clinicalRole: Principal["clinicalRole"]; label: string }> = {
@@ -26,7 +27,7 @@ export function mobileApi(db: Db, now: () => string) {
   async function bootstrap(p: Principal) {
     requirePermission(p, "radiology.view");
     return db.tenant(p.orgId, async (c) => {
-      const org = (await c.query("select id, name from organizations where id=$1", [p.orgId])).rows[0];
+      const org = (await c.query("select id, name, timezone from organizations where id=$1", [p.orgId])).rows[0];
       if (!org) throw new DomainError("NOT_FOUND", "organisation");
       const enabled: string[] = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [p.orgId])).rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? [];
       const flags = Object.fromEntries(enabled.map((k) => [k, true]));
@@ -35,7 +36,7 @@ export function mobileApi(db: Db, now: () => string) {
       return {
         apiVersion: 1, product: "radiology", serverTime: now(),
         user: { id: p.userId, name: p.userId, email: "", role: p.clinicalRole ?? p.role, roles: [p.clinicalRole ?? p.role], isOwner: p.permissions.includes("radiology.admin") },
-        org: { id: org.id, name: org.name, plan: "PRO" },
+        org: { id: org.id, name: org.name, plan: "PRO", timezone: org.timezone },
         entitlement: { key: "mobile_staff_app", enabled: masterOn, requiredPlan: "PRO", reason: masterOn ? null : "FLAG_OFF" },
         safetyAlertsOnly: false, modules, upgrade: null, permissions: p.permissions, flags, entitlements: masterOn ? ["radiology.access"] : [], device: null,
       };

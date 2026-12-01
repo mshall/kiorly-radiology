@@ -118,3 +118,13 @@ export async function rejectsCode(p: Promise<unknown>, code: string): Promise<Re
   try { await p; } catch (e) { assert.equal((e as { code?: string }).code, code, `expected ${code}, got ${(e as Error).message}`); return e as Record<string, unknown>; }
   assert.fail(`expected rejection with ${code}`);
 }
+
+/** Runs the flow up to an open draft: images ingested, QC passed, report assigned to the radiologist, content empty. */
+export async function draftFlow(w: World, s: Site, hh: string) {
+  const f = await fullFlow(w, s, { hh, until: "acquired" });
+  const b = dicomLike("BBBB"); const study = `1.2.${randomUUID().slice(0, 6)}`; w.pacs.registerStudyPatient(study, s.patientKey);
+  await w.app.ingestStudy(f.tech, f.examId, { studyInstanceUid: study, seriesInstanceUid: `${study}.1`, instances: [{ sopInstanceUid: `${study}.1.1`, bytes: b, declaredSha256: integrity(b) }] });
+  await w.app.qualityControl(f.tech, f.examId, true);
+  const rep = await w.app.assignReport(f.rad, f.examId, f.rad.userId);
+  return { ...f, reportId: rep.reportId as string, studyUid: study };
+}

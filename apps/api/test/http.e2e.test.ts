@@ -97,3 +97,27 @@ test("web UI: served with strict CSP, traversal and unknown types refused", asyn
     assert.ok(!/innerHTML/.test(await (await fetch(`${base}/app/app.js`)).text()), "UI must never write server text via innerHTML");
   } finally { server.close(); await w.close(); }
 });
+
+test("RIS HTTP surface: documents, public verification, shares, billing export, probes and metrics", async () => {
+  const { createWorld, buildSite, who, fullFlow } = await import("./helpers.ts");
+  const { buildServer } = await import("../src/http.ts");
+  const w2 = await createWorld(); const srv = buildServer(w2.app, w2.tokens, { metricsToken: "m-token" });
+  await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r)); const port = (srv.address() as any).port; const u = (p: string) => `http://127.0.0.1:${port}${p}`;
+  try {
+    const s = await buildSite(w2, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "httpris" }); const f = await fullFlow(w2, s, { hh: "09" }); await w2.app.releaseReport(f.rad, f.reportId);
+    const H = (p: any) => ({ authorization: `Bearer ${w2.tokens.sign(p, 600)}`, "content-type": "application/json" });
+    const docJ = await (await fetch(u(`/v1/reports/${f.reportId}/document`), { headers: H(f.rad) })).json() as any; assert.ok(docJ.document.verificationCode);
+    const html = await fetch(u(`/v1/reports/${f.reportId}/document?format=html`), { headers: H(f.rad) }); assert.match(html.headers.get("content-security-policy")!, /default-src 'none'/); assert.match(await html.text(), /Radiology report/);
+    const pdf = await fetch(u(`/v1/reports/${f.reportId}/document?format=pdf`), { headers: H(f.rad) }); assert.equal(pdf.headers.get("content-type"), "application/pdf");
+    assert.equal((await fetch(u(`/v1/reports/${f.reportId}/document`))).status, 401);
+    const v = await (await fetch(u("/v1/public/report-verify"), { method: "POST", body: JSON.stringify({ code: docJ.document.verificationCode }) })).json() as any; assert.equal(v.valid, true);
+    const sh = await (await fetch(u(`/v1/reports/${f.reportId}/shares`), { method: "POST", headers: H(f.rad), body: JSON.stringify({ audience: "THIRD_PARTY", basis: "PATIENT_REQUEST", consentBy: "patient" }) })).json() as any;
+    const open = await (await fetch(u("/v1/public/shares/open"), { method: "POST", body: JSON.stringify({ token: sh.token }) })).json() as any; assert.equal(open.document.accession, docJ.document.accession);
+    assert.equal((await fetch(u("/v1/public/shares/open"), { method: "POST", body: JSON.stringify({ token: "nope" }) })).status, 404);
+    const csv = await fetch(u("/v1/billing/export"), { headers: H(who.admin(s.orgId)) }); assert.match(csv.headers.get("content-type")!, /text\/csv/);
+    assert.equal((await fetch(u("/healthz"))).status, 200); assert.equal((await fetch(u("/readyz"))).status, 200);
+    assert.equal((await fetch(u("/metrics"))).status, 401);
+    const m = await (await fetch(u("/metrics"), { headers: { authorization: "Bearer m-token" } })).text(); assert.match(m, /rm_up 1/); assert.match(m, /rm_critical_unacknowledged \d+/); assert.match(m, /rm_http_requests_total\{class="2xx"\}/); assert.ok(!/patient|accession/i.test(m));
+    assert.equal((await fetch(u(`/v1/reports/${f.reportId}/document`), { headers: H(who.reception("other-org")) })).status, 404, "another tenant sees nothing");
+  } finally { srv.close(); await w2.close(); }
+});

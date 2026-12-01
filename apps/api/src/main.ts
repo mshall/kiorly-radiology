@@ -42,10 +42,10 @@ const app = buildApp({
   notify: { async send() { return { delivered: false }; } },
 });
 // Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
-if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
+if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
-buildServer(app, tokens, { identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log("kiorly-radiology api (simulated adapters) listening"));
+buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log("kiorly-radiology api (simulated adapters) listening"));
 
 /** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default) or real. Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv) {

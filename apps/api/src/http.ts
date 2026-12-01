@@ -69,6 +69,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/v1/referrals/:id/cancel", ({ p, params, body }) => app.cancelDigitalReferral(p, params[0]!, body.reason));
   add("POST", "/v1/referrals/:id/amend", ({ p, params, body }) => app.amendDigitalReferral(p, params[0]!, body.changes, body.reason));
   add("POST", "/v1/bookings", ({ p, body, headers }) => app.createBooking(p, { ...body, bookingId: body.bookingId ?? (headers["idempotency-key"] as string | undefined) }));
+  add("POST", "/v1/bookings/:id/reschedule", ({ p, params, body, headers }) => app.reschedule(p, params[0]!, body, (headers["idempotency-key"] as string) ?? `${params[0]}:resched:${body?.newBookingId}`));
   add("POST", "/v1/bookings/:id/pay", ({ p, params, body, headers }) => app.pay(p, params[0]!, body.how, (headers["idempotency-key"] as string) ?? `${params[0]}:pay`));
   add("POST", "/v1/bookings/:id/:event", ({ p, params, headers }) => app.bookingEvent(p, params[0]!, params[1]!.replace(/-/g, "_") as any, (headers["idempotency-key"] as string) ?? `${params[0]}:${params[1]}`));
   add("POST", "/v1/exams", ({ p, body }) => app.createExam(p, body.bookingId));
@@ -121,7 +122,6 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
   add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));
   add("POST", "/v1/mpps", ({ p, body }) => app.applyMpps(p, body));
-  add("POST", "/v1/bookings/:id/reschedule", ({ p, params, body, headers }) => app.reschedule(p, params[0]!, body, (headers["idempotency-key"] as string) ?? `${params[0]}:resched:${body?.newBookingId}`));
   add("POST", "/v1/exams/:id/repeat", ({ p, params, body }) => app.repeatExam(p, params[0]!, String(body?.reason ?? "")));
   add("GET", "/v1/kpis", ({ p, query }) => app.kpis(p, query.get("from") ?? "", query.get("to") ?? ""));
   add("GET", "/v1/notifications/status", ({ p }) => app.notificationStatus(p));
@@ -131,6 +131,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("GET", "/v1/critical", ({ p }) => app.listCritical(p));
   add("GET", "/v1/catalog", ({ p }) => app.catalog(p));
   add("POST", "/v1/admin/onboard", ({ p, body }) => app.onboardOrganization(p, body));
+  add("GET", "/v1/me", ({ p }) => app.whoami(p));
   add("GET", "/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
   if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
     add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), false);
@@ -196,7 +197,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
     if (!file.startsWith(WEB + "/") || !MIME[extname(file)]) return send(res, 404, { error: "NOT_FOUND" });
     try {
       const data = await readFile(file);
-      res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff" });
+      res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff" });
       res.end(data);
     } catch { send(res, 404, { error: "NOT_FOUND" }); }
   };

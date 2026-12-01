@@ -633,7 +633,7 @@ export function clinicalApi(d: Deps) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new DomainError("DATE_INVALID", "date must be YYYY-MM-DD");
     return db.tenant(p.orgId, async (c) => {
       const dep = p.departmentIds === "*" ? null : p.departmentIds;
-      return (await c.query("select b.id booking_id, b.modality, b.state, b.starts_at, b.ends_at, s.equipment_id, e.name equipment_name from equipment_slots s join bookings b on b.id=s.booking_id join equipment e on e.id=s.equipment_id where s.active and s.during && tstzrange($1::timestamptz, $1::timestamptz + interval '1 day') and ($2::text[] is null or b.department_id = any($2)) order by e.name, b.starts_at", [`${date}T00:00:00Z`, dep])).rows;
+      return (await c.query("select b.id booking_id, b.modality, b.state, b.starts_at, b.ends_at, to_char(b.starts_at at time zone o.timezone, 'HH24:MI') starts_local, to_char(b.ends_at at time zone o.timezone, 'HH24:MI') ends_local, s.equipment_id, e.name equipment_name from equipment_slots s join bookings b on b.id=s.booking_id join equipment e on e.id=s.equipment_id join organizations o on o.id=s.org_id where s.active and s.during && tstzrange(($1::date::timestamp at time zone (select timezone from organizations where id=s.org_id)), (($1::date + 1)::timestamp at time zone (select timezone from organizations where id=s.org_id))) and ($2::text[] is null or b.department_id = any($2)) order by e.name, b.starts_at", [date, dep])).rows;
     });
   }
 
@@ -663,7 +663,7 @@ export function clinicalApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const dep = p.departmentIds === "*" ? null : p.departmentIds;
       if (kind === "TECHNICIAN") return (await c.query("select id, accession, modality, state from exams where state in ('SCREENED','SCHEDULED_ON_EQUIPMENT','IN_PROGRESS','ACQUIRED','IMAGES_RECEIVED') and ($1::text[] is null or department_id = any($1)) order by created_at", [dep])).rows;
-      return (await c.query("select r.id report_id, e.accession, e.modality, v.state from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where r.assignee=$2 and v.state in ('DRAFT','IN_REVIEW') and ($1::text[] is null or e.department_id = any($1))", [dep, p.userId])).rows;
+      return (await c.query("select r.id report_id, e.accession, e.modality, v.state from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where r.assignee=$2 and v.state in ('DRAFT','IN_REVIEW','SIGNED') and ($1::text[] is null or e.department_id = any($1))", [dep, p.userId])).rows;
     });
   }
 

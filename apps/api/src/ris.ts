@@ -314,7 +314,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     return db.tenant(p.orgId, async (c) => {
       const eq = nf((await c.query("select id, name, ae_title from equipment where id=$1", [equipmentId])).rows[0], "equipment");
       if (!eq.ae_title) throw new DomainError("AE_TITLE_REQUIRED", "set the DICOM AE title of this machine first");
-      const rows = (await c.query("select e.accession, e.modality, b.starts_at, pt.full_name, pt.dob, pt.patient_key, s.name_en, s.code from exams e join bookings b on b.id=e.booking_id join services s on s.id=b.service_id join patients pt on pt.patient_key=e.patient_key where e.equipment_id=$1 and e.state='SCHEDULED_ON_EQUIPMENT' and b.starts_at >= $2::timestamptz and b.starts_at < $2::timestamptz + interval '1 day' order by b.starts_at", [equipmentId, `${date}T00:00:00Z`])).rows;
+      const rows = (await c.query("select e.accession, e.modality, b.starts_at, pt.full_name, pt.dob, pt.patient_key, s.name_en, s.code from exams e join bookings b on b.id=e.booking_id join services s on s.id=b.service_id join patients pt on pt.patient_key=e.patient_key where e.equipment_id=$1 and e.state='SCHEDULED_ON_EQUIPMENT' and b.starts_at >= ($2::date::timestamp at time zone (select timezone from organizations where id=e.org_id)) and b.starts_at < (($2::date + 1)::timestamp at time zone (select timezone from organizations where id=e.org_id)) order by b.starts_at", [equipmentId, date])).rows;
       const items = rows.map((r: Row) => {
         const parts = String(r.full_name).trim().split(/\s+/); const family = (parts.length > 1 ? parts[parts.length - 1] : parts[0]) ?? ""; const given = parts.slice(0, -1).join(" ");
         const w = buildWorklistItem({ accessionNumber: r.accession, patientId: r.patient_key, patientName: given ? `${family}^${given}` : family, patientBirthDate: new Date(r.dob).toISOString().slice(0, 10).replace(/-/g, ""), modality: (MODALITIES as any)[r.modality].dicomCode, scheduledStartIso: new Date(r.starts_at).toISOString(), scheduledStationAet: eq.ae_title, scheduledStationName: eq.name, requestedProcedureId: r.code.slice(0, 16), procedureDescription: r.name_en, studyInstanceUid: studyUidFor(p.orgId, r.accession) });
@@ -458,12 +458,12 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
   async function listExams(p: Principal, state?: string) {
     requirePermission(p, "radiology.view");
-    return db.tenant(p.orgId, async (c) => (await c.query("select e.id, e.accession, e.modality, e.state, e.created_at, pt.full_name patient_name from exams e left join patients pt on pt.patient_key=e.patient_key where ($1::text is null or e.state=$1) and ($2::text[] is null or e.department_id = any($2)) order by e.created_at desc limit 200", [state ?? null, depOf(p)])).rows);
+    return db.tenant(p.orgId, async (c) => (await c.query("select e.id, e.accession, e.modality, e.state, e.created_at, pt.full_name patient_name, (select r.id from reports r where r.exam_id=e.id) report_id from exams e left join patients pt on pt.patient_key=e.patient_key where ($1::text is null or e.state=$1) and ($2::text[] is null or e.department_id = any($2)) order by e.created_at desc limit 200", [state ?? null, depOf(p)])).rows);
   }
   async function listBookings(p: Principal, date: string) {
     requirePermission(p, "radiology.register");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new DomainError("DATE_INVALID", "date must be YYYY-MM-DD");
-    return db.tenant(p.orgId, async (c) => (await c.query("select b.id, b.state, b.modality, b.starts_at, b.ends_at, b.channel, s.name_en procedure, pt.full_name patient_name, sl.equipment_id, eq.name equipment_name, (select e.id from exams e where e.booking_id=b.id) exam_id from bookings b join services s on s.id=b.service_id left join patients pt on pt.patient_key=b.patient_key left join equipment_slots sl on sl.booking_id=b.id and sl.active left join equipment eq on eq.id=sl.equipment_id where b.starts_at >= $1::timestamptz and b.starts_at < $1::timestamptz + interval '1 day' and ($2::text[] is null or b.department_id = any($2)) order by b.starts_at", [`${date}T00:00:00Z`, depOf(p)])).rows);
+    return db.tenant(p.orgId, async (c) => (await c.query("select b.id, b.state, b.modality, b.starts_at, b.ends_at, to_char(b.starts_at at time zone (select timezone from organizations where id=b.org_id), 'HH24:MI') starts_local, to_char(b.ends_at at time zone (select timezone from organizations where id=b.org_id), 'HH24:MI') ends_local, b.channel, s.name_en procedure, pt.full_name patient_name, sl.equipment_id, eq.name equipment_name, (select e.id from exams e where e.booking_id=b.id) exam_id from bookings b join services s on s.id=b.service_id left join patients pt on pt.patient_key=b.patient_key left join equipment_slots sl on sl.booking_id=b.id and sl.active left join equipment eq on eq.id=sl.equipment_id where b.starts_at >= ($1::date::timestamp at time zone (select timezone from organizations where id=b.org_id)) and b.starts_at < (($1::date + 1)::timestamp at time zone (select timezone from organizations where id=b.org_id)) and ($2::text[] is null or b.department_id = any($2)) order by b.starts_at", [date, depOf(p)])).rows);
   }
   async function listCritical(p: Principal) {
     requirePermission(p, "radiology.view");
@@ -474,7 +474,12 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     return db.tenant(p.orgId, async (c) => ({
       services: (await c.query("select s.id, s.modality, s.code, s.name_en, s.name_ar, s.price_minor, s.department_id from services s order by s.modality, s.code")).rows,
       equipment: (await c.query("select id, branch_id, name, modalities, status, ae_title, turnaround_minutes from equipment order by name")).rows,
+      timezone: (await c.query("select timezone from organizations where id=$1", [p.orgId])).rows[0]?.timezone ?? "UTC",
     }));
+  }
+  async function whoami(p: Principal) {
+    const org = await db.tenant(p.orgId, async (c) => (await c.query("select name, timezone from organizations where id=$1", [p.orgId])).rows[0]);
+    return { userId: p.userId, role: p.role, clinicalRole: p.clinicalRole ?? null, permissions: p.permissions, org: { id: p.orgId, name: org?.name ?? p.orgId, timezone: org?.timezone ?? "UTC" } };
   }
   async function ready() { await db.system((c) => c.query("select 1")); }
   /** Aggregated, tenant-free operational gauges for monitoring. No identifiers, no PHI. */
@@ -492,7 +497,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
-  return { sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
+  return { whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
     patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis,
     onReportReleased, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
 }

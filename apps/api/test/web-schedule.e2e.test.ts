@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as net } from "node:net";
 import type { AddressInfo } from "node:net";
-import { createWorld, buildSite, who, slot } from "./helpers.ts";
+import { createWorld, buildSite, who, slot, draftFlow } from "./helpers.ts";
 import type { World } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
 
@@ -31,12 +31,13 @@ async function seeded() {
   const s = await buildSite(w, { structure: "INTEGRATED_DEPARTMENT", connected: false, label: "sch" });
   await w.app.setConfig(who.kiorly(s.orgId), "walk_in_modalities", ["US"], "country policy (synthetic)");
   for (const hh of ["08", "09"]) { const t = slot(hh); await w.app.createBooking(who.reception(s.orgId), { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...t, bookingId: `${s.orgId}-ui-${hh}` }); }
-  return { s, token: w.tokens.sign(who.admin(s.orgId), 3600) };
+  const d = await draftFlow(w, s, "12");
+  return { s, d, token: w.tokens.sign(who.admin(s.orgId), 3600), radToken: w.tokens.sign(who.radiologist(s.orgId), 3600) };
 }
 
 test("Schedule tab and report layouts through the browser: day grid, empty day, layout headings, language switch, no CSP violation", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
-  const { token } = await seeded();
+  const { radToken: token } = await seeded();
   const context = await browser.newContext(); const page = await context.newPage(); const problems: string[] = [];
   page.on("console", (m: any) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(m.text()); });
   page.on("pageerror", (e: Error) => problems.push(e.message));
@@ -44,12 +45,12 @@ test("Schedule tab and report layouts through the browser: day grid, empty day, 
   await page.goto(`${base}/app/`); await page.click('[data-tab="schedule"]');
   await page.fill("#schedform [name=date]", "2027-01-11"); await page.click('#schedform button[type=submit]');
   await page.waitForSelector("#schedout table tbody tr");
-  assert.equal(await page.locator("#schedout table tbody tr").count(), 2);
+  assert.equal(await page.locator("#schedout table tbody tr").count(), 3, "two ultrasound bookings and the CT booking of the seeded draft");
   assert.ok(!(await page.textContent("#schedout")).includes("pat_"), "no patient identifier shown");
   await page.click("#lang"); assert.equal(await page.getAttribute("html", "dir"), "rtl"); assert.match(await page.textContent("#schedout"), /نوع الفحص/); await page.click("#lang");
   await page.fill("#schedform [name=date]", "2027-01-12"); await page.click('#schedform button[type=submit]');
   await page.waitForFunction(() => /No bookings/.test(document.querySelector("#schedstatus")?.textContent ?? "")); assert.equal(await page.locator("#schedout table").count(), 0);
-  await page.click('[data-tab="rad"]'); await page.selectOption("#tplselect", "tplGeneral");
+  await page.click('[data-tab="rad"]'); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])"); await page.selectOption("#tplselect", "tplGeneral");
   const text = await page.inputValue("#rad [name=content]"); assert.match(text, /Technique:[\s\S]*Findings:[\s\S]*Impression:/); assert.ok(!/normal|no abnormal|unremarkable/i.test(text), "layouts carry no findings");
   assert.deepEqual(problems, []); await context.close();
 });

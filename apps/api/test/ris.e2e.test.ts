@@ -1,10 +1,11 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { createWorld, buildSite, who, fullFlow, rejectsCode, slot, bytes } from "./helpers.ts";
+import { createWorld, buildSite, who, fullFlow, rejectsCode, slot, bytes, draftFlow as draftFlow_ } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { randomUUID } from "node:crypto";
 
 let w: World;
+const draftFlow = (s: Site, hh: string) => draftFlow_(w, s, hh);
 before(async () => { w = await createWorld(); });
 after(async () => { await w.close(); });
 
@@ -38,17 +39,6 @@ test("templates: per-centre, versioned, apply into the open draft only, modality
   await w.app.signReport(f2.rad, f2.reportId);
   await rejectsCode(w.app.applyTemplate(f2.rad, f2.reportId, wrong.id), "SIGNED_IMMUTABLE");
 });
-
-/** Runs the flow up to an open draft (report assigned, content empty). */
-async function draftFlow(s: Site, hh: string) {
-  const f = await fullFlow(w, s, { hh, until: "acquired" });
-  const { dicomLike, integrity } = await import("./helpers.ts");
-  const b = dicomLike("BBBB"); const study = `1.2.${randomUUID().slice(0, 6)}`; w.pacs.registerStudyPatient(study, s.patientKey);
-  await w.app.ingestStudy(f.tech, f.examId, { studyInstanceUid: study, seriesInstanceUid: `${study}.1`, instances: [{ sopInstanceUid: `${study}.1.1`, bytes: b, declaredSha256: integrity(b) }] });
-  await w.app.qualityControl(f.tech, f.examId, true);
-  const rep = await w.app.assignReport(f.rad, f.examId, f.rad.userId);
-  return { ...f, reportId: rep.reportId, studyUid: study };
-}
 
 test("peer review: sign is blocked until another radiologist approves; self review refused; returned goes back to draft", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "peer" }); const adm = who.admin(s.orgId);
