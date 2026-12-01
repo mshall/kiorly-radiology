@@ -621,6 +621,16 @@ export function clinicalApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => (await c.query("select b.modality, b.channel, b.branch_id, count(*)::int bookings, coalesce(sum(pa.paid_minor - pa.refunded_minor),0)::bigint net_minor from bookings b join payments pa on pa.booking_id=b.id group by 1,2,3 order by 1,2,3")).rows);
   }
 
+  /** Read-only day schedule: one row per active equipment slot that day. No patient details, only opaque ids and times. */
+  async function daySchedule(p: Principal, date: string) {
+    requirePermission(p, "radiology.view");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) throw new DomainError("DATE_INVALID", "date must be YYYY-MM-DD");
+    return db.tenant(p.orgId, async (c) => {
+      const dep = p.departmentIds === "*" ? null : p.departmentIds;
+      return (await c.query("select b.id booking_id, b.modality, b.state, b.starts_at, b.ends_at, s.equipment_id, e.name equipment_name from equipment_slots s join bookings b on b.id=s.booking_id join equipment e on e.id=s.equipment_id where s.active and s.during && tstzrange($1::timestamptz, $1::timestamptz + interval '1 day') and ($2::text[] is null or b.department_id = any($2)) order by e.name, b.starts_at", [`${date}T00:00:00Z`, dep])).rows;
+    });
+  }
+
   // ================= Secure image access =================
   async function issueImageAccess(p: Principal, examId: string) {
     requirePermission(p, "radiology.images.view");
@@ -656,6 +666,6 @@ export function clinicalApi(d: Deps) {
     createBooking, bookingEvent, reschedule, reportBreakdown, createExam, confirmIdentity, screen, scheduleOnEquipment, startExam, completeAcquisition, repeatExam,
     ingestStudy, retryTransfer, manualUpload, qualityControl, assignReport, saveReportDraft, confirmAi, submitReportForReview, signReport: signReportApi,
     releaseReport: releaseReportApi, amendReport: amendReportApi, getReport, patientReports, raiseCritical, acknowledgeCritical: acknowledgeCriticalApi, escalationTick,
-    pay: payApi, refund, financeSummary, issueImageAccess, checkImageAccess, worklist,
+    pay: payApi, refund, financeSummary, daySchedule, issueImageAccess, checkImageAccess, worklist,
   };
 }

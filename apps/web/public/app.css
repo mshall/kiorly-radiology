@@ -25,3 +25,4 @@ h3{font-size:.95rem;margin:1rem 0 .4rem}video{max-width:100%;max-height:14rem;bo
 @media (max-width:480px){main{padding:.75rem}}
 label.check{display:flex;gap:.5rem;align-items:center;color:var(--fg)}
 .cand .mono{overflow-wrap:anywhere}
+table.grid{width:100%;border-collapse:collapse;margin:.25rem 0 1rem}table.grid th,table.grid td{text-align:start;padding:.5rem;border-bottom:1px solid var(--line)}table.grid th{color:var(--muted);font-weight:600;font-size:.85rem}table.grid .mono{font-family:ui-monospace,monospace;direction:ltr;unicode-bidi:isolate}

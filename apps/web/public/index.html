@@ -22,6 +22,7 @@
   <nav role="tablist" aria-label="Workspaces">
     <button role="tab" data-tab="reception" data-i="reception" aria-selected="true">Reception</button>
     <button role="tab" data-tab="patients" data-i="patients" aria-selected="false">Patients</button>
+    <button role="tab" data-tab="schedule" data-i="schedule" aria-selected="false">Schedule</button>
     <button role="tab" data-tab="tech" data-i="tech" aria-selected="false">Technician</button>
     <button role="tab" data-tab="rad" data-i="rad" aria-selected="false">Radiologist</button>
     <button role="tab" data-tab="admin" data-i="admin" aria-selected="false">Configuration</button>
@@ -65,9 +66,16 @@
     </form>
     <div id="ppresult" aria-live="polite"></div>
   </section>
+  <section id="schedule" class="panel" hidden>
+    <h2 data-i="schedTitle">Day schedule</h2>
+    <form id="schedform"><label><span data-i="schedDate">Date</span> <input name="date" type="date" required dir="ltr"></label>
+      <div class="row"><button type="submit" data-i="schedShow">Show day</button></div></form>
+    <p id="schedstatus" role="status" aria-live="polite" class="hint"></p>
+    <div id="schedout" aria-live="polite"></div>
+  </section>
   <section id="tech" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="technician" type="button" data-i="refresh">Refresh</button><ul class="list"></ul></section>
   <section id="rad" class="panel" hidden><h2 data-i="worklist">Worklist</h2><button data-load="radiologist" type="button" data-i="refresh">Refresh</button><ul class="list"></ul>
-    <form data-act="draft"><label>Report ID <input name="id" required></label><label><span data-i="content">Report text</span><textarea name="content" rows="6" required></textarea></label><button type="submit" data-i="saveDraft">Save draft</button></form>
+    <form data-act="draft"><label><span data-i="tplLabel">Report layout</span> <select id="tplselect"></select></label><p class="hint" data-i="tplHint">A layout only adds empty section headings. The findings are always written by the radiologist.</p><label>Report ID <input name="id" required></label><label><span data-i="content">Report text</span><textarea name="content" rows="6" required></textarea></label><button type="submit" data-i="saveDraft">Save draft</button></form>
     <button data-act2="sign" type="button" data-i="sign">Sign (radiologists only)</button> <button data-act2="release" type="button" data-i="release">Release</button>
   </section>
   <section id="admin" class="panel" hidden><h2 data-i="config">Configuration (versioned, audited)</h2>

@@ -1,4 +1,5 @@
 import { initIntegrations } from "./integrations.js";
+import { initSchedule } from "./schedule.js";
 // Presentation only: every rule lives in the API. All server text is written with textContent only.
 const T = {
   en: { title: "Kiorly Radiology", notDiag: "Preview image viewer: not for diagnostic use", signin: "Session", token: "Access token", save: "Use token", reception: "Reception", tech: "Technician", rad: "Radiologist", admin: "Configuration",
@@ -97,6 +98,16 @@ Object.assign(T.ar, {
   e_DRIVE_NOT_CONFIGURED: "جوجل درايف غير مضبوط على هذا الخادم بعد.", e_DRIVE_NOT_CONNECTED: "جوجل درايف غير مرتبط.", e_CONSENT_REQUIRED: "ضع علامة على مربع الموافقة للمتابعة.", e_NO_STUDY: "لا توجد دراسة مطابقة لهذا الفحص بعد.",
   e_REPORT_NOT_RELEASED: "لا يمكن إرسال إلا التقارير المعتمدة.", e_VIEWER_NOT_CONFIGURED: "لم يتم ضبط عنوان للعارض.", e_REASON_REQUIRED: "السبب مطلوب.", e_DRIVE_FORBIDDEN: "لم تمنح جوجل الصلاحية المحدودة التي يطلبها كيورلي بالضبط.",
   e_DRIVE_QUOTA_EXCEEDED: "مساحة جوجل درايف ممتلئة.", e_DRIVE_AUTH_REVOKED: "تم سحب صلاحية جوجل. اربط من جديد.", e_DRIVE_RATE_LIMITED: "طلبت جوجل التمهل. ستتم إعادة المحاولة.", e_DRIVE_TRANSIENT: "تعذّر الوصول إلى جوجل درايف. ستتم إعادة المحاولة.", e_DRIVE_CONSENT_DENIED: "لم يتم منح الوصول من جوجل.", e_OAUTH_STATE_INVALID: "رابط تسجيل الدخول هذا مستخدم من قبل أو غير صالح. ابدأ من جديد.", e_OAUTH_STATE_EXPIRED: "استغرق تسجيل الدخول وقتًا طويلًا. ابدأ من جديد.",
+});
+Object.assign(T.en, {
+  schedule: "Schedule", schedTitle: "Day schedule", schedDate: "Date", schedShow: "Show day", schedNone: "No bookings on this day.", schedLoaded: "Showing", schedEquip: "Equipment", schedTime: "Time", schedModality: "Modality", schedState: "Status", schedBad: "Choose a valid date.",
+  tplLabel: "Report layout", tplHint: "A layout only adds empty section headings. The findings are always written by the radiologist.", tplNone: "Blank", tplGeneral: "General", tplChest: "Chest", tplMsk: "Bones and joints", tplAbd: "Abdomen and pelvis", tplNeuro: "Head and spine",
+  tplTechnique: "Technique", tplComparison: "Comparison", tplFindings: "Findings", tplImpression: "Impression", tplRegion: "Region examined", tplReplace: "Replace the text in the box with this layout?",
+});
+Object.assign(T.ar, {
+  schedule: "الجدول", schedTitle: "جدول اليوم", schedDate: "التاريخ", schedShow: "عرض اليوم", schedNone: "لا توجد حجوزات في هذا اليوم.", schedLoaded: "عرض", schedEquip: "الجهاز", schedTime: "الوقت", schedModality: "نوع الفحص", schedState: "الحالة", schedBad: "اختر تاريخًا صحيحًا.",
+  tplLabel: "نموذج التقرير", tplHint: "النموذج يضيف عناوين أقسام فارغة فقط. تُكتب النتائج دائمًا بواسطة أخصائي الأشعة.", tplNone: "فارغ", tplGeneral: "عام", tplChest: "الصدر", tplMsk: "العظام والمفاصل", tplAbd: "البطن والحوض", tplNeuro: "الرأس والعمود الفقري",
+  tplTechnique: "التقنية", tplComparison: "المقارنة", tplFindings: "النتائج", tplImpression: "الانطباع", tplRegion: "المنطقة المفحوصة", tplReplace: "هل تريد استبدال النص بهذا النموذج؟",
 });
 let lang = "en", token = "";
 try { token = sessionStorage.getItem("rm_token") ?? ""; } catch { /* storage may be blocked */ }
@@ -226,5 +237,6 @@ if ("BarcodeDetector" in window) {
     } catch { stop(); }
   });
 }
+initSchedule({ api, tr, errText, el, $, getLang: () => lang });
 initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang });
 applyLang(); if (token) $("#who").textContent = T[lang].ready;
