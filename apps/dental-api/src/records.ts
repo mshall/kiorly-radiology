@@ -48,7 +48,7 @@ export function recordsApi(d: Deps, op: Op) {
     await x.c.query("insert into consent_templates(org_id,id,kind,version,status,template) values($1,$2,$3,$4,$5,$6)", [x.orgId, id, kind, ver, "DRAFT", JSON.stringify(t)]);
     return tplView(await row(x.c, "consent_templates", x.orgId, id));
   });
-  const tplSeed = op({ name: "seed-starter-consent-templates", perm: ["dental.consent.manage", "dental.admin"], write: true, entity: "consent-template" }, async (x) => {
+  const tplSeed = op({ name: "seed-starter-consent-templates", perm: ["dental.consent.manage", "dental.admin"], write: true, admin: true, entity: "consent-template" }, async (x) => {
     let n = 0;
     for (const s of STARTER_CONSENT_TEMPLATES) {
       if ((await x.c.query("select 1 from consent_templates where org_id=$1 and kind=$2", [x.orgId, s.kind])).rowCount) continue;

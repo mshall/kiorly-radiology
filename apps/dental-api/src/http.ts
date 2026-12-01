@@ -206,7 +206,8 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
     const rel = pathname === "/app" || pathname === "/app/" ? "index.html" : pathname.slice("/app/".length);
     const file = resolve(WEB, normalize(rel));
     if (!file.startsWith(WEB + "/") || !MIME[extname(file)]) return send(res, 404, { error: "NOT_FOUND", code: "NOT_FOUND" });
-    try { res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()" }); res.end(await readFile(file)); } catch { send(res, 404, { error: "NOT_FOUND", code: "NOT_FOUND" }); }
+    let data: Buffer; try { data = await readFile(file); } catch { return send(res, 404, { error: "NOT_FOUND", code: "NOT_FOUND" }); }
+    res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()" }); res.end(data);
   };
   const loopback = (a?: string) => a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
   return createServer(async (req, res) => {
