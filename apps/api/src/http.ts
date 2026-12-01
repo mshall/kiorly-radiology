@@ -189,7 +189,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
 
   const send = (res: ServerResponse, code: number, payload: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(payload)); };
   const WEB = resolve(opts.webRoot ?? join(import.meta.dirname, "../../web/public"));
-  const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
+  const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8" };
   /** Static UI: GET /app/* only, traversal-safe, strict CSP (no inline script, no third-party origins). */
   const serveStatic = async (pathname: string, res: ServerResponse) => {
     const rel = pathname === "/app" || pathname === "/app/" ? "index.html" : pathname.slice("/app/".length);
