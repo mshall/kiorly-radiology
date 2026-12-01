@@ -14,7 +14,7 @@ test("every metric an alert rule uses is exposed by the server, and every alert 
   const m = new Metrics(); m.observe("GET", "/x", 200, 10); const out = m.render({}) + "\n" + [...main.matchAll(/\b(kd_[a-z_]+)\b/g)].map((x) => `${x[1]} 1`).join("\n");
   for (const name of used) assert.ok(out.includes(name), `alert rule uses ${name}, which /metrics does not expose`);
   const runbook = readFileSync(join(import.meta.dirname, "../Docs/RUNBOOKS.md"), "utf8").toLowerCase();
-  for (const a of rules.matchAll(/runbook: "Docs\/RUNBOOKS\.md#([a-z-]+)"/g)) assert.ok(runbook.includes(`{#${a[1]}}`) || runbook.includes(`## ${a[1].replace(/-/g, " ")}`) || runbook.includes(`(${a[1]})`) || runbook.includes(`id="${a[1]}"`), `runbook section ${a[1]} is missing`);
+  for (const a of rules.matchAll(/runbook: "Docs\/RUNBOOKS\.md#([a-z-]+)"/g)) assert.ok(runbook.includes(`{#${a[1]}}`) || runbook.includes(`## ${a[1]!.replace(/-/g, " ")}`) || runbook.includes(`(${a[1]})`) || runbook.includes(`id="${a[1]}"`), `runbook section ${a[1]} is missing`);
   assert.equal([...rules.matchAll(/- alert:/g)].length >= 9, true);
 });
 

@@ -19,10 +19,13 @@ const dcall = async (method: string, path: string, token?: string, body?: unknow
 test("mobile bootstrap: modules are on only with the master flag, the entitlements and the permission; all off otherwise", async () => {
   const on = ok(await w.call(who.assistant(S.orgId), "GET", "/v1/mobile/bootstrap"));
   assert.equal(on.product, "dental"); assert.equal(on.entitlement.enabled, true);
-  assert.deepEqual(on.modules.filter((m: any) => m.enabled).map((m: any) => m.key), ["dental.workorders"]);
+  assert.deepEqual(on.modules.filter((m: any) => m.enabled).map((m: any) => m.key), ["dental.schedule", "dental.patients", "dental.sterilization", "dental.workorders"]);
   assert.equal(on.flags["dental.enabled"], true);
   const dr = ok(await w.call(who.dentist(S.orgId), "GET", "/v1/mobile/bootstrap"));
-  assert.ok(dr.modules.every((m: any) => !m.enabled), "a dentist without lab permission has no work-order module");
+  assert.deepEqual(dr.modules.filter((m: any) => m.enabled).map((m: any) => m.key), ["dental.schedule", "dental.patients"], "a dentist gets charting and the schedule but not sterilization, lab or front-desk modules");
+  ok(await w.call(who.kiorly(S.orgId), "PUT", `/v1/admin/organizations/${S.orgId}/flags`, { flags: { "dental.staff_app": false } }));
+  assert.ok(ok(await w.call(who.assistant(S.orgId), "GET", "/v1/mobile/bootstrap")).modules.every((m: any) => !m.enabled), "the staff app flag switches the module group off");
+  ok(await w.call(who.kiorly(S.orgId), "PUT", `/v1/admin/organizations/${S.orgId}/flags`, { flags: { "dental.staff_app": true } }));
   const off = ok(await w.call(who.assistant(N.orgId), "GET", "/v1/mobile/bootstrap"));
   assert.equal(off.entitlement.enabled, false); assert.ok(off.modules.every((m: any) => !m.enabled));
   assert.equal((await w.call(undefined, "GET", "/v1/mobile/bootstrap")).status, 401);

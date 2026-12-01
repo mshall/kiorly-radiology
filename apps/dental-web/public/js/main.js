@@ -1,4 +1,4 @@
-import { t, lang, setLang, applyI18n, initLang } from "./i18n.js";
+import { t, lang, setLang, applyI18n, initLang, setArabicDigits } from "./i18n.js";
 import { h, $, clear, icon, toast, empty, errorState, skeleton, field, input, select } from "./ui.js";
 import { api, get, post, session, claims, onAuthLost, tokenNow } from "./api.js";
 import { indexCatalog } from "./odontogram.js";
@@ -18,7 +18,7 @@ async function bootstrap() {
   const me = await get("/v1/mobile/bootstrap"); app.me = me;
   app.can = (p) => me.permissions.includes(p); app.flag = (k) => !!me.flags[k];
   app.cat = indexCatalog(await get("/v1/catalog/localization"));
-  try { app.cfg = (await get("/v1/config/effective")).config; app.numbering = app.cfg.numbering; window.__tz = app.cfg.timezone; } catch { app.cfg = null; }
+  try { app.cfg = (await get("/v1/config/effective")).config; app.numbering = app.cfg.numbering; window.__tz = app.cfg.timezone; setArabicDigits(app.cfg.arabicDigits); } catch { app.cfg = null; }
   $("#orgName").textContent = me.org.name;
 }
 

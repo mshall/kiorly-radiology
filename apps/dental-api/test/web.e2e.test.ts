@@ -91,7 +91,10 @@ for (const lang of ["en", "ar"] as const) for (const scheme of ["light", "dark"]
 test("Arabic uses Arabic-Indic digits and right-to-left layout; the language switch persists; sign-out returns to the sign-in page", async (ctx) => {
   if (!ready) return ctx.skip("browser tooling not available");
   const { page, ctx: bc } = await open({ lang: "ar", scheme: "light", w: 1280, h: 900 }); await go(page, "/patients/p-ui/chart", ".odo-svg");
-  assert.match(await page.locator('g.tooth[data-fdi="16"] .num').textContent(), /^١٦$/); assert.equal(await page.evaluate(() => document.documentElement.lang), "ar");
+  assert.match(await page.locator('g.tooth[data-fdi="16"] .num').textContent(), /^16$/, "Western digits by default, as in the staff app"); assert.equal(await page.evaluate(() => document.documentElement.lang), "ar");
+  ok(await w.call(who.admin(s.orgId), "PUT", "/v1/config/dental/ORGANIZATION", { reason: "digits", value: { arabicDigits: true, sterilization: STER_POLICY, chairTurnoverMinutes: 15 } })); await go(page, "/patients/p-ui/chart", ".odo-svg"); await page.reload(); await page.waitForSelector(".odo-svg");
+  assert.match(await page.locator('g.tooth[data-fdi="16"] .num').textContent(), /^١٦$/, "Arabic-Indic digits when the clinic chooses them");
+  ok(await w.call(who.admin(s.orgId), "PUT", "/v1/config/dental/ORGANIZATION", { reason: "digits off", value: { arabicDigits: false, sterilization: STER_POLICY, chairTurnoverMinutes: 15 } }));
   await page.click("#langBtn"); await page.waitForSelector("g.tooth"); assert.equal(await page.evaluate(() => document.documentElement.dir), "ltr"); assert.equal(await page.evaluate(() => localStorage.getItem("kd_lang")), "en");
   await page.click("#outBtn"); await page.waitForSelector("#login:not([hidden])"); assert.equal(await page.evaluate(() => sessionStorage.getItem("kd_token")), null); await bc.close();
 });

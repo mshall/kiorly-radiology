@@ -1,4 +1,4 @@
-import { t, lang } from "./i18n.js";
+import { t, lang, intlLocale } from "./i18n.js";
 
 /** Tiny hyperscript. Text is always set as a text node (never HTML), so patient data cannot inject markup. */
 export function h(tag, props, ...kids) {
@@ -109,8 +109,8 @@ export function formDialog({ title, fields, submitLabel, intro, wide }) {
 export const dl = (pairs) => h("dl", { class: "kv" }, pairs.flatMap(([k, v]) => [h("dt", {}, k), h("dd", {}, v ?? "")]));
 export const pill = (cond, yes, no) => badge(cond ? yes : no, cond ? "ok" : "warn");
 export const stateBadge = (state, map = {}) => { const tone = map[state] ?? (/(COMPLETED|PAID|APPROVED|ACCEPTED|SIGNED|ISSUED|RELEASED|DONE|FITTED)/.test(state) ? "ok" : /(CANCELLED|NO_SHOW|DENIED|VOID|DECLINED|FAILED|RECALLED|OVERDUE)/.test(state) ? "bad" : /(PRESENTED|PARTIAL|IN_|PENDING|DRAFT|BOOKED|CONFIRMED|CHECKED)/.test(state) ? "warn" : "info"); return badge(t(`state.${state}`) , tone); };
-export const money = (minor, cur = "EGP") => minor === null || minor === undefined ? "—" : new Intl.NumberFormat(lang() === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: cur }).format(minor / 100);
-export const dt = (iso, o = { dateStyle: "medium", timeStyle: "short" }) => iso ? new Intl.DateTimeFormat(lang() === "ar" ? "ar-EG" : "en-GB", { ...o, timeZone: window.__tz ?? "Africa/Cairo" }).format(new Date(iso)) : "";
+export const money = (minor, cur = "EGP") => minor === null || minor === undefined ? "—" : new Intl.NumberFormat(intlLocale(), { style: "currency", currency: cur }).format(minor / 100);
+export const dt = (iso, o = { dateStyle: "medium", timeStyle: "short" }) => iso ? new Intl.DateTimeFormat(intlLocale(), { ...o, timeZone: window.__tz ?? "Africa/Cairo" }).format(new Date(iso)) : "";
 export const dOnly = (iso) => dt(iso, { dateStyle: "medium" });
 export const tOnly = (iso) => dt(iso, { timeStyle: "short" });
 export function download(name, text, mime = "text/csv") { const a = h("a", { href: URL.createObjectURL(new Blob([text], { type: `${mime};charset=utf-8` })), download: name }); document.body.append(a); a.click(); a.remove(); }
