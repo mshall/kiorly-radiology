@@ -17,6 +17,12 @@ export interface DentalConfig {
   imagingMaxAgeDays: number;
   chairTurnoverMinutes: number;
   defaultLabTurnaroundDays: number;
+  /** Recall intervals in days per kind; missing kinds use DEFAULT_RECALL_DAYS. */
+  recallDays: Partial<Record<string, number>>;
+  remindersEnabled: boolean;
+  timezone: string;
+  dayStartHour: number;
+  dayEndHour: number;
   /** No default: until the organisation's infection-control officer configures it, no sterilization cycle is released. */
   sterilization?: SterilizationPolicy;
 }
@@ -24,6 +30,7 @@ export const DENTAL_CONFIG_DEFAULTS: DentalConfig = {
   numbering: "FDI", arabicDigits: false, currency: "EGP",
   perio: { pocketFlagMm: 4, deepPocketMm: 6, changeFlagMm: 2 },
   minorAgeYears: 21, imagingMaxAgeDays: 180, chairTurnoverMinutes: 15, defaultLabTurnaroundDays: 7,
+  recallDays: {}, remindersEnabled: true, timezone: "Africa/Cairo", dayStartHour: 9, dayEndHour: 21,
 };
 export const NEEDS_HUMAN_CONFIG = ["minorAgeYears", "imagingMaxAgeDays", "perio", "sterilization"] as const;
 
@@ -36,6 +43,10 @@ export function validateDentalConfig(c: Partial<DentalConfig>): string[] {
   if (c.imagingMaxAgeDays !== undefined && !(c.imagingMaxAgeDays >= 1 && c.imagingMaxAgeDays <= 730)) o.push("imagingMaxAgeDays 1 to 730");
   if (c.chairTurnoverMinutes !== undefined && !(c.chairTurnoverMinutes >= 0 && c.chairTurnoverMinutes <= 120)) o.push("chairTurnoverMinutes 0 to 120");
   if (c.defaultLabTurnaroundDays !== undefined && !(c.defaultLabTurnaroundDays >= 1 && c.defaultLabTurnaroundDays <= 90)) o.push("defaultLabTurnaroundDays 1 to 90");
+  if (c.timezone !== undefined) { try { new Intl.DateTimeFormat("en", { timeZone: c.timezone }); } catch { o.push("timezone"); } }
+  if (c.dayStartHour !== undefined && !(Number.isInteger(c.dayStartHour) && c.dayStartHour >= 0 && c.dayStartHour <= 23)) o.push("dayStartHour 0 to 23");
+  if (c.dayEndHour !== undefined && !(Number.isInteger(c.dayEndHour) && c.dayEndHour >= 1 && c.dayEndHour <= 24 && c.dayEndHour > (c.dayStartHour ?? 0))) o.push("dayEndHour after dayStartHour");
+  if (c.recallDays) for (const [k, v] of Object.entries(c.recallDays)) if (!(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 1100)) o.push(`recallDays.${k} 1 to 1100`);
   if (c.sterilization) {
     const s = c.sterilization;
     if (!s.approvedBy?.trim()) o.push("sterilization policy needs the approving officer");

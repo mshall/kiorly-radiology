@@ -10,9 +10,11 @@ test("dental passes the standard vertical conformance suite (four operating mode
   assert.ok(r.checks >= 60, `ran ${r.checks} checks`);
 });
 
-test("BUILD status: every flag off and launch-locked, clinical AI disabled, no validated hardware claim", () => {
-  assert.equal(dentalManifest.status, "BUILD");
-  assert.ok(dentalManifest.featureFlags.every((f) => !f.defaultOn && f.launchLocked && f.key.startsWith("dental.")));
+test("BETA status: only the two ordinary capabilities default on; every vendor, regulator or gate dependent flag is off and launch-locked; clinical AI disabled; no validated hardware claim", () => {
+  assert.equal(dentalManifest.status, "BETA");
+  const ordinary = ["dental.lab_work_orders", "dental.staff_app"];
+  assert.ok(dentalManifest.featureFlags.every((f) => f.key.startsWith("dental.") && (ordinary.includes(f.key) ? f.defaultOn && !f.launchLocked : !f.defaultOn && f.launchLocked)));
+  for (const k of ["dental.enabled", "dental.marketplace", "dental.imaging", "dental.messaging", "dental.erx_handoff", "dental.patient_app", "dental.ai"]) assert.ok(dentalManifest.featureFlags.find((f) => f.key === k)?.launchLocked, k);
   assert.equal(dentalManifest.safety.clinicalAiDefault, "DISABLED");
   assert.ok(dentalManifest.integrations.every((i) => i.validationStatus === "SIMULATED" || i.validationStatus === "NOT_VALIDATED"));
 });

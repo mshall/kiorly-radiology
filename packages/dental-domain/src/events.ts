@@ -9,5 +9,10 @@ export const DENTAL_EVENTS = {
   DentalWorkOrderStateChanged: { version: "1.0.0", fields: ["workOrderId", "vendorId", "state", "at"] },
   DentalSterilizationRecallRaised: { version: "1.0.0", fields: ["cycleId", "sterilizerId", "affectedCycles", "exposedVisitCount", "at"] },
   DentalImagingRequested: { version: "1.0.0", fields: ["requestId", "patientRef", "modalityCode", "route", "at"] },
+  DentalAppointmentStateChanged: { version: "1.0.0", fields: ["appointmentId", "chairId", "state", "start", "at"] },
+  DentalConsentSigned: { version: "1.0.0", fields: ["consentId", "patientRef", "kind", "templateVersion", "at"] },
+  DentalInvoiceIssued: { version: "1.0.0", fields: ["invoiceId", "patientRef", "totalMinor", "currency", "at"] },
+  DentalPaymentRecorded: { version: "1.0.0", fields: ["invoiceId", "receiptId", "kind", "amountMinor", "currency", "at"] },
+  DentalPrescriptionIssued: { version: "1.0.0", fields: ["prescriptionId", "patientRef", "at"] },
 } as const;
 export type DentalEventName = keyof typeof DENTAL_EVENTS;
