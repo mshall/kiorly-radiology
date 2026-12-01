@@ -14,13 +14,14 @@ import { serviceApi } from "./service.ts";
 import { catalogApi } from "./catalog.ts";
 import { listsApi } from "./lists.ts";
 import { auditChainApi } from "./audit-chain.ts";
+import { queueApi } from "./queue.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. Every rule lives in @kiorly/dental-domain; this layer gates, persists and records. */
 export function buildApp(d: Deps) {
   const op = makeOp(d);
   const admin = adminApi(d, op); const records = recordsApi(d, op);
   const onboarding = onboardingApi(d, op, admin, records);
-  return { ...admin, ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d), ...patientsApi(op), ...scheduleApi(d, op), ...records, ...moneyApi(op), ...onboarding, ...serviceApi(op), ...catalogApi(op), ...listsApi(op), ...auditChainApi(d.db, op) };
+  return { ...admin, ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d), ...patientsApi(op), ...scheduleApi(d, op), ...records, ...moneyApi(op), ...onboarding, ...serviceApi(op), ...catalogApi(op), ...listsApi(op), ...auditChainApi(d.db, op), ...queueApi(op) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

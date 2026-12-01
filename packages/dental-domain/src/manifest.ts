@@ -28,6 +28,7 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.sterilization.manage", description: "Record sterilizer cycles, indicators and packs" },
     { key: "dental.billing.view", description: "View estimates, payment and insurance status" },
     { key: "dental.admin", description: "Configure chairs, equipment, fee schedule, forms and dental settings" },
+    { key: "dental.queue.manage", description: "Call, start and finish waiting-room tickets at a chair (assistant, dentist, front desk)" },
     { key: "dental.audit.verify", description: "Verify and seal the audit hash chain (compliance officer)" },
     { key: "dental.front_desk", description: "Register patients, book appointments and chairs, manage recalls and reminders" },
     { key: "dental.prescribe", description: "Create and issue prescription records (credentialed dentist)" },
@@ -57,6 +58,7 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.messaging", description: "Send appointment and recall reminders through a real messaging provider (needs the provider go-live; until then reminders are queued and logged only)", defaultOn: false, launchLocked: true },
     { key: "dental.erx_handoff", description: "Hand a prescription record to Kiorly Clinic eRx (needs the Clinic eRx integration endpoint and the prescriber's legal framework confirmed)", defaultOn: false, launchLocked: true },
     { key: "dental.patient_app", description: "Patient app: dental care type, treatment plan, appointments and recalls (needs counsel sign-off on sharing records with the patient app)", defaultOn: false, launchLocked: true },
+    { key: "dental.queue", description: "Waiting-room queue: tickets, priority order with aging, chair calls and an anonymous board", defaultOn: false, launchLocked: true },
     { key: "dental.ai", description: "AI assistants (non-diagnostic only); diagnostic dental AI is not built and stays disabled", defaultOn: false, launchLocked: true },
   ],
   navigation: [
