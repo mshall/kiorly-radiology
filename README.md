@@ -27,6 +27,27 @@ Safety statements: clinical AI is disabled; every integration is NOT_VALIDATED; 
 Per-tenant DICOMweb archive (QIDO/WADO/STOW, TLS and mTLS, credentials by secret reference), viewer launch with a read-only proxy, report attach-back as DICOM SR, worklist builder and MPPS mapping; Google Drive export with consent, `drive.file`, resumable upload and disconnect. Local test PACS: `scripts/orthanc-test-env.sh up` (Orthanc in Docker, synthetic data). Drive test mode: `RM_DRIVE_MODE=mock`. Everything is off until the flags `radiology.pacs.dicomweb` and `radiology.drive_sync` are enabled for an organisation. Docs: `_docs/radiology/RAD_PRODUCT_ARCHITECTURE.md`, ADR-098.
 
 
+## Capability engines (Phase 0 programme, 1 Dec 2026)
+
+Built here in Radiology and Dental, one commit each, all **OFF or permission-gated by default**, tested on a throwaway PostgreSQL (`RM_TEST_ADMIN_URL` / `KD_TEST_ADMIN_URL`, any free port). None is deployed or verified on kx-test (Radiology and Dental have no deploy path), so none meets the plan's full definition of done. Evidence per engine: `_docs/phase0/ENGINE_INTEGRATION_PLAN.md`.
+
+| Engine | Radiology | Dental | Switch |
+|---|---|---|---|
+| E03 tenant isolation | every route swept as a second tenant, plus a database sweep (RLS or allow-list per table) | same | always on |
+| E31 ledger | payment and charge invariants, random sequences, races; CHECK on payments (migration 006) | invoice receipt invariants, races | always on |
+| E48 audit chain | checkpoints, verify, seal (007); `GET /v1/audit/chain`, `POST /v1/audit/chain/seal` | same (003) | permission `*.audit.verify`; scheduled tick only with `RM_AUDIT_SEAL_MINUTES` / `KD_AUDIT_SEAL_MINUTES` |
+| E50 SLO | `GET /v1/ops/slo`, burn-rate gauges and alerts | same | platform admin only |
+| E02 parity | policy-engine parity, route-policy coverage | same | tests only |
+| E46 inbox and E18 consumer | inbound inbox, retry, dead letter, audited replay; Clinic imaging-referral consumer (008) | n/a | flag `radiology.inbound_inbox`, permissions `radiology.inbox.*`, `RM_INBOX_TICK=on` |
+| E22 rule approval | screening rules need a second credentialed clinician (009) | not built | flag `radiology.safety.rule_approval` |
+| E14 queue | waiting-room queue with aging (010) | same (004) | flags `radiology.queue`, `dental.queue` |
+| E13 scheduling | invariants and race fixes | invariants and race fixes (dentist lock) | always on |
+| E17 release parity | parity suite with the Lab release rules | n/a | tests only |
+
+Not built, and why: E47 upload malware scanning (needs scanner infrastructure), E45 live PACS and FHIR conformance (needs a vendor PACS), E15 order contract (needs a cross-product contract version), E10 merge and unmerge (clinical review of merge rules; Radiology already uses the identity engine for matching), E38 and E30 providers (vendor contracts), shared room resource model (scheduling design decision), report revocation (clinical governance decision).
+
+Run the engine suites against a local database: `docker run -d -p 55437:5432 -e POSTGRES_PASSWORD=postgres postgres:17`, then `RM_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres KD_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres npm test`.
+
 ---
 
 ## Status and documentation (1 Dec 2026)
