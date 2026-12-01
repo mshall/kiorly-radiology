@@ -48,3 +48,14 @@ groups:
         for: 12h
         labels: { severity: ticket }
         annotations: { summary: "A sterilizer cycle has been held for twelve hours without a release decision", runbook: "Docs/RUNBOOKS.md#sterilization-held" }
+      # E50: multi-window burn-rate alerts on the process-local SLOs (GET /v1/ops/slo gives the same figures with their scope). 14.4x = 2% of a 30-day budget in about an hour.
+      - alert: DentalApiFastBurn
+        expr: kd_slo_burn_rate{slo="api-availability",window="h1"} >= 14.4 and kd_slo_burn_rate{slo="api-availability",window="m5"} >= 14.4
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Dental API is burning its availability error budget fast", runbook: "Docs/RUNBOOKS.md#api-down" }
+      - alert: DentalApiSlowBurn
+        expr: kd_slo_burn_rate{slo="api-availability",window="h1"} >= 6 and kd_slo_burn_rate{slo="api-availability",window="m30"} >= 6
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Dental API availability budget is burning at 6x or more", runbook: "Docs/RUNBOOKS.md#api-down" }

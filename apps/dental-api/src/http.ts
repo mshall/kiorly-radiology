@@ -49,6 +49,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   w("/v1/config/price-list", ({ p, body, key }) => app.setPriceList(p, body, key), "PUT");
   r("/v1/config/price-list", ({ p }) => app.getPriceList(p, {}));
   r("/v1/mode", ({ p }) => app.mode(p, {}));
+  r("/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return metrics.stats.report(); });
   r("/v1/audit", ({ p }) => app.auditTrail(p, {}));
   r("/v1/audit/chain", ({ p }) => app.auditChainVerify(p, {}));
   w("/v1/audit/chain/seal", ({ p, key }) => app.auditChainSeal(p, {}, key));

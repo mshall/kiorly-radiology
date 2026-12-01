@@ -52,3 +52,14 @@ groups:
         expr: increase(rm_http_requests_total{class="5xx"}[10m]) > 5
         labels: { severity: ticket }
         annotations: { summary: "More than 5 server errors in 10 minutes", runbook: "_docs/radiology/RAD_RUNBOOKS.md#api-down" }
+      # E50: multi-window burn-rate alerts on the process-local SLOs (GET /v1/ops/slo gives the same figures with their scope). 14.4x = 2% of a 30-day budget in about an hour.
+      - alert: RadiologyApiFastBurn
+        expr: rm_slo_burn_rate{slo="api-availability",window="h1"} >= 14.4 and rm_slo_burn_rate{slo="api-availability",window="m5"} >= 14.4
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Radiology API is burning its availability error budget fast", runbook: "_docs/radiology/RAD_RUNBOOKS.md#api-down" }
+      - alert: RadiologyApiSlowBurn
+        expr: rm_slo_burn_rate{slo="api-availability",window="h1"} >= 6 and rm_slo_burn_rate{slo="api-availability",window="m30"} >= 6
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "Radiology API availability budget is burning at 6x or more", runbook: "_docs/radiology/RAD_RUNBOOKS.md#api-down" }

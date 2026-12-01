@@ -6,6 +6,7 @@ import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
 import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
+import { RollingStats } from "./slo.ts";
 
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
@@ -31,7 +32,8 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+export function buildServer(app: App, tokens: TokenService, opts: { metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: RollingStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+  const stats = opts.stats ?? new RollingStats();
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
   const routes: Route[] = [];
   const DOC_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -41,6 +43,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
     const g = await app.opsGauges().catch(() => null); const lines = ["# TYPE rm_http_requests_total counter"];
     for (const [k, v] of [...counters].sort()) lines.push(`rm_http_requests_total{class="${k}"} ${v}`);
     if (g) for (const [k, v] of Object.entries(g)) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
+    for (const x of stats.report().slos) for (const [w, b] of Object.entries(x.burn)) lines.push(`rm_slo_burn_rate{slo="${x.slo.name}",window="${w}"} ${Number.isFinite(b) ? b : 1e9}`);
     lines.push("rm_up 1"); return lines.join("\n") + "\n";
   }
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
@@ -140,6 +143,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   }
   add("GET", "/v1/schedule", ({ p, query }) => app.daySchedule(p, query.get("date") ?? ""));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
+  add("GET", "/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return stats.report(); });
   add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));
   add("GET", "/v1/audit/chain", ({ p }) => app.auditChainVerify(p));
   add("POST", "/v1/audit/chain/seal", ({ p }) => app.auditChainSeal(p));
@@ -205,12 +209,15 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
     } catch { send(res, 404, { error: "NOT_FOUND" }); }
   };
   const server = createServer(async (req, res) => {
+    const t0 = Date.now(); let counted = false;
+    res.on("finish", () => { if (counted) stats.record(res.statusCode, Date.now() - t0); });
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (req.method === "GET" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) return await serveStatic(url.pathname, res);
       if (opts.identityEnabled === false && url.pathname.startsWith("/v1/patients/identity/")) return send(res, 503, { error: "IDENTITY_NOT_CONFIGURED", message: "patient identity is switched off until RM_IDENTITY_KEY is configured" });
       const route = routes.find((r) => r.method === req.method && r.re.test(url.pathname));
       if (!route) return send(res, 404, { error: "NOT_FOUND" });
+      counted = !/^\/(healthz|readyz|metrics)$/.test(url.pathname); // probes and scrapes are not user traffic
       const chunks: Buffer[] = []; let size = 0;
       for await (const ch of req) { size += (ch as Buffer).length; if (size > 600 * 1024 * 1024) return send(res, 413, { error: "TOO_LARGE" }); chunks.push(ch as Buffer); }
       const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
