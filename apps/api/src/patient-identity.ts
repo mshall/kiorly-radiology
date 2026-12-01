@@ -46,6 +46,14 @@ export function phoneDigitVariants(raw?: string | null): string[] {
 }
 export const canonicalPhoneDigits = (raw: string): string => { const r = normalizePhone(raw, "EG"); return r.valid && r.e164 ? r.e164.slice(1) : digitsOnly(raw); };
 export const phoneHashFor = (orgCode: string, digits: string) => sha(`${orgCode}:${digits}`);
+/** RM_IDENTITY_KEY is usable when it is 16+ characters. */
+export const identityKeyUsable = (key: string | undefined): boolean => !!key && key.length >= 16;
+/**
+ * Safe boot: in production a missing or short RM_IDENTITY_KEY never stops the service; it switches the identity feature off (the /v1/patients/identity/* routes answer 503 IDENTITY_NOT_CONFIGURED,
+ * and a National ID is refused with 503 NATIONAL_ID_NOT_CONFIGURED). Outside production the routes stay on (the key is only needed to store a National ID). Never reads or prints the key value.
+ */
+export const identityFeatureEnabled = (env: Record<string, string | undefined>): boolean => env.NODE_ENV !== "production" || identityKeyUsable(env.RM_IDENTITY_KEY);
+
 /** HMAC blind index of a validated National ID (needs the configured identity key; never stores or logs the number). */
 export function nidHashFor(key: string | undefined, orgCode: string, nid: string): string {
   if (!key || key.length < 16) throw new DomainError("NATIONAL_ID_NOT_CONFIGURED", "national id storage needs RM_IDENTITY_KEY (16+ characters)");

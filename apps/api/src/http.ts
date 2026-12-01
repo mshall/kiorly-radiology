@@ -15,7 +15,7 @@ const STATUS: Record<string, number> = {
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
   DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
   DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
-  NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 422, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
+  NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
 const status = (e: unknown) => (e instanceof DomainError ? STATUS[e.code] ?? 422 : 500);
 
@@ -30,7 +30,7 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean } = {}): Server {
+export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean } = {}): Server {
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
   const routes: Route[] = [];
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
@@ -140,6 +140,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
     try {
       const url = new URL(req.url ?? "/", "http://x");
       if (req.method === "GET" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) return await serveStatic(url.pathname, res);
+      if (opts.identityEnabled === false && url.pathname.startsWith("/v1/patients/identity/")) return send(res, 503, { error: "IDENTITY_NOT_CONFIGURED", message: "patient identity is switched off until RM_IDENTITY_KEY is configured" });
       const route = routes.find((r) => r.method === req.method && r.re.test(url.pathname));
       if (!route) return send(res, 404, { error: "NOT_FOUND" });
       const chunks: Buffer[] = []; let size = 0;
