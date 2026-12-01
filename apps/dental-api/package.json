@@ -10,8 +10,9 @@
     "seed": "node scripts/seed-demo.ts"
   },
   "dependencies": {
-    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.2.0.tgz",
+    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.5.0.tgz",
     "@kiorly/dental-domain": "*",
+    "@kiorly/provider-host": "*",
     "@kiorly/vertical-framework": "*",
     "pg": "^8.23.1"
   },

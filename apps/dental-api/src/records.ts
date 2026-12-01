@@ -15,7 +15,7 @@ const rxView = (r: Rec) => ({ id: r.id, rev: r.rv, prescription: r.rx as Prescri
 const atView = (r: Rec) => ({ id: r.id, patientRef: r.patient_ref, kind: r.kind, filename: r.filename, mime: r.mime, sizeBytes: r.size_bytes, sha256: r.sha256, teeth: r.teeth, appointmentId: r.appointment_id, examId: r.exam_id, studyUid: r.study_uid, caption: r.caption, createdBy: r.created_by, createdAt: (r.created_at as Date).toISOString(), archived: !!r.archived_at });
 const CLIN = ["dental.chart", "dental.treat", "dental.plan"];
 
-export function recordsApi(d: Deps, op: Op) {
+export function recordsApi(d: Deps, op: Op, scanUpload: (orgId: string, subjectId: string, filename: string, bytes: Uint8Array) => Promise<{ scanned: boolean }> = async () => ({ scanned: false })) {
   // ------------------------------------------------------------------ clinical notes
   const noteDraft = op({ name: "draft-note", perm: CLIN, write: true, entity: "note" }, async (x, i: Rec) => {
     const id = ident(i.noteId, "noteId"); const patientRef = ident(i.patientRef, "patientRef"); await patientDob(x.c, x.orgId, patientRef);
@@ -133,6 +133,7 @@ export function recordsApi(d: Deps, op: Op) {
     const kind = oneOf(i.kind, "kind", ATTACHMENT_KINDS); const b64 = str(i.dataBase64, "dataBase64", 9_000_000);
     if (!/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) throw bad("dataBase64 is not valid base64");
     const data = Buffer.from(b64, "base64"); const chk = checkAttachment(kind, typeof i.mime === "string" ? i.mime : "", data);
+    await scanUpload(x.orgId, id, String(i.filename ?? "upload"), data); // E47: with dental.upload_scan ON only a verified-clean file is stored (fail closed); OFF = unchanged
     if (i.studyUid && !(await x.c.query("select 1 from imaging_studies where org_id=$1 and study_uid=$2 and patient_ref=$3", [x.orgId, String(i.studyUid), patientRef])).rowCount) throw bad("the study is not linked to this patient");
     await x.c.query("insert into attachments(org_id,id,patient_ref,kind,filename,mime,size_bytes,sha256,teeth,appointment_id,exam_id,study_uid,caption,data,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
       [x.orgId, id, patientRef, kind, safeFilename(str(i.filename, "filename", 150)), chk.mime, data.length, chk.sha256, JSON.stringify(checkTeeth(i.teeth ?? [])), i.appointmentId ? ident(i.appointmentId, "appointmentId") : null, i.examId ? ident(i.examId, "examId") : null, i.studyUid ? String(i.studyUid) : null, i.caption ? str(i.caption, "caption", 200) : null, data, x.p.userId]);

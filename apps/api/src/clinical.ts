@@ -409,6 +409,7 @@ export function clinicalApi(d: Deps) {
     const kind = MAGIC.find((m) => m.test(file.bytes))?.name;
     if (!kind) throw new DomainError("UPLOAD_TYPE_REJECTED", "only DICOM, PDF, JPEG and PNG are accepted");
     const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
+    await d.providerWiring?.scanUpload(p.orgId, examId, `exam-${examId}`, file.bytes); // E47: with radiology.upload_scan ON only a verified-clean file is stored (fail closed); OFF = unchanged
     const pacs = await pacsOf(p.orgId);
     const uid = `manual.${ex.accession}`;
     const r = await ingestInstance(pacs, file.bytes, { sopInstanceUid: `${uid}.${integrity(file.bytes).slice(0, 16)}`, seriesInstanceUid: `${uid}.s`, studyInstanceUid: uid, accessionNumber: ex.accession }, file.declaredSha256);
@@ -559,6 +560,7 @@ export function clinicalApi(d: Deps) {
     const f = raiseCriticalFinding({ id, reportId, description: i.description, raisedBy: p.userId, raisedAt: now, responsibleClinicianId: i.responsibleClinicianId, channels: i.channels, chain: i.chain });
     const failures: string[] = [];
     for (const ch of f.channels) {
+      if (ch === "PUSH" && (await d.providerWiring?.pushToUser(p.orgId, f.responsibleClinicianId, { findingId: id }))) continue; // E38: a real push counts as delivered (OFF = unchanged)
       const out = await d.notify.send({ idempotencyKey: `cf:${id}:L0:${ch}`, recipientUserId: f.responsibleClinicianId, template: "radiology_critical_finding", channel: ch as "PUSH" | "SMS" | "PHONE_CALL" | "EMAIL", data: { findingId: id } }).catch(() => ({ delivered: false }));
       if (!out.delivered) failures.push(ch);
     }

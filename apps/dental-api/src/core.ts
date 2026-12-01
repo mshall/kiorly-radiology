@@ -9,7 +9,7 @@ import type { Principal, TokenService } from "./auth.ts";
 
 /** Messaging port (NotificationPort). Simulated in development; a real provider needs the provider go-live and the dental.messaging flag. */
 export interface Notifier { mode: "simulated" | "real"; send(i: { idempotencyKey: string; patientRef: string; channel: string; locale: "en" | "ar"; templateKey: string; text: string }): Promise<{ providerRef: string }> }
-export interface Deps { db: Db; tokens: TokenService; imaging: ImagingPort; now: () => string; kiorexReachable: () => boolean; notifier?: Notifier; prescriptions?: PrescriptionPort; /** E48: seal only audit rows older than this (default 5 minutes); tests set 0. */ auditSealMarginMs?: number }
+export interface Deps { db: Db; tokens: TokenService; imaging: ImagingPort; now: () => string; kiorexReachable: () => boolean; notifier?: Notifier; prescriptions?: PrescriptionPort; /** E48: seal only audit rows older than this (default 5 minutes); tests set 0. */ auditSealMarginMs?: number; /** Provider layer (E47 E34): environment, injected transports (tests use recorded exchanges) and the secret source for "env:NAME" references. */ providerEnvironment?: "dev" | "test" | "staging" | "prod"; providerHttp?: import("@kiorex/engines").providers.HttpTransport; providerStream?: import("@kiorex/engines").providers.StreamTransport; providerSecrets?: Record<string, string | undefined> }
 export type Rec = Record<string, any>;
 
 /** A domain error that carries extra machine-readable fields (for example the flag key of FEATURE_DISABLED). */

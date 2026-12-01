@@ -58,6 +58,8 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.messaging", description: "Send appointment and recall reminders through a real messaging provider (needs the provider go-live; until then reminders are queued and logged only)", defaultOn: false, launchLocked: true },
     { key: "dental.erx_handoff", description: "Hand a prescription record to Kiorly Clinic eRx (needs the Clinic eRx integration endpoint and the prescriber's legal framework confirmed)", defaultOn: false, launchLocked: true },
     { key: "dental.patient_app", description: "Patient app: dental care type, treatment plan, appointments and recalls (needs counsel sign-off on sharing records with the patient app)", defaultOn: false, launchLocked: true },
+    { key: "dental.upload_scan", description: "Malware scan of attachments before storage, fail closed (fixture-tested; needs a real scanner for production)", defaultOn: false, launchLocked: true },
+    { key: "dental.provider_insurance", description: "Insurance eligibility and claim submission through the shared provider layer (fixture-tested; needs each insurer's specification)", defaultOn: false, launchLocked: true },
     { key: "dental.queue", description: "Waiting-room queue: tickets, priority order with aging, chair calls and an anonymous board", defaultOn: false, launchLocked: true },
     { key: "dental.ai", description: "AI assistants (non-diagnostic only); diagnostic dental AI is not built and stays disabled", defaultOn: false, launchLocked: true },
   ],

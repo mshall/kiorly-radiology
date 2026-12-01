@@ -10,6 +10,7 @@ import { auditChainApi } from "./audit-chain.ts";
 import { inboxApi } from "./inbox.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
+import { providerWiring } from "./providers.ts";
 import type { Deps } from "./deps.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
@@ -21,7 +22,8 @@ export function buildApp(d: Deps) {
   const driveInt = driveIntegrationApi(d);
   // internal wiring: per-tenant PACS resolution and the report-release hooks (attach-back and Drive export are queued inside the release transaction, never sent from it)
   let ris: ReturnType<typeof risApi> | undefined;
-  const wired: Deps = { ...d, pacsFor: pacsInt.pacsFor, onReportReleased: async (c, p, r) => { await ris!.onReportReleased(c, p, r); await pacsInt.onReportReleased(c, p, r); await driveInt.driveOnReportReleased(c, p, r); } };
+  const prov = providerWiring(d);
+  const wired: Deps = { ...d, providerWiring: prov, pacsFor: pacsInt.pacsFor, onReportReleased: async (c, p, r) => { await ris!.onReportReleased(c, p, r); await pacsInt.onReportReleased(c, p, r); await driveInt.driveOnReportReleased(c, p, r); } };
   const clinical = clinicalApi(wired);
   ris = risApi(d, { completeAcquisition: clinical.completeAcquisition });
   issueImageAccess = clinical.issueImageAccess;
@@ -29,7 +31,7 @@ export function buildApp(d: Deps) {
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...safetyRulesApi(d), ...queueApi(d) };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

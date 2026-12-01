@@ -27,6 +27,10 @@ export interface Deps {
   drive?: DriveRuntime;
   /** Public base URL of this API as seen by the viewer (for the DICOMweb proxy root returned at viewer launch). */
   publicBaseUrl?: string;
+  /** Provider layer (E45 E47 E34 E38): environment, injected transports (tests use recorded exchanges) and the secret source for "env:NAME" references. */
+  providerEnvironment?: "dev" | "test" | "staging" | "prod"; providerHttp?: import("@kiorex/engines").providers.HttpTransport; providerStream?: import("@kiorex/engines").providers.StreamTransport; providerSecrets?: Record<string, string | undefined>;
+  /** Internal wiring (set by buildApp): provider wiring used by uploads and critical-finding delivery. */
+  providerWiring?: import("./providers.ts").ProviderWiring;
   /** E48: seal only audit rows older than this (default 5 minutes); tests set 0. */
   auditSealMarginMs?: number;
   /** Internal wiring (set by buildApp): per-tenant PACS and the release hook. Do not set from outside. */
