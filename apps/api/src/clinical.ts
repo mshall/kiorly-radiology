@@ -614,12 +614,14 @@ export function clinicalApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const pay = nf((await c.query("select * from payments where booking_id=$1 for update", [bookingId])).rows[0], "payment");
       const paid = Number(pay.paid_minor), already = Number(pay.refunded_minor);
-      if (amountMinor <= 0 || already + amountMinor > paid) throw new DomainError("REFUND_EXCEEDS_PAID", "refund exceeds the amount paid");
+      // a retry with the same key is a replay: answered with the recorded state before the amount check (the check would wrongly refuse it once the first refund exhausted the payment)
+      if ((pay.applied_keys as string[]).includes(`refund:${key}`)) return { state: pay.state as string, replayed: true };
+      if (!Number.isInteger(amountMinor) || amountMinor <= 0 || already + amountMinor > paid) throw new DomainError("REFUND_EXCEEDS_PAID", "refund exceeds the amount paid");
       if (pay.charge_ref) await d.pay.refund({ idempotencyKey: `refund:${key}`, chargeId: pay.charge_ref, amountMinor });
       const full = already + amountMinor === paid;
       const r = await transitionRow(c, "payments", paymentMachine, pay.id, full ? "refund_full" : "refund_part", { key: `refund:${key}`, actor: p.userId, at: d.now() });
       if (!r.replayed) { await c.query("update payments set refunded_minor = refunded_minor + $2 where id=$1", [pay.id, amountMinor]); await audit(c, p.orgId, p.userId, "REFUND", "payment", pay.id, { amountMinor }); }
-      return { state: r.tracked.state };
+      return { state: r.tracked.state, replayed: r.replayed };
     });
   }
   async function financeSummary(p: Principal) {
