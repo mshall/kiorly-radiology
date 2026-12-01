@@ -14,7 +14,7 @@ const STATUS: Record<string, number> = {
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
   DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
-  DATE_INVALID: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
+  DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
   NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 422, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
 const status = (e: unknown) => (e instanceof DomainError ? STATUS[e.code] ?? 422 : 500);
@@ -30,7 +30,7 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string } = {}): Server {
+export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean } = {}): Server {
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
   const routes: Route[] = [];
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
@@ -80,6 +80,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
   add("POST", "/v1/critical/:id/acknowledge", ({ p, params }) => app.acknowledgeCritical(p, params[0]!));
   add("GET", "/v1/worklists/:kind", ({ p, params }) => app.worklist(p, params[0]!.toUpperCase() as any));
   add("GET", "/v1/me/reports", ({ p }) => app.patientReports(p));
+  add("GET", "/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
+  if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
+    add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), false);
+    add("POST", "/v1/auth/dev-login", ({ body }) => app.mobileDevLogin(String(body?.orgSlug ?? ""), String(body?.role ?? "")), false);
+  }
   add("GET", "/v1/schedule", ({ p, query }) => app.daySchedule(p, query.get("date") ?? ""));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
   add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));

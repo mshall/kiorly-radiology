@@ -4,6 +4,7 @@ import { identityApi } from "./patient-identity.ts";
 import { passportApi } from "./passport-scan.ts";
 import { pacsIntegrationApi } from "./pacs-integration.ts";
 import { driveIntegrationApi } from "./drive-integration.ts";
+import { mobileApi } from "./mobile.ts";
 import type { Deps } from "./deps.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
@@ -19,7 +20,9 @@ export function buildApp(d: Deps) {
   issueImageAccess = clinical.issueImageAccess;
   const { onReportReleased: _o, ...pacsPublic } = pacsInt; void _o;
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
-  return { ...setup, ...clinical, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic };
+  const mobile = mobileApi(d.db, d.now);
+  const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };
