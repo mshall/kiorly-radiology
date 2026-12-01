@@ -45,7 +45,7 @@ export function confirmAiReviewed(r: ReportVersion): ReportVersion {
   return { ...r, aiHumanReviewed: true };
 }
 export function submitForReview(r: ReportVersion, actor: string, now: string): ReportVersion {
-  return { ...r, state: applyEvent(reportMachine, r.state, "submit_review", { key: key(r, "review"), actor, at: now }).entity };
+  return { ...r, state: applyEvent(reportMachine, r.state, "submit_review", { key: `${key(r, "review")}:${r.state.version}`, actor, at: now }).entity };
 }
 
 /** Sign: only a credential-verified, unexpired human radiologist. Automated or AI signers are refused. */

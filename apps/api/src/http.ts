@@ -14,6 +14,7 @@ const STATUS: Record<string, number> = {
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
   DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
+  PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, REASON_REQUIRED: 400,
   DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
   NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
@@ -30,9 +31,18 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean } = {}): Server {
+export function buildServer(app: App, tokens: TokenService, opts: { metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean } = {}): Server {
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
   const routes: Route[] = [];
+  const DOC_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+  const counters = new Map<string, number>(); const bump = (k: string) => counters.set(k, (counters.get(k) ?? 0) + 1);
+  /** Prometheus text format. Counters are per process; gauges come from the database. No labels carry tenant or patient data. */
+  async function renderMetrics(): Promise<string> {
+    const g = await app.opsGauges().catch(() => null); const lines = ["# TYPE rm_http_requests_total counter"];
+    for (const [k, v] of [...counters].sort()) lines.push(`rm_http_requests_total{class="${k}"} ${v}`);
+    if (g) for (const [k, v] of Object.entries(g)) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
+    lines.push("rm_up 1"); return lines.join("\n") + "\n";
+  }
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
   const B = (x: any, k: string) => x?.[k];
 
@@ -80,6 +90,47 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
   add("POST", "/v1/critical/:id/acknowledge", ({ p, params }) => app.acknowledgeCritical(p, params[0]!));
   add("GET", "/v1/worklists/:kind", ({ p, params }) => app.worklist(p, params[0]!.toUpperCase() as any));
   add("GET", "/v1/me/reports", ({ p }) => app.patientReports(p));
+  // ---- RIS completion: templates, peer review, sealed documents, sharing, patient app, billing, modality, KPIs, notifications, onboarding
+  add("GET", "/v1/templates", ({ p, query }) => app.listTemplates(p, query.get("modality") ?? undefined));
+  add("POST", "/v1/templates", ({ p, body }) => app.createTemplate(p, body));
+  add("PUT", "/v1/templates/:id", ({ p, params, body }) => app.updateTemplate(p, params[0]!, body));
+  add("POST", "/v1/reports/:id/apply-template", ({ p, params, body }) => app.applyTemplate(p, params[0]!, String(body?.templateId ?? "")));
+  add("POST", "/v1/reports/:id/confirm-ai", ({ p, params }) => app.confirmAi(p, params[0]!));
+  add("POST", "/v1/reports/:id/submit-review", ({ p, params }) => app.submitReportForReview(p, params[0]!));
+  add("POST", "/v1/reports/:id/review", ({ p, params, body }) => app.reviewReport(p, params[0]!, body?.decision, String(body?.comment ?? "")));
+  add("GET", "/v1/reviews/queue", ({ p }) => app.peerReviewQueue(p));
+  add("GET", "/v1/reports/:id/document", async ({ p, params, query }) => {
+    const fmt = query.get("format") ?? "json";
+    if (fmt === "json") return app.sealedDocumentJson(p, params[0]!);
+    const o = await app.sealedDocument(p, params[0]!, fmt === "pdf" ? "pdf" : "html");
+    return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP, "content-disposition": `inline; filename="report.${fmt === "pdf" ? "pdf" : "html"}"` }, o.body);
+  });
+  add("GET", "/v1/reports/:id/shares", ({ p, params }) => app.listShares(p, params[0]!));
+  add("POST", "/v1/reports/:id/shares", ({ p, params, body }) => app.createShare(p, params[0]!, body));
+  add("POST", "/v1/shares/:id/revoke", ({ p, params }) => app.revokeShare(p, params[0]!));
+  add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
+  add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
+  add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });
+  add("POST", "/v1/me/reports/:id/images", ({ p, params }) => app.patientImageAccess(p, params[0]!));
+  add("POST", "/v1/me/reports/:id/share", ({ p, params, body }) => app.patientShare(p, params[0]!, body));
+  add("GET", "/v1/billing/charges", ({ p, query }) => app.listCharges(p, query.get("status") ?? undefined));
+  add("POST", "/v1/billing/charges/:id/void", ({ p, params, body }) => app.voidCharge(p, params[0]!, String(body?.reason ?? "")));
+  add("POST", "/v1/billing/invoices", ({ p, body }) => app.issueInvoice(p, String(body?.bookingId ?? "")));
+  add("GET", "/v1/billing/invoices", ({ p }) => app.listInvoices(p));
+  add("GET", "/v1/billing/export", async ({ p }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="charges.csv"' }, Buffer.from(await app.exportChargesCsv(p))));
+  add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
+  add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));
+  add("POST", "/v1/mpps", ({ p, body }) => app.applyMpps(p, body));
+  add("POST", "/v1/bookings/:id/reschedule", ({ p, params, body, headers }) => app.reschedule(p, params[0]!, body, (headers["idempotency-key"] as string) ?? `${params[0]}:resched:${body?.newBookingId}`));
+  add("POST", "/v1/exams/:id/repeat", ({ p, params, body }) => app.repeatExam(p, params[0]!, String(body?.reason ?? "")));
+  add("GET", "/v1/kpis", ({ p, query }) => app.kpis(p, query.get("from") ?? "", query.get("to") ?? ""));
+  add("GET", "/v1/notifications/status", ({ p }) => app.notificationStatus(p));
+  add("GET", "/v1/exams/:id/detail", ({ p, params }) => app.examDetail(p, params[0]!));
+  add("GET", "/v1/exams", ({ p, query }) => app.listExams(p, query.get("state") ?? undefined));
+  add("GET", "/v1/bookings", ({ p, query }) => app.listBookings(p, query.get("date") ?? ""));
+  add("GET", "/v1/critical", ({ p }) => app.listCritical(p));
+  add("GET", "/v1/catalog", ({ p }) => app.catalog(p));
+  add("POST", "/v1/admin/onboard", ({ p, body }) => app.onboardOrganization(p, body));
   add("GET", "/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
   if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
     add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), false);
@@ -120,11 +171,24 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
     if (!limiter.allow(String(headers["x-forwarded-for"] ?? "local"))) throw new DomainError("RATE_LIMITED", "too many attempts");
     return app.verifyPublic(String(body?.reference ?? ""));
   }, false);
+  add("POST", "/v1/public/report-verify", async ({ body, headers }) => {
+    if (!limiter.allow(`rv:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return app.verifyReportPublic(String(body?.code ?? ""));
+  }, false);
+  add("POST", "/v1/public/shares/open", async ({ body, headers }) => {
+    if (!limiter.allow(`sh:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    const o = await app.openShare(String(body?.token ?? ""), "json"); return JSON.parse(o.body.toString());
+  }, false);
   add("GET", "/healthz", async () => ({ ok: true }), false);
+  add("GET", "/readyz", async () => { await app.ready(); return { ok: true }; }, false);
+  add("GET", "/metrics", async ({ headers }) => {
+    if (opts.metricsToken && headers.authorization !== `Bearer ${opts.metricsToken}`) throw new DomainError("UNAUTHENTICATED", "metrics token required");
+    return new RawResponse(200, { "content-type": "text/plain; version=0.0.4" }, Buffer.from(await renderMetrics()));
+  }, false);
 
   const send = (res: ServerResponse, code: number, payload: unknown) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" }); res.end(JSON.stringify(payload)); };
   const WEB = resolve(opts.webRoot ?? join(import.meta.dirname, "../../web/public"));
-  const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8" };
+  const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml" };
   /** Static UI: GET /app/* only, traversal-safe, strict CSP (no inline script, no third-party origins). */
   const serveStatic = async (pathname: string, res: ServerResponse) => {
     const rel = pathname === "/app" || pathname === "/app/" ? "index.html" : pathname.slice("/app/".length);
@@ -149,9 +213,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { verifyLimite
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
       const out = await route.h({ p, body, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
       if (out instanceof RawResponse) { res.writeHead(out.status, { "cache-control": "no-store", ...out.headers }); return void res.end(out.body); }
-      send(res, 200, out);
+      bump("2xx"); send(res, 200, out);
     } catch (e) {
       const code = e instanceof DomainError && e.code === "RATE_LIMITED" ? 429 : status(e);
+      bump(`${Math.floor(code / 100)}xx`);
       // never leak internals; domain codes are safe, everything else is opaque
       send(res, code, e instanceof DomainError ? { error: e.code, message: e.message, ...((e as any).blockers ? { blockers: (e as any).blockers } : {}) } : { error: "INTERNAL" });
       if (code === 500) console.error(e);

@@ -330,7 +330,7 @@ test("release guard: signed and sealed; payment gate only by policy and never fo
 
 // ---------- events ----------
 test("events: 13 contracts, required fields, no PHI keys, inbox dedupes", () => {
-  assert.equal(Object.keys(RADIOLOGY_EVENTS).length, 13);
+  assert.equal(Object.keys(RADIOLOGY_EVENTS).length, 15);
   const m = { eventId: "e1", occurredAt: T0, tenantId: "t1", idempotencyKey: "k1" };
   const ev = buildEvent("RadiologyReportSigned", { reportId: "r", versionNo: 1, organizationId: "o", contentHash: "h" }, m);
   assert.equal(ev.version, "1.0.0");

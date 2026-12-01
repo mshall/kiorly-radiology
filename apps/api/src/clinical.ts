@@ -14,6 +14,7 @@ import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import { getConfig, setupApi } from "./setup.ts";
 import type { Deps } from "./deps.ts";
+import { captureCharge } from "./ris.ts";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -330,6 +331,7 @@ export function clinicalApi(d: Deps) {
       if (!r.replayed && outcome === "COMPLETE") {
         await transitionRow(c, "bookings", bookingMachine, ex.booking_id, "complete", { key: `bk-complete:${ex.booking_id}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "EXAM_ACQUIRED", "exam", examId);
+        await captureCharge(c, p.orgId, examId, now); // RIS billing hook: never gates a clinical step
         await emit(c, p.orgId, "RadiologyExaminationCompleted", { examId, modality: ex.modality }, `RadiologyExaminationCompleted:${examId}`, now);
       }
       return { state: r.tracked.state };
@@ -474,6 +476,10 @@ export function clinicalApi(d: Deps) {
       const { report, version } = await loadReport(c, reportId); requireAssignee(p, report);
       const policy = await getConfig<{ peerReviewRequired?: boolean }>(c, p.orgId, "release_policy", {});
       const signer: Signer = { userId: p.userId, role: p.clinicalRole === "RADIOLOGIST" ? "RADIOLOGIST" : p.role === "SERVICE" ? "SYSTEM" : "RADIOGRAPHER", credentialStatus: p.credentialStatus ?? "UNVERIFIED", licenceExpiresAt: p.licenceExpiresAt ?? null, automated: p.role === "SERVICE" };
+      if (policy.peerReviewRequired && version.state.state === "IN_REVIEW") {
+        const ok = (await c.query("select 1 from report_peer_reviews where report_id=$1 and version_no=$2 and decision='APPROVED' and reviewer<>$3 limit 1", [reportId, version.versionNo, report.assignee])).rowCount;
+        if (!ok) throw new DomainError("PEER_REVIEW_REQUIRED", "an approving peer review by another radiologist is required before signing");
+      }
       const v = signReport(version, signer, now, { peerReviewRequired: !!policy.peerReviewRequired });
       await saveVersion(c, p.orgId, v);
       if (v.state.state === "SIGNED" && version.state.state !== "SIGNED") {

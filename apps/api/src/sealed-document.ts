@@ -1,0 +1,68 @@
+import { DomainError } from "@kiorly/radiology-domain";
+
+/** Everything a sealed report document shows. No more than the report itself: no internal ids except the accession and the public verification code. */
+export interface SealedDoc {
+  centreName: string; patientName: string; patientDob: string; accession: string; modality: string; procedure: string;
+  language: "en" | "ar"; technique: string; findings: string; impression: string;
+  versionNo: number; kind: "ORIGINAL" | "ADDENDUM" | "AMENDMENT"; reason: string | null;
+  signedBy: string; signedAt: string; contentHash: string; verificationCode: string; verifyUrl: string; state: string;
+}
+
+const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+const L = {
+  en: { title: "Radiology report", patient: "Patient", dob: "Date of birth", accession: "Accession", modality: "Modality", procedure: "Procedure", technique: "Technique", findings: "Findings", impression: "Impression", signed: "Electronically sealed by", on: "on", version: "Version", addendum: "Addendum", amendment: "Amendment (replaces earlier version)", reason: "Reason", verify: "Verify this report", code: "Verification code", hash: "Seal", superseded: "This version has been superseded by a newer version.", notice: "Seal = SHA-256 of the signed content. Anyone can check the code at the address above; the check shows that the report exists and is unchanged, never its contents." },
+  ar: { title: "تقرير الأشعة", patient: "المريض", dob: "تاريخ الميلاد", accession: "رقم الفحص", modality: "نوع الفحص", procedure: "الإجراء", technique: "التقنية", findings: "النتائج", impression: "الانطباع", signed: "ختم إلكتروني من", on: "بتاريخ", version: "النسخة", addendum: "ملحق", amendment: "تعديل (يحل محل النسخة السابقة)", reason: "السبب", verify: "التحقق من هذا التقرير", code: "رمز التحقق", hash: "الختم", superseded: "تم استبدال هذه النسخة بنسخة أحدث.", notice: "الختم هو SHA-256 للمحتوى الموقّع. يمكن لأي شخص فحص الرمز عبر العنوان أعلاه؛ يؤكد الفحص وجود التقرير وعدم تغييره دون إظهار محتواه." },
+} as const;
+
+/** Self-contained printable HTML (the browser prints it to PDF, which gives full Arabic shaping and RTL). No script, no external resource; a strict CSP applies. */
+export function sealedHtml(d: SealedDoc): string {
+  const t = L[d.language]; const dir = d.language === "ar" ? "rtl" : "ltr";
+  const para = (s: string) => esc(s).split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, "<br>")}</p>`).join("");
+  const kind = d.kind === "ADDENDUM" ? `<p class="flag">${t.addendum}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : d.kind === "AMENDMENT" ? `<p class="flag">${t.amendment}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : "";
+  return `<!doctype html><html lang="${d.language}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title} ${esc(d.accession)}</title>
+<style>:root{--ink:#1b1f3b;--indigo:#3730a3;--ocean:#0e7490;--coral:#e4572e;--line:#d6d9e8;--bg:#fff}@media (prefers-color-scheme:dark){:root{--ink:#e8eaf6;--line:#3a3f66;--bg:#12142b;--indigo:#a5b4fc;--ocean:#67e8f9}}
+body{font:16px/1.6 system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:32px}main{max-width:780px;margin:auto}
+header{border-bottom:3px solid var(--indigo);padding-bottom:12px;margin-bottom:16px}h1{margin:0;font-size:1.5rem;color:var(--indigo)}h2{font-size:1.05rem;color:var(--ocean);margin:20px 0 4px}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--ocean);font-weight:600}dd{margin:0}.flag{background:#fdece6;color:#8a2c0d;padding:6px 10px;border-inline-start:4px solid var(--coral);border-radius:4px}
+footer{margin-top:28px;border-top:1px solid var(--line);padding-top:12px;font-size:.85rem}code{direction:ltr;unicode-bidi:isolate;word-break:break-all}@media print{body{padding:0;background:#fff;color:#000}}</style></head><body><main>
+<header><h1>${esc(d.centreName)} · ${t.title}</h1></header>${kind}${d.state === "SUPERSEDED" ? `<p class="flag">${t.superseded}</p>` : ""}
+<dl><dt>${t.patient}</dt><dd>${esc(d.patientName)}</dd><dt>${t.dob}</dt><dd>${esc(d.patientDob)}</dd><dt>${t.accession}</dt><dd><code>${esc(d.accession)}</code></dd><dt>${t.modality}</dt><dd>${esc(d.modality)}</dd><dt>${t.procedure}</dt><dd>${esc(d.procedure)}</dd><dt>${t.version}</dt><dd>${d.versionNo}</dd></dl>
+${d.technique ? `<h2>${t.technique}</h2>${para(d.technique)}` : ""}<h2>${t.findings}</h2>${para(d.findings)}<h2>${t.impression}</h2>${para(d.impression)}
+<footer><p>${t.signed} <strong>${esc(d.signedBy)}</strong> ${t.on} ${esc(d.signedAt)}</p><p>${t.verify}: <code>${esc(d.verifyUrl)}</code><br>${t.code}: <code>${esc(d.verificationCode)}</code><br>${t.hash}: <code>${esc(d.contentHash)}</code></p><p>${t.notice}</p></footer></main></body></html>`;
+}
+
+// ---------- minimal PDF writer (Latin-1 text, Helvetica). Arabic needs an embedded shaped font: use sealedHtml and print. ----------
+const pdfStr = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+function wrap(text: string, max: number): string[] {
+  const out: string[] = [];
+  for (const para of text.split(/\n/)) {
+    let line = "";
+    for (const w of para.split(/\s+/)) { if (!w) continue; if ((line + " " + w).trim().length > max) { if (line) out.push(line); line = w; } else line = (line + " " + w).trim(); }
+    out.push(line);
+  }
+  return out;
+}
+export function sealedPdf(d: SealedDoc): Buffer {
+  const all = [d.centreName, d.patientName, d.technique, d.findings, d.impression, d.signedBy, d.procedure, d.reason ?? ""].join("");
+  if (d.language === "ar" || /[^\u0000-ÿ]/.test(all)) throw new DomainError("PDF_FONT_REQUIRED", "this report needs a shaped Arabic font: use the printable sealed document (HTML) instead");
+  const lines: { t: string; size: number; gap?: number }[] = [];
+  const add = (t: string, size = 10, gap = 0) => { for (const l of wrap(t, size > 12 ? 60 : 92)) lines.push({ t: l, size }); if (gap) lines.push({ t: "", size: gap }); };
+  add(`${d.centreName} - Radiology report`, 15, 8);
+  add(`Patient: ${d.patientName}   DOB: ${d.patientDob}`); add(`Accession: ${d.accession}   Modality: ${d.modality}`); add(`Procedure: ${d.procedure}   Version: ${d.versionNo}${d.kind !== "ORIGINAL" ? ` (${d.kind.toLowerCase()}${d.reason ? `: ${d.reason}` : ""})` : ""}`, 10, 8);
+  if (d.technique) { add("Technique", 12); add(d.technique, 10, 6); }
+  add("Findings", 12); add(d.findings, 10, 6); add("Impression", 12); add(d.impression, 10, 10);
+  add(`Electronically sealed by ${d.signedBy} on ${d.signedAt}`, 9); add(`Verify: ${d.verifyUrl}`, 9); add(`Code: ${d.verificationCode}`, 9); add(`Seal (SHA-256): ${d.contentHash}`, 8);
+  const pages: string[] = []; let cur: string[] = []; let y = 790;
+  for (const l of lines) { const step = l.t ? l.size + 4 : l.size; if (y - step < 50) { pages.push(cur.join("\n")); cur = []; y = 790; } if (l.t) cur.push(`BT /F1 ${l.size} Tf 50 ${y} Td (${pdfStr(l.t)}) Tj ET`); y -= step; }
+  pages.push(cur.join("\n"));
+  const objs: string[] = []; const n = pages.length;
+  objs[1] = "<< /Type /Catalog /Pages 2 0 R >>";
+  objs[2] = `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${n} >>`;
+  objs[3] = "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>";
+  pages.forEach((p, i) => { objs[4 + i * 2] = `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`; objs[5 + i * 2] = `<< /Length ${Buffer.byteLength(p, "latin1")} >>\nstream\n${p}\nendstream`; });
+  let out = "%PDF-1.4\n"; const offs: number[] = [];
+  for (let i = 1; i < objs.length; i++) { offs[i] = Buffer.byteLength(out, "latin1"); out += `${i} 0 obj\n${objs[i]}\nendobj\n`; }
+  const xref = Buffer.byteLength(out, "latin1");
+  out += `xref\n0 ${objs.length}\n0000000000 65535 f \n${offs.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(out, "latin1");
+}

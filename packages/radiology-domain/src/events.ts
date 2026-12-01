@@ -18,6 +18,8 @@ export const RADIOLOGY_EVENTS = {
   RadiologyReportReleased: ["reportId", "versionNo", "organizationId", "patientKey"],
   // Name and fields match the published contract kiorex-contracts RadiologyCriticalFindingEscalated (ADR-096 G-07).
   RadiologyCriticalFindingEscalated: ["findingId", "reportId", "organizationId", "toLevel", "escalatedAt"],
+  RadiologyChargeCaptured: ["examId", "organizationId", "serviceCode", "amountMinor"],
+  RadiologyReportShared: ["reportId", "versionNo", "organizationId", "audience"],
   CriticalFindingAcknowledged: ["findingId", "reportId", "organizationId", "acknowledgedBy"],
 } as const;
 export type RadiologyEventName = keyof typeof RADIOLOGY_EVENTS;
