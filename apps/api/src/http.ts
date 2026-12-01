@@ -15,7 +15,7 @@ const STATUS: Record<string, number> = {
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
   DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
-  PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, AUDIT_CHAIN_BROKEN: 409, REASON_REQUIRED: 400,
+  PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, AUDIT_CHAIN_BROKEN: 409, NOT_A_CLINICIAN: 403, CREDENTIAL_NOT_VERIFIED: 403, LICENCE_EXPIRED: 403, SELF_APPROVAL_FORBIDDEN: 403, REASON_REQUIRED: 400,
   DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
   NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
 };
@@ -148,6 +148,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("GET", "/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
   add("POST", "/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body));
   add("GET", "/v1/referral-intake", ({ p, query }) => app.listReferralIntake(p, query.get("status") ?? undefined));
+  add("GET", "/v1/safety/screening-rules", ({ p }) => app.listScreeningRules(p));
+  add("POST", "/v1/safety/screening-rules", ({ p, body }) => app.draftScreeningRule(p, body));
+  add("POST", "/v1/safety/screening-rules/:id/versions/:v/approve", ({ p, params, body }) => app.approveScreeningRule(p, { ruleId: params[0], version: params[1], note: body?.note }));
+  add("POST", "/v1/safety/screening-rules/:id/versions/:v/reject", ({ p, params, body }) => app.rejectScreeningRule(p, { ruleId: params[0], version: params[1], note: body?.note }));
+  add("POST", "/v1/safety/screening-rules/:id/retire", ({ p, params, body }) => app.retireScreeningRule(p, { ruleId: params[0], reason: body?.reason }));
   add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));
   add("GET", "/v1/audit/chain", ({ p }) => app.auditChainVerify(p));
   add("POST", "/v1/audit/chain/seal", ({ p }) => app.auditChainSeal(p));

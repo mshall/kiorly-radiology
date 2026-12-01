@@ -8,6 +8,7 @@ import { mobileApi } from "./mobile.ts";
 import { risApi } from "./ris.ts";
 import { auditChainApi } from "./audit-chain.ts";
 import { inboxApi } from "./inbox.ts";
+import { safetyRulesApi } from "./safety-rules.ts";
 import type { Deps } from "./deps.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
@@ -27,7 +28,7 @@ export function buildApp(d: Deps) {
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db), ...inboxApi(d) };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db), ...inboxApi(d), ...safetyRulesApi(d) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

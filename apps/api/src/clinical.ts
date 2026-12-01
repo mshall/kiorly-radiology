@@ -15,6 +15,7 @@ import type { Principal } from "./auth.ts";
 import { getConfig, setupApi } from "./setup.ts";
 import type { Deps } from "./deps.ts";
 import { captureCharge } from "./ris.ts";
+import { screeningRulesFor } from "./safety-rules.ts";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -269,14 +270,14 @@ export function clinicalApi(d: Deps) {
     const now = d.now();
     return db.tenant(p.orgId, async (c) => {
       const ex = await loadExam(c, p, examId, "radiology.screen");
-      const rules = await getConfig<ScreeningRule[]>(c, p.orgId, "screening_rules", []);
-      const ev = evaluateScreening(ex.modality, answers, rules);
+      const set = await screeningRulesFor(c, p.orgId);
+      const ev = evaluateScreening(ex.modality, answers, set.rules);
       if (!decision) return { evaluation: ev, decided: false };
       const dec = recordScreeningDecision(ev, { userId: p.userId, role: p.clinicalRole ?? "RECEPTIONIST", credentialVerified: p.credentialStatus === "VERIFIED" }, decision.decision, decision.reason, now, decision.labResultRefs ?? []);
-      await c.query("update exams set screening=$2 where id=$1", [examId, JSON.stringify({ evaluation: ev, decision: dec })]);
+      await c.query("update exams set screening=$2 where id=$1", [examId, JSON.stringify({ evaluation: ev, decision: dec, ...(set.source === "APPROVED_VERSIONS" ? { ruleVersions: set.versions } : {}) })]);
       const event = dec.decision === "NOT_CLEARED" ? "hold_screening" : "clear_screening";
       const r = await transitionRow(c, "exams", examMachine, examId, event, { key: `screen:${examId}:${now}:${dec.decision}`, actor: p.userId, at: now });
-      await audit(c, p.orgId, p.userId, "SCREENING_DECIDED", "exam", examId, { decision: dec.decision });
+      await audit(c, p.orgId, p.userId, "SCREENING_DECIDED", "exam", examId, { decision: dec.decision, ...(set.source === "APPROVED_VERSIONS" ? { ruleVersions: set.versions } : {}) });
       return { evaluation: ev, decided: true, state: r.tracked.state };
     });
   }
