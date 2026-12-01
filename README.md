@@ -40,7 +40,9 @@ Radiology (RM), Dental (DM) and the Vertical Framework.
 | Google Drive export | **FIXTURE_TESTED** against a mock server only; **OFF** (`radiology.drive_sync`, `RM_DRIVE_MODE=off|mock|real`) |
 | Real Google OAuth, vendor PACS, real modality, KMS-backed secret store | **UNVERIFIED**; `RM_SECRETS_KEY` and `RM_IDENTITY_KEY` needed before enablement |
 | Referral intake from the Clinic | contracts 1.19.0 events **BUILT** on the Clinic side |
-| Dental (KDE) | **BUILT**, `dental.*` flags **OFF** (ADR-095) |
+| Dental (KDE): engine, API, web workspace (odontogram, perio, plans, consents, chairs, billing, sterilization, lab), staff app module, patient plan and visits | **BUILT** as a production product, manifest **BETA**, `dental.*` flags **OFF** (ADR-095); consent wording, GDN1 and GDN2, Passport client, messaging provider **UNVERIFIED** (`_docs/dental/DENTAL_COMPLETION_REPORT.md`) |
+| Patient results path (Radiology side `/v1/me/reports*`) | **BUILT**; the Kiorex proxy and patient app screens are **BUILT** with a **MOCK** port (`_docs/radiology/RAD_PRODUCT_ARCHITECTURE.md` section 8) |
+| Diagram sets (architecture, sequence, state machine, ER, deployment, swimlane) | Radiology and Dental, rendered with the Mermaid CLI 1 Dec 2026 (`_docs/architecture/SYSTEM_DIAGRAMS.md` section 8) |
 
 Run and test: see the sections above.
 
