@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Kiorly Dental</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to content</a>
+<div id="root" class="shell" hidden>
+  <header class="top" role="banner">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="nav"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" /></svg></button>
+    <a class="brand" href="#/today"><svg class="mark" aria-hidden="true" focusable="false" viewBox="0 0 40 40" aria-hidden="true"><path class="m-a" d="M6 28 20 8l14 20"/><path class="m-b" d="M12 28 20 17l8 11"/><path class="m-c" d="M4 32h8l3-5 4 9 3-6 2 2h12"/></svg><span class="brand-text"><b>Kiorly</b> <span data-i18n="brandProduct">Dental</span><small data-i18n="byKiorex">by Kiorex</small></span></a>
+    <div class="grow"></div>
+    <span id="orgName" class="org-name"></span>
+    <button class="btn ghost" id="langBtn" lang="ar">العربية</button>
+    <button class="icon-btn" id="themeBtn" aria-label="Theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg></button>
+    <button class="btn ghost" id="outBtn" data-i18n="signOut">Sign out</button>
+  </header>
+  <nav id="nav" class="side" aria-label="Main"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="login" class="login" hidden></div>
+<div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
+<div id="modal" class="modal-host"></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

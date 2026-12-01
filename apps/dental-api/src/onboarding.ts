@@ -40,5 +40,10 @@ export function onboardingApi(d: Deps, op: Op, admin: { provisionOrganization: (
     await consent.tplSeed({ ...p, orgId: id, role: "STAFF", permissions: ["dental.consent.manage", "dental.view"] }, {}, `${k}:tpl`);
     return { id: org.id, enabled: !!gate, next: await status(p, { orgId: id }) };
   }
-  return { onboardingStatus: status, onboard };
+  /** Platform admin overview of every organisation with the flags and entitlements it has. Names and ids only. */
+  async function listOrganizations(p: Principal) {
+    if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform admin only");
+    return d.db.system(async (c) => ({ organizations: (await c.query(`select o.id, o.name, o.structure, o.kiorex, o.country, coalesce((select array_agg(key order by key) from flag_state f where f.org_id=o.id and f.enabled), '{}') flags, coalesce((select array_agg(key order by key) from entitlements e where e.org_id=o.id and e.granted), '{}') entitlements from organizations o order by o.created_at desc limit 200`)).rows }));
+  }
+  return { onboardingStatus: status, onboard, listOrganizations };
 }

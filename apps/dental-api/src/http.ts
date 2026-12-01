@@ -161,6 +161,10 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   r("/v1/patients/:ref/specialty", ({ p, params, query }) => app.spList(p, { patientRef: params[0]!, ...(query.get("kind") ? { kind: query.get("kind")! } : {}) }));
   // money
   w("/v1/config/fee-schedule", ({ p, body, key }) => app.feeSet(p, body, key), "PUT");
+  r("/v1/sterilizer-cycles", ({ p }) => app.cycleList(p, {}));
+  r("/v1/packs", ({ p }) => app.packList(p, {}));
+  r("/v1/admin/health", ({ p }) => app.health(p, {}));
+  r("/v1/catalog/localization", ({ p }) => app.localization(p, {}));
   r("/v1/catalog/procedures", ({ p }) => app.catalogue(p, {}));
   w("/v1/invoices", ({ p, body, key }) => app.invDraft(p, body, key));
   r("/v1/invoices", ({ p, query }) => app.invList(p, { ...(query.get("patientRef") ? { patientRef: query.get("patientRef")! } : {}), ...(query.get("status") ? { status: query.get("status")! } : {}) }));
@@ -182,6 +186,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   // onboarding (platform admin) and the patient-app service plane
   r("/v1/admin/organizations/:id/onboarding", ({ p, params }) => app.onboardingStatus(p, { orgId: params[0]! }));
   w("/v1/admin/onboard", ({ p, body, key }) => app.onboard(p, body, key));
+  r("/v1/admin/organizations", ({ p }) => app.listOrganizations(p));
   r("/v1/onboarding", ({ p }) => app.onboardingStatus(p, { orgId: p.orgId }));
   w("/v1/service/link/redeem", ({ p, body, key }) => app.redeem(p, body, key));
   w("/v1/service/link/revoke", ({ p, body, key }) => app.revokeLink(p, body, key));

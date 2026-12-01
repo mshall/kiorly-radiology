@@ -14,10 +14,13 @@ export const MOBILE_MODULES = [
 ] as const;
 
 export const DEV_ROLES: Record<string, { permissions: string[]; label: string }> = {
-  dentist: { permissions: ["dental.view", "dental.chart", "dental.sign", "dental.plan", "dental.treat", "dental.imaging.request", "dental.billing.view"], label: "Dentist" },
+  dentist: { permissions: ["dental.view", "dental.chart", "dental.sign", "dental.plan", "dental.treat", "dental.imaging.request", "dental.billing.view", "dental.prescribe", "dental.front_desk"], label: "Dentist" },
   hygienist: { permissions: ["dental.view", "dental.chart"], label: "Hygienist" },
   assistant: { permissions: ["dental.view", "dental.assist", "dental.sterilization.manage", "dental.lab.manage"], label: "Dental assistant" },
   admin: { permissions: ["dental.view", "dental.admin", "dental.billing.view"], label: "Administrator" },
+  frontdesk: { permissions: ["dental.view", "dental.front_desk", "dental.plan"], label: "Front desk" },
+  billing: { permissions: ["dental.view", "dental.billing.view", "dental.billing.manage"], label: "Billing" },
+  counsel: { permissions: ["dental.view", "dental.consent.manage"], label: "Legal reviewer" },
 };
 
 export function mobileApi(d: Deps) {
