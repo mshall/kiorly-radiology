@@ -3,13 +3,30 @@ import { Db } from "./db.ts";
 import { TokenService } from "./auth.ts";
 import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
+import type { Notifier } from "./core.ts";
 
-// Fails closed: refuses to start without real secrets (no defaults). The radiology adapter behind ImagingPort is not wired here; a
-// simulated port is used only when KD_MODE=simulated (local development), never silently.
+// Fails closed: refuses to start without real secrets (no defaults). Adapters that need a vendor or another team's endpoint (radiology imaging, a messaging
+// provider) are simulated, and only when KD_MODE=simulated is set explicitly; there is no silent fallback in production.
 const env = process.env;
-if (env.KD_MODE !== "simulated") throw new Error("The real radiology ImagingPort adapter is not implemented yet; start with KD_MODE=simulated for local development only.");
+if (env.KD_MODE !== "simulated") throw new Error("The real radiology ImagingPort and messaging adapters are not implemented yet; start with KD_MODE=simulated (nothing leaves the system).");
 const db = new Db(env.DATABASE_URL ?? "");
 await db.migrate();
 const imaging: ImagingPort = { async requestReferral(i) { return { referralRef: `sim-${i.referralId}` }; } };
-const app = buildApp({ db, tokens: new TokenService(env.KD_TOKEN_SECRET), imaging, now: () => new Date().toISOString(), kiorexReachable: () => true });
-buildServer(app, new TokenService(env.KD_TOKEN_SECRET), { devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4700), () => console.log("kiorly-dental api (simulated adapters) listening"));
+const notifier: Notifier = { mode: "simulated", async send(i) { return { providerRef: `sim-${i.idempotencyKey}` }; } };
+const tokens = new TokenService(env.KD_TOKEN_SECRET);
+const app = buildApp({ db, tokens, imaging, notifier, now: () => new Date().toISOString(), kiorexReachable: () => true });
+const gauges = async () => db.system(async (c) => {
+  const one = async (sql: string) => Number((await c.query(sql)).rows[0]?.n ?? 0);
+  return {
+    kd_outbox_pending: await one("select count(*) n from outbox where status='PENDING'"), kd_outbox_dead: await one("select count(*) n from outbox where status='DEAD'"),
+    kd_reminders_pending: await one("select count(*) n from reminders where state='PENDING' and scheduled_for < now()"), kd_reminders_failed: await one("select count(*) n from reminders where state='FAILED'"),
+    kd_sterilizer_cycles_quarantined: await one("select count(*) n from sterilizer_cycles where decision<>'RELEASED' and not recalled"), kd_sterilizer_cycles_recalled: await one("select count(*) n from sterilizer_cycles where recalled"),
+  };
+});
+const server = buildServer(app, tokens, {
+  devLogin: env.NODE_ENV !== "production", corsOrigins: (env.KD_CORS_ORIGINS ?? "").split(",").filter(Boolean), ...(env.KD_METRICS_TOKEN ? { metricsToken: env.KD_METRICS_TOKEN } : {}),
+  log: (l) => console.log(l), ready: async () => { try { await db.pool.query("select 1"); return true; } catch { return false; } }, scrapeGauges: gauges,
+});
+server.listen(Number(env.PORT ?? 4700), () => console.log(JSON.stringify({ msg: "kiorly-dental api listening (simulated adapters)", port: Number(env.PORT ?? 4700) })));
+const stop = () => { server.close(() => { void db.close().then(() => process.exit(0)); }); setTimeout(() => process.exit(1), 10_000).unref(); };
+process.on("SIGTERM", stop); process.on("SIGINT", stop);

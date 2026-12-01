@@ -1,6 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { buildSite, createWorld, iso, ok, outbox, who } from "./helpers.ts";
+import { giveConsent, buildSite, createWorld, iso, ok, outbox, who } from "./helpers.ts";
 import type { Site, World } from "./helpers.ts";
 
 let w: World; let S: Site;
@@ -56,6 +56,7 @@ test("treatment plan: accept with consent, complete clinical work with payment U
   // not accepted yet: clinical work is refused
   assert.equal((await w.call(dr(), "POST", "/v1/plans/plan1/items/i1/session", {})).body.code, "CANNOT_START");
   ok(await w.call(dr(), "POST", "/v1/plans/plan1/present", {}));
+  await giveConsent(w, S.orgId, S.patient, "consent-1");
   const acc = ok(await w.call(dr(), "POST", "/v1/plans/plan1/accept", { by: "PATIENT", consentRef: "consent-1" }));
   assert.equal(acc.plan.clinical.state, "ACCEPTED"); assert.match(acc.plan.acceptedDigest, /^[0-9a-f]{64}$/);
   // payment never started and insurance denied: clinical work still completes
@@ -66,6 +67,7 @@ test("treatment plan: accept with consent, complete clinical work with payment U
   // extraction needs its own consent and a recent image
   const blocked = await w.call(dr(), "POST", "/v1/plans/plan1/items/i3/session", {});
   assert.match(blocked.body.message, /ITEM_CONSENT_REQUIRED/); assert.match(blocked.body.message, /IMAGING_REQUIRED/);
+  await giveConsent(w, S.orgId, S.patient, "consent-extract-38");
   ok(await w.call(dr(), "POST", "/v1/plans/plan1/items/i3/consent", { consentRef: "consent-extract-38" }));
   ok(await w.call(dr(), "POST", "/v1/imaging-studies", { patientRef: S.patient, studyInstanceUid: "1.2.840.1", modality: "PANORAMIC", takenAt: "2027-01-20T09:00:00.000Z", teeth: [] }));
   const done = ok(await w.call(dr(), "POST", "/v1/plans/plan1/items/i3/session", {}));
@@ -84,6 +86,7 @@ test("treatment plan: accept with consent, complete clinical work with payment U
 test("a minor's plan is accepted only by a guardian; minor status comes from the registered date of birth", async () => {
   ok(await w.call(dr(), "POST", "/v1/plans", { planId: "kidplan", patientRef: S.minor, items: [{ id: "k1", procedureCode: "KD-FLUOR", phase: 1 }] }));
   ok(await w.call(dr(), "POST", "/v1/plans/kidplan/present", {}));
+  await giveConsent(w, S.orgId, S.minor, "c-kid", { guardian: true });
   const self = await w.call(dr(), "POST", "/v1/plans/kidplan/accept", { by: "PATIENT", consentRef: "c-kid" });
   assert.equal(self.body.code, "GUARDIAN_REQUIRED");
   const g = ok(await w.call(dr(), "POST", "/v1/plans/kidplan/accept", { by: "GUARDIAN", guardianRef: "guardian-9", consentRef: "c-kid" }));

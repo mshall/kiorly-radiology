@@ -1,6 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_FLAGS, STER_POLICY, buildSite, createWorld, iso, ok, outbox, who } from "./helpers.ts";
+import { giveConsent, ALL_FLAGS, STER_POLICY, buildSite, createWorld, iso, ok, outbox, who } from "./helpers.ts";
 import type { Site, World } from "./helpers.ts";
 
 let w: World; let A: Site; let B: Site;
@@ -133,6 +133,7 @@ test("safety controls have no flag: unknown flags are refused, every flag on doe
   // a guardian cannot be skipped for a minor
   ok(await w.call(dr, "POST", "/v1/plans", { planId: "kp", patientRef: s.minor, items: [{ id: "a", procedureCode: "KD-EXAM", phase: 1 }] }));
   ok(await w.call(dr, "POST", "/v1/plans/kp/present", {}));
+  await giveConsent(w, s.orgId, s.minor, "c1", { guardian: true });
   assert.equal((await w.call(dr, "POST", "/v1/plans/kp/accept", { by: "PATIENT", consentRef: "c1", patientIsMinor: false })).body.code, "GUARDIAN_REQUIRED");
 });
 
@@ -165,14 +166,14 @@ test("no PHI in the outbox: events carry ids, versions, codes and hashes only", 
   ok(await w.call(dr, "PUT", "/v1/exams/e1/teeth/16", { findings: [{ condition: "CARIES", surfaces: ["O"], note: secret }] }));
   ok(await w.call(dr, "POST", "/v1/exams/e1/sign", {}));
   ok(await w.call(dr, "POST", "/v1/plans", { planId: "p1", patientRef: s.patient, items: [{ id: "a", procedureCode: "KD-EXAM", phase: 1, note: secret }] }));
-  ok(await w.call(dr, "POST", "/v1/plans/p1/present", {})); ok(await w.call(dr, "POST", "/v1/plans/p1/accept", { by: "PATIENT", consentRef: "c1" }));
+  ok(await w.call(dr, "POST", "/v1/plans/p1/present", {})); await giveConsent(w, s.orgId, s.patient, "c1"); ok(await w.call(dr, "POST", "/v1/plans/p1/accept", { by: "PATIENT", consentRef: "c1" }));
   ok(await w.call(dr, "POST", "/v1/plans/p1/items/a/session", {}));
   ok(await w.call(a, "POST", "/v1/work-orders", { workOrderId: "w1", patientRef: s.patient, vendor: { kind: "EXTERNAL", vendorId: "lab1" }, impression: { kind: "DIGITAL_SCAN", fileRef: "f" }, items: [{ type: "NIGHT_GUARD", teeth: [], arch: "UPPER", material: "ACRYLIC", notes: secret }] }));
   ok(await w.call(a, "POST", "/v1/work-orders/w1/events/send", {}));
   ok(await w.call(a, "POST", "/v1/sterilizer-cycles", { cycleId: "c1", sterilizerId: "s1", cycleNumber: 1, program: "P134", measured: { temperatureC: 135, holdMinutes: 5 }, chemicalIndicator: "PASS", biologicalIndicator: "FAIL" }));
   ok(await w.call(dr, "POST", "/v1/imaging-requests", { requestId: "i1", patientRef: s.patient, modality: "PANORAMIC", justification: secret, route: "RADIOLOGY_REFERRAL" }));
   const events = await outbox(w, s.orgId);
-  assert.deepEqual([...new Set(events.map((e) => e.event.name))].sort(), ["DentalExamSigned", "DentalImagingRequested", "DentalSterilizationRecallRaised", "DentalTreatmentItemCompleted", "DentalTreatmentPlanAccepted", "DentalWorkOrderStateChanged"]);
+  assert.deepEqual([...new Set(events.map((e) => e.event.name))].sort(), ["DentalConsentSigned", "DentalExamSigned", "DentalImagingRequested", "DentalSterilizationRecallRaised", "DentalTreatmentItemCompleted", "DentalTreatmentPlanAccepted", "DentalWorkOrderStateChanged"]);
   const keys = (v: unknown): string[] => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : []);
   for (const e of events) {
     assert.equal(e.status, "PENDING", "connected organisation: queued for Kiorex");

@@ -31,6 +31,7 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.front_desk", description: "Register patients, book appointments and chairs, manage recalls and reminders" },
     { key: "dental.prescribe", description: "Create and issue prescription records (credentialed dentist)" },
     { key: "dental.billing.manage", description: "Create invoices, record payments and refunds, track insurance claims" },
+    { key: "dental.patient_service", description: "Kiorex platform service acting for a patient who linked their account: reads that patient's own plan, visits and recalls" },
     { key: "dental.consent.manage", description: "Edit and approve consent form templates (after legal review)" },
   ],
   capabilities: [

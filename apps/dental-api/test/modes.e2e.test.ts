@@ -1,6 +1,6 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
-import { buildSite, createWorld, iso, ok, who } from "./helpers.ts";
+import { giveConsent, buildSite, createWorld, iso, ok, who } from "./helpers.ts";
 import type { Site, World } from "./helpers.ts";
 
 let w: World;
@@ -18,6 +18,7 @@ async function internalFeatures(s: Site, tag: string) {
   assert.equal(ok(await w.call(dr, "POST", `/v1/exams/ex-${tag}/sign`, {})).status, "SIGNED");
   ok(await w.call(dr, "POST", "/v1/plans", { planId: `pl-${tag}`, patientRef: s.patient, items: [{ id: "a", procedureCode: "KD-FILL-COMP", phase: 1, tooth: 36, surfaces: ["O"] }] }));
   ok(await w.call(dr, "POST", `/v1/plans/pl-${tag}/present`, {}));
+  await giveConsent(w, s.orgId, s.patient, `c-${tag}`);
   ok(await w.call(dr, "POST", `/v1/plans/pl-${tag}/accept`, { by: "PATIENT", consentRef: `c-${tag}` }));
   assert.equal(ok(await w.call(dr, "POST", `/v1/plans/pl-${tag}/items/a/session`, {})).plan.clinical.state, "COMPLETED");
   assert.equal(ok(await w.call(a, "POST", "/v1/sterilizer-cycles", { cycleId: `cy-${tag}`, sterilizerId: "ac1", cycleNumber: 1, program: "P134", measured: { temperatureC: 135, holdMinutes: 5 }, chemicalIndicator: "PASS", biologicalIndicator: "PASS" })).decision, "RELEASED");
@@ -62,6 +63,8 @@ test("marketplace needs its own flag and the organisation switch; a sub-feature 
   // lab, imaging and marketplace flags all off: charting, plans and sterilization still work
   const core = await buildSite(w, { flags: ["dental.enabled"], label: "core" });
   const dr = who.dentist(core.orgId);
+  // lab work orders are an ordinary capability: on by default for an entitled organisation, and an admin can switch them off explicitly
+  ok(await w.call(who.kiorly(core.orgId), "PUT", `/v1/admin/organizations/${core.orgId}/flags`, { flags: { "dental.lab_work_orders": false } }));
   ok(await w.call(dr, "POST", "/v1/exams", { examId: "e", patientRef: core.patient, dentition: "PERMANENT" }));
   assert.equal((await w.call(who.assistant(core.orgId), "POST", "/v1/work-orders", { workOrderId: "w", patientRef: core.patient, vendor: { kind: "IN_HOUSE", vendorId: "v" }, impression: { kind: "DIGITAL_SCAN", fileRef: "f" }, items: [{ type: "NIGHT_GUARD", teeth: [], arch: "UPPER", material: "ACRYLIC" }] })).body.key, "dental.lab_work_orders");
   assert.equal((await w.call(dr, "POST", "/v1/imaging-requests", { requestId: "i", patientRef: core.patient, modality: "PANORAMIC", justification: "baseline", route: "RADIOLOGY_REFERRAL" })).body.key, "dental.imaging");

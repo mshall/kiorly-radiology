@@ -5,11 +5,19 @@ import { chartsApi } from "./charts.ts";
 import { plansApi } from "./plans.ts";
 import { clinicOpsApi } from "./clinicops.ts";
 import { mobileApi } from "./mobile.ts";
+import { patientsApi } from "./patients.ts";
+import { scheduleApi } from "./schedule.ts";
+import { recordsApi } from "./records.ts";
+import { moneyApi } from "./money.ts";
+import { onboardingApi } from "./onboarding.ts";
+import { serviceApi } from "./service.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. Every rule lives in @kiorly/dental-domain; this layer gates, persists and records. */
 export function buildApp(d: Deps) {
   const op = makeOp(d);
-  return { ...adminApi(d, op), ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d) };
+  const admin = adminApi(d, op); const records = recordsApi(d, op);
+  const onboarding = onboardingApi(d, op, admin, records);
+  return { ...admin, ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d), ...patientsApi(op), ...scheduleApi(d, op), ...records, ...moneyApi(op), ...onboarding, ...serviceApi(op) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

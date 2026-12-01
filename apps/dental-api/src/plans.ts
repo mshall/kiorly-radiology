@@ -1,5 +1,5 @@
-import { acceptPlan, completeSession, draftPlan, estimatePlan, imagingAvailableFor, itemInsuranceEvent, itemPaymentEvent, planEvent, planStatus, recordItemConsent, setItemStatus } from "@kiorly/dental-domain";
-import type { DentalExam, InsuranceEvent, LinkedStudy, PaymentEvent, PriceList, TreatmentPlan } from "@kiorly/dental-domain";
+import { consentSupports, acceptPlan, completeSession, draftPlan, estimatePlan, imagingAvailableFor, itemInsuranceEvent, itemPaymentEvent, planEvent, planStatus, recordItemConsent, setItemStatus } from "@kiorly/dental-domain";
+import type { ConsentRecord, DentalExam, InsuranceEvent, LinkedStudy, PaymentEvent, PriceList, TreatmentPlan } from "@kiorly/dental-domain";
 import { DomainError } from "@kiorly/vertical-framework";
 import type { ApplyOptions } from "@kiorly/vertical-framework";
 import { emit } from "./outbox.ts";
@@ -13,6 +13,13 @@ const ageYears = (dob: string, now: string) => { const d = new Date(dob), n = ne
 export async function studiesFor(x: Ctx, patientRef: string): Promise<LinkedStudy[]> {
   return (await x.c.query("select study_uid, modality, taken_at, teeth, accession from imaging_studies where org_id=$1 and patient_ref=$2", [x.orgId, patientRef])).rows
     .map((r) => ({ studyInstanceUid: r.study_uid, modality: r.modality, takenAt: (r.taken_at as Date).toISOString(), teeth: r.teeth, ...(r.accession ? { accession: r.accession } : {}) }));
+}
+
+/** The consent must exist, belong to the patient, not be withdrawn, and (when it names a plan or item) be for this one. */
+async function requireConsent(x: Ctx, ref: string, patientRef: string, scope: { planId?: string; itemId?: string }) {
+  const r = await x.c.query("select consent from consents where org_id=$1 and id=$2", [x.orgId, ref]);
+  const v = consentSupports(r.rowCount ? (r.rows[0].consent as ConsentRecord) : undefined, patientRef, scope);
+  if (!v.ok) throw new DomainError("CONSENT_REQUIRED", v.reason ?? "consent");
 }
 
 export function plansApi(op: Op) {
@@ -43,6 +50,7 @@ export function plansApi(op: Op) {
   const accept = op({ name: "accept-plan", perm: ["dental.plan"], write: true, entity: "plan" }, async (x, i: Rec) => {
     const r = await mutate(x, i, async (p) => {
       // Minor status is derived from the registered date of birth and the configured age, never taken from the request.
+      await requireConsent(x, ident(i.consentRef ?? "", "consentRef"), p.patientRef, { planId: p.id });
       const minor = ageYears(await patientDob(x.c, x.orgId, p.patientRef), x.now) < (await x.cfg()).minorAgeYears;
       return acceptPlan(p, { by: oneOf(i.by, "by", ["PATIENT", "GUARDIAN"]), ...(i.guardianRef ? { guardianRef: ident(i.guardianRef, "guardianRef") } : {}), consentRef: ident(i.consentRef ?? "", "consentRef"), patientIsMinor: minor }, opts(x));
     });
@@ -51,7 +59,7 @@ export function plansApi(op: Op) {
     return r.out;
   });
   const itemConsent = op({ name: "record-item-consent", perm: ["dental.plan", "dental.treat"], write: true, entity: "plan" }, async (x, i: Rec) =>
-    (await mutate(x, i, (p) => recordItemConsent(p, item(p, ident(i.itemId, "itemId")).id, ident(i.consentRef ?? "", "consentRef")))).out);
+    (await mutate(x, i, async (p) => { const it = item(p, ident(i.itemId, "itemId")); await requireConsent(x, ident(i.consentRef ?? "", "consentRef"), p.patientRef, { planId: p.id, itemId: it.id }); return recordItemConsent(p, it.id, ident(i.consentRef ?? "", "consentRef")); })).out);
   const session = op({ name: "complete-session", perm: ["dental.treat"], write: true, entity: "plan" }, async (x, i: Rec) => {
     const r = await mutate(x, i, async (p) => {
       const ex = (await x.c.query("select * from exams where org_id=$1 and patient_ref=$2 and status='SIGNED' order by version desc limit 1", [x.orgId, p.patientRef])).rows[0] as Rec | undefined;

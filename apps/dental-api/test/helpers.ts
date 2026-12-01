@@ -87,3 +87,13 @@ export async function outbox(w: World, orgId: string): Promise<{ idempotency_key
   return w.db.system(async (c) => (await c.query("select idempotency_key, event, status from outbox where org_id=$1 order by id", [orgId])).rows);
 }
 export const iso = (hh: string, mm = "00", day = "2027-02-11") => new Date(`${day}T${hh}:${mm}:00.000Z`).toISOString();
+
+/** Seeds the starter forms, has "counsel" approve the general form once per organisation, and records a signed consent under the given id (guardian-signed for a minor). */
+export async function giveConsent(w: World, orgId: string, patientRef: string, id: string, o: { guardian?: boolean; planId?: string; itemId?: string } = {}): Promise<string> {
+  const counsel = P(orgId, "counsel-1", ["dental.view", "dental.consent.manage"]);
+  await w.call(counsel, "POST", "/v1/consent-templates/seed", {});
+  const t = ok(await w.call(counsel, "GET", "/v1/consent-templates")).templates.find((x: any) => x.template.kind === "GENERAL_TREATMENT");
+  if (t.template.status === "DRAFT") ok(await w.call(counsel, "POST", `/v1/consent-templates/${t.id}/approve`, { legalReviewRef: "TEST-LEGAL-REVIEW" }));
+  ok(await w.call(who.dentist(orgId), "POST", "/v1/consents", { consentId: id, patientRef, templateId: t.id, by: o.guardian ? "GUARDIAN" : "PATIENT", signerName: "Test Signer", ...(o.guardian ? { guardianRef: "guardian-9" } : {}), method: "TYPED", signature: "Test Signer", locale: "en", ...(o.planId ? { planId: o.planId } : {}), ...(o.itemId ? { itemId: o.itemId } : {}) }));
+  return id;
+}

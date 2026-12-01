@@ -102,17 +102,10 @@ export function adminApi(d: Deps, op: Op) {
 
   const mode = op({ name: "mode", perm: ["dental.view", "dental.admin"] }, async (x) => ({ mode: x.mode, flags: [...x.flags].sort(), structure: x.org.structure, kiorex: x.org.kiorex }));
 
-  const registerPatient = op({ name: "register-patient", perm: ["dental.chart", "dental.admin", "dental.plan"], write: true, entity: "patient" }, async (x, i: Rec) => {
-    const ref = ident(i.patientRef, "patientRef"); const dob = isoDate(i.dob, "dob").slice(0, 10);
-    await x.c.query("insert into patients(org_id,patient_ref,dob) values($1,$2,$3)", [x.orgId, ref, dob]);
-    return { id: ref, patientRef: ref };
-  });
-  const getPatient = op({ name: "get-patient", perm: ["dental.view"] }, async (x, i: { patientRef: string }) => ({ id: i.patientRef, patientRef: i.patientRef, dob: await patientDob(x.c, x.orgId, i.patientRef) }));
-
   const auditTrail = op({ name: "audit-trail", perm: ["dental.admin"] }, async (x) => ({
     chainValid: await verifyAuditChain(x.c, x.orgId),
     entries: (await x.c.query("select id, actor, action, entity, entity_id, at, hash from audit_log where org_id=$1 order by id desc limit 200", [x.orgId])).rows,
   }));
 
-  return { provisionOrganization, setFlags, setEntitlements, setMarketplaceSwitch, setConfig, rollbackConfig, configHistory, effectiveConfig, setPriceList, getPriceList, mode, registerPatient, getPatient, auditTrail };
+  return { provisionOrganization, setFlags, setEntitlements, setMarketplaceSwitch, setConfig, rollbackConfig, configHistory, effectiveConfig, setPriceList, getPriceList, mode, auditTrail };
 }

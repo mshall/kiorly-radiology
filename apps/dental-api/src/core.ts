@@ -1,13 +1,15 @@
 import { createHash } from "node:crypto";
 import { dentalManifest, resolveDentalConfig } from "@kiorly/dental-domain";
-import type { DentalConfig, ImagingPort } from "@kiorly/dental-domain";
+import type { DentalConfig, ImagingPort, PrescriptionPort } from "@kiorly/dental-domain";
 import { DomainError, canonicalJson, resolveOperatingMode } from "@kiorly/vertical-framework";
 import type { ResolvedMode } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
 import type { Db, Tx } from "./db.ts";
 import type { Principal, TokenService } from "./auth.ts";
 
-export interface Deps { db: Db; tokens: TokenService; imaging: ImagingPort; now: () => string; kiorexReachable: () => boolean }
+/** Messaging port (NotificationPort). Simulated in development; a real provider needs the provider go-live and the dental.messaging flag. */
+export interface Notifier { mode: "simulated" | "real"; send(i: { idempotencyKey: string; patientRef: string; channel: string; locale: "en" | "ar"; templateKey: string; text: string }): Promise<{ providerRef: string }> }
+export interface Deps { db: Db; tokens: TokenService; imaging: ImagingPort; now: () => string; kiorexReachable: () => boolean; notifier?: Notifier; prescriptions?: PrescriptionPort }
 export type Rec = Record<string, any>;
 
 /** A domain error that carries extra machine-readable fields (for example the flag key of FEATURE_DISABLED). */
@@ -16,7 +18,7 @@ export class GateError extends DomainError {
   constructor(code: string, message: string, details: Record<string, unknown>) { super(code, message); this.details = details; }
 }
 
-export interface Ctx { c: Tx; p: Principal; orgId: string; now: string; key: string; org: Rec; flags: Set<string>; mode: ResolvedMode; cfg(): Promise<DentalConfig> }
+export interface Ctx { c: Tx; p: Principal; orgId: string; now: string; key: string; org: Rec; flags: Set<string>; ents: Set<string>; mode: ResolvedMode; cfg(): Promise<DentalConfig> }
 export interface OpSpec<I> {
   name: string;
   /** Any of these permission keys; "@KIORLY_ADMIN" means the platform-admin role. */
@@ -24,6 +26,10 @@ export interface OpSpec<I> {
   write?: boolean;
   /** Sub-feature flag that gates only this operation's writes (the master flag `dental.enabled` gates every write). */
   flag?: string;
+  /** Entitlement (plan add-on) required for this operation; without it the operation answers 403 FEATURE_DISABLED. */
+  entitlement?: string;
+  /** Record a read of sensitive data in the audit chain (ids only). */
+  audit?: boolean;
   /** Admin plane (flags, entitlements, configuration): not blocked by the vertical being off, otherwise it could never be switched on. */
   admin?: boolean;
   entity?: string;
@@ -41,7 +47,7 @@ export function oneOf<T extends string>(v: unknown, n: string, allowed: readonly
 export function obj(v: unknown, n: string): Rec { if (v && typeof v === "object" && !Array.isArray(v)) return v as Rec; throw bad(`${n} must be an object`); }
 export const isoDate = (v: unknown, n: string): string => { const s = str(v, n, 40); if (Number.isNaN(Date.parse(s))) throw bad(`${n} must be a date-time`); return s; };
 
-export type Table = "exams" | "perio_charts" | "plans" | "work_orders" | "sterilizer_cycles" | "instrument_packs" | "chairs" | "equipment" | "imaging_requests" | "patients";
+export type Table = "exams" | "perio_charts" | "plans" | "work_orders" | "sterilizer_cycles" | "instrument_packs" | "chairs" | "equipment" | "imaging_requests" | "patients" | "appointments" | "notes" | "consent_templates" | "consents" | "prescriptions" | "invoices" | "claims" | "recalls" | "specialty_records";
 export async function row(c: Tx, t: Table, orgId: string, id: string, lock = false): Promise<Rec> {
   const r = await c.query(`select * from ${t} where org_id=$1 and ${t === "patients" ? "patient_ref" : "id"}=$2${lock ? " for update" : ""}`, [orgId, id]);
   if (!r.rowCount) throw notFound(`${t} ${id}`);
@@ -55,11 +61,22 @@ export async function loadConfig(c: Tx, orgId: string): Promise<DentalConfig> {
   const by: Rec = Object.fromEntries(r.rows.map((x) => [x.layer, x.value]));
   return resolveDentalConfig(by.MARKET, by.ORGANIZATION);
 }
+/** Gap-free per-organisation counter (invoice numbers). Locked by the row, so two concurrent invoices never share a number. */
+export async function nextCounter(c: Tx, orgId: string, name: string): Promise<number> {
+  const r = await c.query("insert into org_counters(org_id,name,value) values($1,$2,1) on conflict (org_id,name) do update set value=org_counters.value+1 returning value", [orgId, name]);
+  return r.rows[0].value as number;
+}
 export async function patientDob(c: Tx, orgId: string, ref: string): Promise<string> {
   const r = await row(c, "patients", orgId, ref).catch(() => { throw notFound(`patient ${ref}`); });
   return (r.dob as Date).toISOString().slice(0, 10);
 }
 
+/** A flag is on when its row says so; with no row it follows the manifest default (only the ordinary capabilities default on). */
+export function effectiveFlags(rows: { key: string; enabled: boolean }[]): Set<string> {
+  const on = new Set<string>(dentalManifest.featureFlags.filter((f) => f.defaultOn).map((f) => f.key));
+  for (const r of rows) r.enabled ? on.add(r.key) : on.delete(r.key);
+  return on;
+}
 export const KNOWN_FLAGS = dentalManifest.featureFlags.map((f) => f.key);
 export const KNOWN_ENTITLEMENTS = dentalManifest.entitlements.map((e) => e.key);
 const PERMS = new Set(dentalManifest.permissions.map((p) => p.key));
@@ -83,8 +100,9 @@ export function makeOp(d: Deps) {
         }
         const o = (await c.query("select * from organizations where id=$1", [orgId])).rows[0] as Rec | undefined;
         if (!o) throw notFound("organization");
-        const flags = new Set<string>((await c.query("select key from flag_state where org_id=$1 and enabled", [orgId])).rows.map((r) => r.key));
+        const flags = effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [orgId])).rows);
         const ents = (await c.query("select key from entitlements where org_id=$1 and granted", [orgId])).rows.map((r) => r.key as string);
+        const entSet = new Set<string>(ents);
         const sw = !!o.marketplace_enabled;
         const mode = resolveOperatingMode(dentalManifest, {
           structure: o.structure, kiorex: o.kiorex, country: o.country, grantedEntitlements: ents, enabledFlags: [...flags],
@@ -92,6 +110,7 @@ export function makeOp(d: Deps) {
         });
         if (spec.write && !spec.admin) {
           if (!mode.verticalAvailable) throw new GateError("FEATURE_DISABLED", "Kiorly Dental is not available for this organisation", { key: "dental.enabled", scope: "org", reasons: mode.unavailableReasons });
+          if (spec.entitlement && !entSet.has(spec.entitlement)) throw new GateError("FEATURE_DISABLED", `${spec.entitlement} is not part of this organisation's plan`, { key: spec.entitlement, scope: "entitlement" });
           if (spec.flag && !flags.has(spec.flag)) throw new GateError("FEATURE_DISABLED", `${spec.flag} is off for this organisation`, { key: spec.flag, scope: "org" });
         }
         if (!spec.perm.some((q) => (q === "@KIORLY_ADMIN" ? p.role === "KIORLY_ADMIN" : p.permissions.includes(q)))) throw new DomainError("FORBIDDEN", `missing ${spec.perm.join(" or ")}`);
@@ -104,8 +123,9 @@ export function makeOp(d: Deps) {
           }
         }
         let cfg: Promise<DentalConfig> | undefined;
-        const x: Ctx = { c, p, orgId, now: d.now(), key, org: o, flags, mode, cfg: () => (cfg ??= loadConfig(c, orgId)) };
+        const x: Ctx = { c, p, orgId, now: d.now(), key, org: o, flags, ents: entSet, mode, cfg: () => (cfg ??= loadConfig(c, orgId)) };
         const r = await fn(x, i);
+        if (!spec.write && spec.audit) await audit(c, orgId, p.userId, `read:${spec.name}`, spec.entity ?? spec.name, String((i as Rec | undefined)?.patientRef ?? (i as Rec | undefined)?.id ?? "-"), {});
         if (spec.write) {
           await c.query("insert into commands(org_id,key,req_hash,result) values($1,$2,$3,$4)", [orgId, key, hash, JSON.stringify(r ?? null)]);
           await audit(c, orgId, p.userId, spec.name, spec.entity ?? spec.name, String((r as Rec | undefined)?.id ?? "-"), { key });

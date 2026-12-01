@@ -2,9 +2,9 @@ import { DomainError, applyEvent, newTracked } from "@kiorly/vertical-framework"
 import type { ApplyOptions, MachineDef, Tracked } from "@kiorly/vertical-framework";
 
 /** Recall (return visit) and reminders. Intervals are the organisation's choice; the defaults below are ordinary practice, not clinical advice. */
-export type RecallKind = "CHECKUP" | "HYGIENE" | "PERIO_MAINTENANCE" | "ORTHO_REVIEW" | "POST_OP";
-export const RECALL_KINDS: readonly RecallKind[] = ["CHECKUP", "HYGIENE", "PERIO_MAINTENANCE", "ORTHO_REVIEW", "POST_OP"];
-export const DEFAULT_RECALL_DAYS: Readonly<Record<RecallKind, number>> = { CHECKUP: 182, HYGIENE: 182, PERIO_MAINTENANCE: 91, ORTHO_REVIEW: 30, POST_OP: 7 };
+export type RecallKind = "CHECKUP" | "HYGIENE" | "PERIO_MAINTENANCE" | "ORTHO_REVIEW" | "POST_OP" | "PATIENT_REQUEST";
+export const RECALL_KINDS: readonly RecallKind[] = ["CHECKUP", "HYGIENE", "PERIO_MAINTENANCE", "ORTHO_REVIEW", "POST_OP", "PATIENT_REQUEST"];
+export const DEFAULT_RECALL_DAYS: Readonly<Record<RecallKind, number>> = { CHECKUP: 182, HYGIENE: 182, PERIO_MAINTENANCE: 91, ORTHO_REVIEW: 30, POST_OP: 7, PATIENT_REQUEST: 1 };
 export type RecallState = "DUE" | "CONTACTED" | "BOOKED" | "COMPLETED" | "CANCELLED";
 export type RecallEvent = "contact" | "book" | "complete" | "cancel" | "unbook";
 export const RECALL_STATES: readonly RecallState[] = ["DUE", "CONTACTED", "BOOKED", "COMPLETED", "CANCELLED"];
