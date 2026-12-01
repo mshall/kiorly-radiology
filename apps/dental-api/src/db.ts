@@ -44,6 +44,7 @@ export class Db {
 function mapPgError(e: unknown): unknown {
   const code = (e as { code?: string })?.code ?? "";
   if (code === "23P01") return new DomainError("SLOT_UNAVAILABLE", "already booked (database exclusion constraint)");
+  if (code === "40P01" || code === "40001") return new DomainError("CONFLICT_RETRY", "the request collided with another one; send it again");
   if (code === "23505") return new DomainError("DUPLICATE", "already exists");
   if (code === "23502" || code === "23503" || code === "23514") return new DomainError("BAD_REQUEST", "a required value is missing or refers to something that does not exist");
   if (code.startsWith("22")) return new DomainError("BAD_REQUEST", "a value has an invalid format");

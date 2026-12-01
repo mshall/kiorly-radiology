@@ -123,6 +123,7 @@ export function clinicOpsApi(d: Deps, op: Op) {
     const turnover = (await x.cfg()).chairTurnoverMinutes;
     const next: ChairBooking = { chairId: ch.id, appointmentRef: id, start: isoDate(i.start, "start"), end: isoDate(i.end, "end") };
     const chair: Chair = { id: ch.id, branchId: ch.branch_id, label: ch.label, status: ch.status, capabilities: ch.capabilities };
+    await x.c.query("select pg_advisory_xact_lock(hashtext($1))", [`chair:${x.orgId}:${ch.id}`]); // serialise one chair: overlapping inserts would otherwise deadlock inside the exclusion constraint
     assignChair(chair, await bookingsOf(x, ch.id), next, turnover);
     const tail = new Date(Date.parse(next.end) + turnover * 60_000).toISOString();
     // The exclusion constraint is the real guarantee under concurrency: the check above only gives the early, friendly refusal.

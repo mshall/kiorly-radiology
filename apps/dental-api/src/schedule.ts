@@ -13,6 +13,8 @@ const ok = (x: Ctx, suffix = "") => ({ key: `${x.key}${suffix}`, actor: x.p.user
 export function scheduleApi(d: Deps, op: Op) {
   const bookingsOf = async (x: Ctx, chairId: string, exceptId = ""): Promise<ChairBooking[]> =>
     (await x.c.query("select id, chair_id, starts_at, ends_at from chair_bookings where org_id=$1 and chair_id=$2 and active and id<>$3", [x.orgId, chairId, exceptId])).rows.map((r) => ({ chairId: r.chair_id, appointmentRef: r.id, start: (r.starts_at as Date).toISOString(), end: (r.ends_at as Date).toISOString() }));
+  /** Serialises bookings of one dentist inside the transaction (released at commit). The chair is protected by an exclusion constraint; the dentist has no such constraint, so the lock is what makes the check race-free. */
+  const lockDentist = (x: Ctx, dentistId: string) => x.c.query("select pg_advisory_xact_lock(hashtext($1))", [`dentist:${x.orgId}:${dentistId}`]);
   const liveOfDentist = async (x: Ctx, dentistId: string, start: string, end: string) =>
     (await x.c.query("select id, appointment->>'dentistId' as dentist_id, starts_at, ends_at from appointments where org_id=$1 and dentist_id=$2 and state in ('BOOKED','CONFIRMED','CHECKED_IN','IN_CHAIR') and starts_at < $4 and ends_at > $3", [x.orgId, dentistId, start, end])).rows
       .map((r) => ({ id: r.id as string, dentistId: r.dentist_id as string, start: (r.starts_at as Date).toISOString(), end: (r.ends_at as Date).toISOString() }));
@@ -21,6 +23,7 @@ export function scheduleApi(d: Deps, op: Op) {
   async function holdChair(x: Ctx, id: string, chairId: string, start: string, end: string) {
     const ch = await row(x.c, "chairs" as never, x.orgId, chairId); const turnover = (await x.cfg()).chairTurnoverMinutes;
     const chair: Chair = { id: ch.id, branchId: ch.branch_id, label: ch.label, status: ch.status, capabilities: ch.capabilities };
+    await x.c.query("select pg_advisory_xact_lock(hashtext($1))", [`chair:${x.orgId}:${ch.id}`]); // serialise one chair: overlapping inserts would otherwise deadlock inside the exclusion constraint
     assignChair(chair, await bookingsOf(x, ch.id), { chairId: ch.id, appointmentRef: id, start, end }, turnover);
     const tail = new Date(Date.parse(end) + turnover * 60_000).toISOString();
     await x.c.query("insert into chair_bookings(org_id,id,chair_id,starts_at,ends_at,turnover_minutes,during) values($1,$2,$3,$4,$5,$6,tstzrange($4::timestamptz,$7::timestamptz,'[)'))", [x.orgId, id, ch.id, start, end, turnover, tail]);
@@ -46,6 +49,7 @@ export function scheduleApi(d: Deps, op: Op) {
     const a = bookAppointment({ id, patientRef, chairId: ident(i.chairId, "chairId"), dentistId: ident(i.dentistId, "dentistId"), start: isoDate(i.start, "start"), end: isoDate(i.end, "end"), reason: str(i.reason, "reason", 300),
       ...(i.planId ? { planId: ident(i.planId, "planId") } : {}), itemIds: arr<string>(i.itemIds ?? [], "itemIds").map((n) => ident(n, "itemIds")), procedureCodes: arr<string>(i.procedureCodes ?? [], "procedureCodes").map((n) => str(n, "procedureCodes", 30)) });
     if (a.planId) { const pl = await row(x.c, "plans", x.orgId, a.planId); if (pl.patient_ref !== patientRef) throw bad("the plan belongs to another patient"); }
+    await lockDentist(x, a.dentistId); // two requests for the same dentist in different chairs must not both pass the check below
     const dc = dentistConflicts(await liveOfDentist(x, a.dentistId, a.start, a.end), a);
     if (dc.length) throw new DomainError("SLOT_UNAVAILABLE", `the dentist already has ${dc.join(", ")} at that time`);
     await holdChair(x, id, a.chairId, a.start, a.end);
@@ -78,6 +82,7 @@ export function scheduleApi(d: Deps, op: Op) {
     const next = bookAppointment({ id: newId, patientRef: old.patientRef, chairId, dentistId: i.dentistId ? ident(i.dentistId, "dentistId") : old.dentistId, start, end, reason: old.reason, ...(old.planId ? { planId: old.planId } : {}), itemIds: old.itemIds, procedureCodes: old.procedureCodes });
     const closed = appointmentEvent({ ...old, rescheduledTo: newId }, "reschedule", ok(x));
     await x.c.query("update chair_bookings set active=false where org_id=$1 and id=$2", [x.orgId, oldId]);
+    await lockDentist(x, next.dentistId);
     const dc = dentistConflicts(await liveOfDentist(x, next.dentistId, next.start, next.end), next).filter((n) => n !== oldId);
     if (dc.length) throw new DomainError("SLOT_UNAVAILABLE", `the dentist already has ${dc.join(", ")} at that time`);
     await holdChair(x, newId, chairId, next.start, next.end);

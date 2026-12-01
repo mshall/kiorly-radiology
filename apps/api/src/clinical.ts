@@ -128,6 +128,9 @@ export function clinicalApi(d: Deps) {
     return { id: e.id, branchId: e.branch_id, modalities: e.modalities, status: e.status, maintenanceWindows: e.maintenance, requiredQualification: e.required_qualification, turnaroundMinutes: e.turnaround_minutes };
   }
   async function reserveSlot(c: Tx, orgId: string, eq: Equipment, bookingId: string, start: string, end: string) {
+    // Serialise reservations of one machine. Without this, two overlapping requests each insert a tentative row, each waits for the other inside the exclusion
+    // constraint check, and PostgreSQL aborts one with a deadlock (a 500 for the user). With it the loser simply finds the winner's row and is told the slot is taken.
+    await c.query("select pg_advisory_xact_lock(hashtext($1))", [`equip:${orgId}:${eq.id}`]);
     const half = (eq.turnaroundMinutes * 60000) / 2;
     const lo = new Date(Date.parse(start) - half).toISOString(), hi = new Date(Date.parse(end) + half).toISOString();
     await c.query("insert into equipment_slots(id,org_id,equipment_id,booking_id,during) values($1,$2,$3,$4,tstzrange($5,$6,'[)'))", [randomUUID(), orgId, eq.id, bookingId, lo, hi]);
