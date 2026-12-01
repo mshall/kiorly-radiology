@@ -50,6 +50,8 @@ function mapPgError(e: unknown): unknown {
   if (code === "RM001") return new DomainError("EXAM_PATIENT_MISMATCH", "an exam must belong to the same patient as its booking");
   if (code === "RM002") return new DomainError("STUDY_ASSOCIATION_MISMATCH", "a study cannot be associated with a different exam or accession");
   if (code === "23505") return new DomainError("DUPLICATE", (e as Error).message);
+  // malformed input that reached the database (missing column, wrong type, broken reference, check violation) is the caller's error, not a server fault
+  if (typeof code === "string" && (code.startsWith("22") || code === "23502" || code === "23503" || code === "23514")) return new DomainError("INVALID_INPUT", "the request is missing a field or has a field of the wrong type");
   return e;
 }
 

@@ -146,7 +146,8 @@ export function setupApi(d: Deps) {
   async function setMarketplaceSwitch(p: Principal, level: Level, id: string, enabled: boolean, reason: string) {
     requirePermission(p, "radiology.admin");
     if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "reason required");
-    const table = { organization: "organizations", branch: "branches", department: "departments", service: "services" }[level];
+    const table = ({ organization: "organizations", branch: "branches", department: "departments", service: "services" } as Record<string, string>)[level];
+    if (!table) throw new DomainError("INVALID_INPUT", "level must be organization, branch, department or service");
     return db.tenant(p.orgId, async (c) => {
       const r = await c.query(`update ${table} set marketplace_enabled=$2 where id=$1`, [id, enabled]);
       if (!r.rowCount) throw new DomainError("NOT_FOUND", level);

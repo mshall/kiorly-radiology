@@ -23,7 +23,7 @@ type Rec = Record<string, any>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; needsKey: boolean; big: boolean; h: (r: Req) => Promise<unknown> }
 
 export interface ServerOptions { devLogin?: boolean; webRoot?: string; corsOrigins?: string[]; metricsToken?: string; log?: (line: string) => void; metrics?: Metrics; ready?: () => Promise<boolean>; scrapeGauges?: () => Promise<Record<string, number>> }
-export function buildServer(app: App, tokens: TokenService, opts: ServerOptions = {}): Server {
+export function buildServer(app: App, tokens: TokenService, opts: ServerOptions = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const metrics = opts.metrics ?? new Metrics();
   const routes: Route[] = [];
   const add = (method: string, path: string, h: Route["h"], o: { auth?: boolean; read?: boolean; big?: boolean } = {}) =>
@@ -215,7 +215,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
     res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "permissions-policy": "camera=(), microphone=(), geolocation=()" }); res.end(data);
   };
   const loopback = (a?: string) => a === "127.0.0.1" || a === "::1" || a === "::ffff:127.0.0.1";
-  return createServer(async (req, res) => {
+  const server = createServer(async (req, res) => {
     const t0 = Date.now(); let pattern = "unmatched"; let who = "-"; let code = 200;
     try {
       const url = new URL(req.url ?? "/", "http://x");
@@ -251,4 +251,6 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
       opts.log?.(JSON.stringify({ t: new Date().toISOString(), m: req.method, route: pattern, status: code, ms: Date.now() - t0, org: who }));
     }
   });
+  /** The registered routes, for contract tests (the tenant isolation sweep walks every one). */
+  return Object.assign(server, { routeTable: routes.map((r) => ({ method: r.method, path: r.path, auth: r.auth })) });
 }

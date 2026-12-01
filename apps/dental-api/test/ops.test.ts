@@ -21,7 +21,7 @@ test("every metric an alert rule uses is exposed by the server, and every alert 
 test("the demo seed runs twice against a fresh database without error and produces a usable clinic", async () => {
   const w = await createWorld();
   try {
-    const env = { ...process.env, DATABASE_URL: `postgres://postgres:postgres@localhost:5433/${w.dbName}`, KD_TOKEN_SECRET: "s".repeat(40), NODE_ENV: "test" };
+    const env = { ...process.env, DATABASE_URL: `${(process.env.KD_TEST_ADMIN_URL ?? "postgres://postgres:postgres@localhost:5433/postgres").replace(/\/[^/]*$/, "")}/${w.dbName}`, KD_TOKEN_SECRET: "s".repeat(40), NODE_ENV: "test" };
     for (let i = 0; i < 2; i++) { const r = spawnSync(process.execPath, [join(import.meta.dirname, "../scripts/seed-demo.ts")], { env, encoding: "utf8" }); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /seeded/); }
     const adm = { ...who.admin("demo-dental"), permissions: ["dental.view", "dental.admin", "dental.billing.view", "dental.front_desk"] };
     const d = ok(await w.call(adm, "GET", "/v1/dashboard")); assert.ok(d.recalls.open >= 1); const pts = ok(await w.call(adm, "GET", "/v1/patients")).patients; assert.equal(pts.length, 5);
