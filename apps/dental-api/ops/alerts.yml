@@ -1,0 +1,50 @@
+# Prometheus alert rules for the Kiorly Dental API. Metric names are exposed by GET /metrics (src/metrics.ts and the gauges in src/main.ts).
+# A test (test/ops.test.ts) fails if a rule uses a metric the server does not expose. Thresholds are starting points for the on-call owner to tune.
+groups:
+  - name: kiorly-dental
+    rules:
+      - alert: DentalApiDown
+        expr: up{job="kiorly-dental-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: "Kiorly Dental API is not answering", runbook: "Docs/RUNBOOKS.md#api-down" }
+      - alert: DentalServerErrors
+        expr: sum(rate(kd_http_requests_total{class="5xx"}[5m])) / sum(rate(kd_http_requests_total[5m])) > 0.02
+        for: 10m
+        labels: { severity: page }
+        annotations: { summary: "More than 2 percent of requests fail with 5xx", runbook: "Docs/RUNBOOKS.md#error-rate" }
+      - alert: DentalSlowRequests
+        expr: histogram_quantile(0.95, sum by (le) (rate(kd_http_request_duration_ms_bucket[5m]))) > 1000
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { summary: "95th percentile latency above one second", runbook: "Docs/RUNBOOKS.md#latency" }
+      - alert: DentalOutboxDeadLetters
+        expr: kd_outbox_dead > 0
+        for: 5m
+        labels: { severity: ticket }
+        annotations: { summary: "Events failed for good and need a decision", runbook: "Docs/RUNBOOKS.md#outbox" }
+      - alert: DentalOutboxBacklog
+        expr: kd_outbox_pending > 500
+        for: 15m
+        labels: { severity: ticket }
+        annotations: { summary: "Outbox backlog is growing", runbook: "Docs/RUNBOOKS.md#outbox" }
+      - alert: DentalRemindersStuck
+        expr: kd_reminders_pending > 50
+        for: 30m
+        labels: { severity: ticket }
+        annotations: { summary: "Reminders are due but not being delivered (is the reminder worker running?)", runbook: "Docs/RUNBOOKS.md#reminders" }
+      - alert: DentalRemindersFailing
+        expr: kd_reminders_failed > 0
+        for: 30m
+        labels: { severity: ticket }
+        annotations: { summary: "Reminders failed after retries", runbook: "Docs/RUNBOOKS.md#reminders" }
+      - alert: DentalSterilizationRecall
+        expr: kd_sterilizer_cycles_recalled > 0
+        for: 0m
+        labels: { severity: page }
+        annotations: { summary: "A sterilizer cycle is under biological-indicator recall: clinical lead must review exposed visits", runbook: "Docs/RUNBOOKS.md#sterilization-recall" }
+      - alert: DentalSterilizationHeld
+        expr: kd_sterilizer_cycles_quarantined > 0
+        for: 12h
+        labels: { severity: ticket }
+        annotations: { summary: "A sterilizer cycle has been held for twelve hours without a release decision", runbook: "Docs/RUNBOOKS.md#sterilization-held" }
