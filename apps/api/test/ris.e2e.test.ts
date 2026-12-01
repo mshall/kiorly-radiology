@@ -283,7 +283,7 @@ test("demo seed: a usable centre with released, signed, draft, scheduled, booked
   const exams = await w.app.listExams(adm); assert.equal(exams.length, 5);
   const states = Object.fromEntries((await w.app.listBookings(who.reception(id), "2027-01-11")).map((b: any) => [b.id, b.state]));
   assert.equal(states[out.booked.bookingId], "CONFIRMED"); assert.equal(states[out.released.bookingId], "COMPLETED");
-  const doc = (await w.app.sealedDocumentJson(who.radiologist(id, { userId: "demo-radiologist" }), out.released.reportId!)).document; assert.match(doc.findings, /Demo data/);
+  const doc = (await w.app.sealedDocumentJson(who.radiologist(id, { userId: "dev-radiologist" }), out.released.reportId!)).document; assert.match(doc.findings, /Demo data/);
   assert.equal((await w.app.listCritical(adm)).length, 1); assert.equal((await w.app.listInvoices(adm)).length, 1);
   assert.equal((await w.app.listTemplates(adm)).length, 6);
   assert.ok(!JSON.stringify(out.patients).match(/\d{14}/), "no national-id-like numbers");

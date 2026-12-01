@@ -18,7 +18,7 @@ export async function seedDemo(app: App, o: { orgId: string; orgName?: string; o
   const admin = P("demo-admin", ["radiology.view", "radiology.admin", "radiology.equipment.manage", "radiology.finance.view", "radiology.register"]);
   const recep = P("demo-reception", ["radiology.view", "radiology.register"], { clinicalRole: "RECEPTIONIST" });
   const tech = P("demo-tech", ["radiology.view", "radiology.acquire", "radiology.images.view", "radiology.register"], { clinicalRole: "RADIOGRAPHER", credentialStatus: "VERIFIED", qualifications: [] });
-  const rad = P("demo-radiologist", ["radiology.view", "radiology.screen", "radiology.report", "radiology.sign", "radiology.release", "radiology.images.view", "radiology.acquire"], { clinicalRole: "RADIOLOGIST", credentialStatus: "VERIFIED", licenceExpiresAt: "2099-01-01T00:00:00.000Z" });
+  const rad = P("dev-radiologist", ["radiology.view", "radiology.screen", "radiology.report", "radiology.sign", "radiology.release", "radiology.images.view", "radiology.acquire"], { clinicalRole: "RADIOLOGIST", credentialStatus: "VERIFIED", licenceExpiresAt: "2099-01-01T00:00:00.000Z" });
   await app.setConfig(kiorly, "walk_in_modalities", ["US", "XRAY"], "demo: walk-in for non-contrast, non-ionising work and plain X-ray");
   await app.setConfig(admin, "flags", { enabled: ["radiology.enabled"], gateEvidence: { "radiology.enabled": "DEMO-SEED" } }, "demo data: enable radiology for the demo centre");
   const patients: { key: string; name: string }[] = [];
