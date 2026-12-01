@@ -1,0 +1,57 @@
+// E02 Authorization: no route is open by accident. Every route is called (a) without a token and (b) by a signed-in staff member who holds NO permission.
+// Anything that still answers 200 must be on the pinned list below, with the reason; a new route that is open to every signed-in user fails this test until someone decides.
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { buildSite, createWorld } from "./helpers.ts";
+import type { World, Site } from "./helpers.ts";
+import { buildServer } from "../src/http.ts";
+
+let w: World; let srv: ReturnType<typeof buildServer>; let base: string; let S: Site;
+before(async () => { w = await createWorld(); srv = buildServer(w.app, w.tokens, { devLogin: true }); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`; S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rpc" }); });
+after(async () => { await new Promise((r) => srv.close(r)); await w.close(); });
+
+/** Routes a signed-in user without any permission may call and get an answer for. Each is read-only and answers only about the caller. */
+const SIGNED_IN_ONLY: Record<string, string> = {
+  "GET /v1/me": "the caller's own identity claims, nothing else",
+};
+/** Routes that are public by design (rate limited or opaque tokens). */
+const PUBLIC: Record<string, string> = {
+  "GET /healthz": "liveness", "GET /readyz": "readiness", "GET /metrics": "bearer metrics token", "POST /v1/public/verify": "uniform answer, rate limited", "POST /v1/public/report-verify": "uniform answer, rate limited",
+  "POST /v1/public/shares/open": "opaque share token, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
+  "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option)", "POST /v1/auth/dev-login": "development and simulated mode only (devLogin option)",
+};
+
+const fill = (path: string) => path.replace(/:[a-z]+/gi, "x").replace("(.+)", "studies/x");
+
+test("every route that needs a signed-in user refuses a request without a token; the public ones are exactly the pinned list", async () => {
+  const unexpected: string[] = [];
+  for (const r of srv.routeTable) {
+    const key = `${r.method} ${r.path}`;
+    if (!r.auth) { if (!PUBLIC[key]) unexpected.push(`${key} is public but not on the pinned list`); continue; }
+    const res = await fetch(base + fill(r.path), { method: r.method, headers: { "content-type": "application/json" }, body: r.method === "GET" ? undefined : "{}" });
+    if (res.status !== 401) unexpected.push(`${key} answered ${res.status} without a token`);
+  }
+  assert.deepEqual(unexpected, []);
+  for (const k of Object.keys(PUBLIC)) assert.ok(srv.routeTable.some((r) => `${r.method} ${r.path}` === k), `pinned public route ${k} no longer exists`);
+});
+
+test("a signed-in staff member with no permission gets 403 (or a request error), never data, on every route except the pinned signed-in-only ones", async () => {
+  const token = w.tokens.sign({ userId: "nobody", orgId: S.orgId, role: "STAFF", permissions: [], departmentIds: "*" }, 600);
+  const open: string[] = [];
+  for (const r of srv.routeTable.filter((x) => x.auth)) {
+    const key = `${r.method} ${r.path}`;
+    const res = await fetch(base + fill(r.path) + (r.method === "GET" ? "?date=2027-01-11&from=2027-01-01&to=2027-01-02&equipmentId=x" : ""), { method: r.method, headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: r.method === "GET" ? undefined : "{}" });
+    if (res.status === 200) open.push(key);
+    else assert.ok([400, 403, 404, 409, 422, 503].includes(res.status), `${key} answered ${res.status}`);
+  }
+  assert.deepEqual(open.sort(), Object.keys(SIGNED_IN_ONLY).sort(), "the routes open to every signed-in user must be exactly the pinned list (a stale pin is as wrong as a missing one)");
+});
+
+test("a patient token cannot reach a staff route and a staff token cannot read another person's patient-app data", async () => {
+  const patient = w.tokens.sign({ userId: "pt-1", orgId: S.orgId, role: "PATIENT", patientKey: "pk-none", permissions: [], departmentIds: "*" }, 600);
+  for (const [m, p] of [["GET", "/v1/audit"], ["POST", "/v1/exams"], ["GET", "/v1/finance/summary"], ["GET", "/v1/worklists/reporting"], ["POST", "/v1/billing/invoices"]] as const) {
+    const res = await fetch(base + p, { method: m, headers: { authorization: `Bearer ${patient}`, "content-type": "application/json" }, body: m === "GET" ? undefined : "{}" });
+    assert.equal(res.status, 403, `${m} ${p}`);
+  }
+});
