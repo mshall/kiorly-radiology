@@ -7,6 +7,7 @@ import { DomainError } from "@kiorly/vertical-framework";
 import type { App } from "./app.ts";
 import type { Principal, TokenService } from "./auth.ts";
 import { GateError } from "./core.ts";
+import { requestStats } from "@kiorex/engines";
 
 const STATUS: Record<string, number> = { NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409, STATION_BUSY: 409, CONFLICT_RETRY: 409,
   BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
@@ -49,7 +50,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   w("/v1/config/price-list", ({ p, body, key }) => app.setPriceList(p, body, key), "PUT");
   r("/v1/config/price-list", ({ p }) => app.getPriceList(p, {}));
   r("/v1/mode", ({ p }) => app.mode(p, {}));
-  r("/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return metrics.stats.report(); });
+  r("/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return { ...requestStats.availabilityReport(metrics.stats, { name: "api-availability", target: 0.999 }), latency: metrics.stats.summary(() => true, 60) }; });
   w("/v1/queue/tickets", ({ p, body, key }) => app.queueJoin(p, body, key));
   w("/v1/queue/call-next", ({ p, body, key }) => app.queueCallNext(p, body, key));
   r("/v1/queue/board", ({ p }) => app.queueBoard(p, {}));

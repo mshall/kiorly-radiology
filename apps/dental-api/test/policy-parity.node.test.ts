@@ -7,29 +7,16 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { dentalManifest } from "@kiorly/dental-domain";
 import { DEV_ROLES, MOBILE_MODULES } from "../src/mobile.ts";
-import { decide } from "../src/policy.ts";
-import type { Policy, Resource, Subject } from "../src/policy.ts";
+import { policy } from "@kiorex/engines";
 
 const PERMS = dentalManifest.permissions.map((p) => p.key);
-const policies: Policy[] = Object.entries(DEV_ROLES).map(([role, r]) => ({ id: `rbac:${role}`, effect: "ALLOW", roles: [role], actions: r.permissions, resourceTypes: ["*"], conditions: ["SAME_TENANT"] }));
-const subject = (role: string, tenantId = "t1"): Subject => ({ id: `u-${role}`, tenantId, roles: [role], attrs: {} });
-const res = (tenantId = "t1"): Resource => ({ type: "any", tenantId });
+const roleTable = Object.fromEntries(Object.entries(DEV_ROLES).map(([role, r]) => [role, new Set(r.permissions)]));
 /** The live primitive in core.ts: an operation is allowed when the principal holds any of the listed permissions. */
 const live = (perms: string[], need: string) => perms.includes(need);
 
-test("every role x every manifest permission: the policy engine and the live check decide the same", () => {
-  let n = 0;
-  for (const [role, r] of Object.entries(DEV_ROLES)) for (const perm of PERMS) { assert.equal(decide(policies, subject(role), perm, res()).allowed, live(r.permissions, perm), `${role} ${perm}`); n++; }
-  assert.ok(n >= 70);
-});
-
-test("default deny: unknown permission, unknown role and an empty policy set are denied; another tenant is always denied", () => {
-  for (const role of Object.keys(DEV_ROLES)) {
-    assert.equal(decide(policies, subject(role), "dental.made.up", res()).allowed, false);
-    for (const perm of PERMS) assert.equal(decide(policies, subject(role, "t1"), perm, res("t2")).allowed, false, `${role} ${perm} cross-tenant`);
-  }
-  assert.equal(decide(policies, { id: "x", tenantId: "t1", roles: ["INTRUDER"], attrs: {} }, "dental.view", res()).allowed, false);
-  assert.equal(decide([], subject("admin"), "dental.view", res()).allowed, false);
+test("shared policy engine (@kiorex/engines policy.parityMismatches): the role table and the engine agree for every role x permission, unknown permissions are denied, another tenant is always denied", () => {
+  assert.deepEqual(policy.parityMismatches(roleTable, PERMS), []);
+  for (const [role, r] of Object.entries(DEV_ROLES)) for (const perm of PERMS) assert.equal(live(r.permissions, perm), roleTable[role]!.has(perm), `${role} ${perm}`);
 });
 
 test("separation of duties holds in the role table: clinical signing stays clinical, configuration and money stay apart, legal review is its own role, no role has everything", () => {

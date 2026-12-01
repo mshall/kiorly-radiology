@@ -29,7 +29,7 @@ export function buildApp(d: Deps) {
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db), ...inboxApi(d), ...safetyRulesApi(d), ...queueApi(d) };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...safetyRulesApi(d), ...queueApi(d) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

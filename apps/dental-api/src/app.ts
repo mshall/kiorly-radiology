@@ -21,7 +21,7 @@ export function buildApp(d: Deps) {
   const op = makeOp(d);
   const admin = adminApi(d, op); const records = recordsApi(d, op);
   const onboarding = onboardingApi(d, op, admin, records);
-  return { ...admin, ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d), ...patientsApi(op), ...scheduleApi(d, op), ...records, ...moneyApi(op), ...onboarding, ...serviceApi(op), ...catalogApi(op), ...listsApi(op), ...auditChainApi(d.db, op), ...queueApi(op) };
+  return { ...admin, ...chartsApi(op), plans: plansApi(op), ...clinicOpsApi(d, op), ...mobileApi(d), ...patientsApi(op), ...scheduleApi(d, op), ...records, ...moneyApi(op), ...onboarding, ...serviceApi(op), ...catalogApi(op), ...listsApi(op), ...auditChainApi(d.db, op, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...queueApi(op) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

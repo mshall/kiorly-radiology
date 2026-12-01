@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
+import { eventInbox, inboxRunner } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
-import type { Tx } from "./db.ts";
+import type { Db, Tx } from "./db.ts";
 import { flagOn } from "./pacs-integration.ts";
 import type { Deps } from "./deps.ts";
 
@@ -11,14 +12,13 @@ import type { Deps } from "./deps.ts";
  * E46 Event and Messaging, inbound side. Idempotent consumer: a delivery is recorded by (organisation, source, eventId) in the same transaction as the handler's effect,
  * so a redelivery never applies twice and a crash never leaves an effect without its record. A failing handler is retried with full-jitter backoff and then dead-lettered;
  * only an audited, permissioned replay revives a dead event. A malformed event is a permanent failure (dead at once: retrying cannot fix it).
- * Contract: platform/engines/event-inbox.ts (same states and semantics), implemented over Postgres.
+ * The state machine (dedupe, backoff, retry, dead letter, replay) is the shared engine @kiorex/engines inboxRunner; this file holds only the Postgres store adapter, the permission and flag gates, and the referral handlers.
  * Off until the organisation enables the launch-locked flag `radiology.inbound_inbox` with gate evidence.
  */
 export const FLAG_INBOX = "radiology.inbound_inbox";
-export const MAX_ATTEMPTS = 5;
 export class PermanentError extends Error {}
 export interface Envelope { eventId: string; type: string; aggregateType: string; aggregateId: string; occurredAt: string; data: Record<string, unknown> }
-export type Outcome = "APPLIED" | "DUPLICATE_IGNORED" | "RETRY_SCHEDULED" | "DEAD_LETTERED" | "NOT_DUE" | "IGNORED_NO_CONSUMER";
+export type Outcome = inboxRunner.InboxOutcome | "IGNORED_NO_CONSUMER";
 type Handler = (c: Tx, orgId: string, source: string, e: Envelope, now: string) => Promise<void>;
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
@@ -56,7 +56,7 @@ export const HANDLERS: Record<string, Handler> = {
   },
 };
 
-const backoffMs = (attempt: number, random: () => number) => Math.floor(random() * Math.min(60_000, 1000 * 2 ** (attempt - 1)));
+
 function parseEnvelope(v: unknown): Envelope {
   if (!v || typeof v !== "object") throw new DomainError("INVALID_INPUT", "an event envelope is required");
   const e = v as Record<string, unknown>;
@@ -65,25 +65,57 @@ function parseEnvelope(v: unknown): Envelope {
   return e as unknown as Envelope;
 }
 
-export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Record<string, Handler> } = {}) {
-  const { db } = d; const random = opts.random ?? Math.random; const handlers = opts.handlers ?? HANDLERS;
+/** Storage port of the shared runner over inbound_events. The consumer name is "<org>|<source>" so the runner's (consumer, eventId) key is per organisation. */
+export class PgInboxStore implements inboxRunner.InboxStore<Tx> {
+  private readonly db: Db;
+  constructor(db: Db) { this.db = db; }
+  static consumer = (orgId: string, source: string) => `${orgId}|${source}`;
+  private static split = (consumer: string) => { const i = consumer.indexOf("|"); return { orgId: consumer.slice(0, i), source: consumer.slice(i + 1) }; };
+  private rec = (r: Record<string, any>, consumer: string): inboxRunner.InboxRecord => ({ orgId: r.org_id, consumer, eventId: r.event_id, eventType: r.event_type, state: r.state, attempts: Number(r.attempts), nextAttemptAt: new Date(r.next_attempt_at), lastError: r.last_error, payload: r.payload });
+  async find(consumer: string, eventId: string) {
+    const { orgId, source } = PgInboxStore.split(consumer);
+    const r = (await this.db.tenant(orgId, (c) => c.query("select * from inbound_events where org_id=$1 and source=$2 and event_id=$3 and state in ('PROCESSED','FAILED','DEAD')", [orgId, source, eventId]))).rows[0];
+    return r ? this.rec(r, consumer) : null;
+  }
+  async save(r: inboxRunner.InboxRecord) {
+    const { orgId, source } = PgInboxStore.split(r.consumer);
+    await this.db.tenant(orgId, (c) => c.query(`insert into inbound_events(org_id,source,event_id,event_type,state,attempts,next_attempt_at,last_error,payload) values($1,$2,$3,$4,$5,$6,$7,$8,$9)
+      on conflict (org_id,source,event_id) do update set state=$5, attempts=$6, next_attempt_at=$7, last_error=$8`, [orgId, source, r.eventId, r.eventType, r.state, r.attempts, r.nextAttemptAt, r.lastError, JSON.stringify(r.payload)]));
+  }
+  async applyOnce(e: inboxRunner.InboxEventIn, prev: inboxRunner.InboxRecord | null, attempts: number, handler: (tx: Tx) => Promise<void>) {
+    const { orgId, source } = PgInboxStore.split(e.consumer);
+    return this.db.tenant(orgId, async (c) => {
+      const claimed = prev
+        ? await c.query("update inbound_events set state='PROCESSED', attempts=$4, last_error=null, processed_at=now() where org_id=$1 and source=$2 and event_id=$3 and state='FAILED' and attempts=$5", [orgId, source, e.eventId, attempts, prev.attempts])
+        : await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,attempts,payload,processed_at) values($1,$2,$3,$4,'PROCESSED',$5,$6,now()) on conflict (org_id,source,event_id) do nothing", [orgId, source, e.eventId, e.eventType, attempts, JSON.stringify(e.payload)]);
+      if (!claimed.rowCount) return "DUPLICATE" as const;
+      await handler(c); // a handler error rolls the claim back with it: no effect without its record, no record without its effect
+      return "APPLIED" as const;
+    });
+  }
+  async resetDead(orgId: string, consumer: string, eventIds: string[]) {
+    const { source } = PgInboxStore.split(consumer);
+    return (await this.db.tenant(orgId, (c) => c.query("update inbound_events set state='FAILED', attempts=0, next_attempt_at=now(), last_error=null where org_id=$1 and source=$2 and event_id = any($3) and state='DEAD'", [orgId, source, eventIds]))).rowCount ?? 0;
+  }
+  isDuplicateError(err: unknown) { return (err as { code?: string })?.code === "23505"; }
+}
 
-  /** Runs the handler inside a savepoint so its failure leaves the inbox row (and the rest of the transaction) intact. */
-  async function process(c: Tx, orgId: string, row: { id: string; attempts: number }, source: string, e: Envelope): Promise<Outcome> {
-    const handler = handlers[e.type]; const now = d.now();
-    if (!handler) { await c.query("update inbound_events set state='IGNORED', last_error='no consumer for this event type', processed_at=null where id=$1", [row.id]); return "IGNORED_NO_CONSUMER"; }
-    const attempts = row.attempts + 1;
-    await c.query("savepoint h");
-    try {
-      await handler(c, orgId, source, e, now); await c.query("release savepoint h");
-      await c.query("update inbound_events set state='PROCESSED', attempts=$2, last_error=null, processed_at=$3 where id=$1", [row.id, attempts, now]); return "APPLIED";
-    } catch (err) {
-      await c.query("rollback to savepoint h");
-      const msg = (err instanceof Error ? err.message : String(err)).slice(0, 200);
-      if (err instanceof PermanentError || attempts >= MAX_ATTEMPTS) { await c.query("update inbound_events set state='DEAD', attempts=$2, last_error=$3 where id=$1", [row.id, attempts, msg]); return "DEAD_LETTERED"; }
-      await c.query("update inbound_events set state='FAILED', attempts=$2, last_error=$3, next_attempt_at=$4 where id=$1", [row.id, attempts, msg, new Date(Date.parse(now) + backoffMs(attempts, random))]);
-      return "RETRY_SCHEDULED";
-    }
+export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Record<string, Handler> } = {}) {
+  const { db } = d; const handlers = opts.handlers ?? HANDLERS; const store = new PgInboxStore(db); const clock = () => new Date(d.now());
+  const runner = new inboxRunner.InboxRunner<Tx>(store, { retry: eventInbox.defaultRetry(opts.random ?? Math.random), now: clock });
+
+  /** Runs one event through the shared runner. A PermanentError (a malformed event: retrying cannot help) goes straight to the dead letter instead of the retry schedule. */
+  async function apply(orgId: string, source: string, e: Envelope): Promise<Outcome> {
+    const handler = handlers[e.type]; if (!handler) return "IGNORED_NO_CONSUMER";
+    const consumer = PgInboxStore.consumer(orgId, source); let permanent = false;
+    const outcome = await runner.deliver({ orgId, consumer, eventId: e.eventId, eventType: e.type, payload: redact(e) }, async (tx) => {
+      try { await handler(tx, orgId, source, e, d.now()); } catch (err) { if (err instanceof PermanentError) permanent = true; throw err; }
+    });
+    return permanent && outcome === "RETRY_SCHEDULED" ? kill(consumer, orgId, e.eventId) : outcome;
+  }
+  async function kill(consumer: string, orgId: string, eventId: string): Promise<Outcome> {
+    const r = await store.find(consumer, eventId); if (r) await store.save({ ...r, state: "DEAD" });
+    void orgId; return "DEAD_LETTERED";
   }
 
   /** Delivery from the Kiorex platform (service identity). */
@@ -92,20 +124,8 @@ export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Reco
     requirePermission(p, "radiology.inbox.deliver");
     const source = typeof input.source === "string" && /^[A-Za-z0-9_.:~-]{1,80}$/.test(input.source) ? input.source : (() => { throw new DomainError("INVALID_INPUT", "source must be 1 to 80 safe characters"); })();
     const e = parseEnvelope(input.event);
-    return db.tenant(p.orgId, async (c) => {
-      if (!(await flagOn(c, p.orgId, FLAG_INBOX))) throw new DomainError("FEATURE_DISABLED", `${FLAG_INBOX} is off for this organisation`);
-      await c.query("select pg_advisory_xact_lock(hashtext($1))", [`inbox:${p.orgId}:${source}:${e.eventId}`]);
-      const ins = await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,payload) values($1,$2,$3,$4,'FAILED',$5) on conflict (org_id,source,event_id) do nothing returning id, attempts", [p.orgId, source, e.eventId, e.type, JSON.stringify(redact(e))]);
-      let row = ins.rows[0] as { id: string; attempts: number } | undefined;
-      if (!row) {
-        const prev = (await c.query("select id, state, attempts, next_attempt_at from inbound_events where org_id=$1 and source=$2 and event_id=$3 for update", [p.orgId, source, e.eventId])).rows[0];
-        if (prev.state === "PROCESSED") return { outcome: "DUPLICATE_IGNORED" as Outcome, eventId: e.eventId };
-        if (prev.state === "DEAD") return { outcome: "DEAD_LETTERED" as Outcome, eventId: e.eventId }; // only a replay revives it
-        if (prev.state === "FAILED" && new Date(prev.next_attempt_at).getTime() > Date.parse(d.now())) return { outcome: "NOT_DUE" as Outcome, eventId: e.eventId };
-        row = { id: prev.id as string, attempts: Number(prev.attempts) };
-      }
-      return { outcome: await process(c, p.orgId, row, source, e), eventId: e.eventId };
-    });
+    if (!(await db.tenant(p.orgId, (c) => flagOn(c, p.orgId, FLAG_INBOX)))) throw new DomainError("FEATURE_DISABLED", `${FLAG_INBOX} is off for this organisation`);
+    return { outcome: await apply(p.orgId, source, e), eventId: e.eventId };
   }
 
   async function listInbound(p: Principal, state?: string) {
@@ -114,34 +134,33 @@ export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Reco
     return db.tenant(p.orgId, async (c) => (await c.query("select source, event_id, event_type, state, attempts, last_error, received_at, processed_at, next_attempt_at from inbound_events where ($1::text is null or state=$1) order by id desc limit 200", [state ?? null])).rows);
   }
 
-  /** Controlled replay: an operator names the dead events and gives a reason; each is reprocessed once, immediately, and audited. Processed events are never reprocessed. */
+  /** Controlled replay: an operator names the dead events and gives a reason; the shared runner resets them and each is reprocessed once, immediately; every one is audited. Processed events are never reprocessed. */
   async function replay(p: Principal, input: { eventIds?: unknown; reason?: unknown }) {
     requirePermission(p, "radiology.inbox.replay");
     const ids = Array.isArray(input.eventIds) ? input.eventIds.filter((x): x is string => typeof x === "string") : [];
     if (!ids.length || ids.length > 50) throw new DomainError("INVALID_INPUT", "name between 1 and 50 event ids");
     if (typeof input.reason !== "string" || input.reason.trim().length < 3) throw new DomainError("REASON_REQUIRED", "a replay needs a reason");
-    return db.tenant(p.orgId, async (c) => {
-      const out: { eventId: string; outcome: Outcome | "SKIPPED" }[] = [];
-      for (const id of ids) {
-        const r = (await c.query("select id, state, source, payload from inbound_events where org_id=$1 and event_id=$2 and state in ('DEAD','IGNORED') for update", [p.orgId, id])).rows[0];
-        if (!r) { out.push({ eventId: id, outcome: "SKIPPED" }); continue; }
-        const outcome = await process(c, p.orgId, { id: r.id, attempts: 0 }, r.source as string, r.payload as Envelope);
-        await audit(c, p.orgId, p.userId, "INBOX_REPLAYED", "inbound_event", id, { reason: (input.reason as string).trim(), outcome });
-        out.push({ eventId: id, outcome });
-      }
-      return { results: out };
-    });
+    const dead = (await db.tenant(p.orgId, (c) => c.query("select source, event_id, event_type, payload from inbound_events where org_id=$1 and event_id = any($2) and state='DEAD'", [p.orgId, ids]))).rows;
+    const out: { eventId: string; outcome: Outcome | "SKIPPED" }[] = [];
+    for (const id of ids) {
+      const r = dead.find((x: Record<string, unknown>) => x.event_id === id); if (!r) { out.push({ eventId: id, outcome: "SKIPPED" }); continue; }
+      const handler = handlers[r.event_type as string]; const consumer = PgInboxStore.consumer(p.orgId, r.source as string); let permanent = false;
+      if (!handler) { out.push({ eventId: id, outcome: "IGNORED_NO_CONSUMER" }); continue; }
+      runner.register(consumer, (org, payload) => db.tenant(org, async (c) => { try { await handler(c, org, r.source as string, payload as Envelope, d.now()); } catch (err) { if (err instanceof PermanentError) permanent = true; throw err; } }));
+      const res = await runner.replayAndApply(p.orgId, consumer, [id]);
+      let outcome: Outcome | "SKIPPED" = (res.results[0]?.outcome as Outcome | undefined) ?? "SKIPPED";
+      if (permanent && outcome === "RETRY_SCHEDULED") outcome = await kill(consumer, p.orgId, id);
+      await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "INBOX_REPLAYED", "inbound_event", id, { reason: (input.reason as string).trim(), outcome }));
+      out.push({ eventId: id, outcome });
+    }
+    return { results: out };
   }
 
   /** Background retry of FAILED events that are due. Wired in main.ts only when RM_INBOX_TICK is on. */
   async function inboxTick(): Promise<{ retried: number; applied: number; dead: number }> {
-    const due = await db.system(async (c) => (await c.query("select org_id, source, event_id from inbound_events where state='FAILED' and next_attempt_at <= $1 order by id limit 100", [d.now()])).rows);
+    const due = await db.system(async (c) => (await c.query("select org_id, source, payload from inbound_events where state='FAILED' and next_attempt_at <= $1 order by id limit 100", [d.now()])).rows);
     const out = { retried: 0, applied: 0, dead: 0 };
-    for (const r of due) await db.tenant(r.org_id as string, async (c) => {
-      const row = (await c.query("select id, attempts, payload, state, next_attempt_at from inbound_events where org_id=$1 and source=$2 and event_id=$3 for update", [r.org_id, r.source, r.event_id])).rows[0];
-      if (!row || row.state !== "FAILED" || new Date(row.next_attempt_at).getTime() > Date.parse(d.now())) return;
-      const o = await process(c, r.org_id as string, { id: row.id, attempts: Number(row.attempts) }, r.source as string, row.payload as Envelope); out.retried++; if (o === "APPLIED") out.applied++; if (o === "DEAD_LETTERED") out.dead++;
-    });
+    for (const r of due) { const o = await apply(r.org_id as string, r.source as string, r.payload as Envelope); if (o === "NOT_DUE") continue; out.retried++; if (o === "APPLIED") out.applied++; if (o === "DEAD_LETTERED") out.dead++; }
     return out;
   }
 

@@ -29,6 +29,8 @@ Per-tenant DICOMweb archive (QIDO/WADO/STOW, TLS and mTLS, credentials by secret
 
 ## Capability engines (Phase 0 programme, 1 Dec 2026)
 
+Shared runtimes come from `@kiorex/engines` 0.2.0 (ADR-100, vendored in `vendor/`): audit chain (`auditChain`), inbox (`inboxRunner`), request stats and SLO (`requestStats`), maker-checker, policy parity. Here live only the storage adapters (`PgAuditStore`, `PgInboxStore`), gates and domain handlers; `test/engine-fitness.test.ts` (P1, D1) fails if engine code is copied again.
+
 Built here in Radiology and Dental, one commit each, all **OFF or permission-gated by default**, tested on a throwaway PostgreSQL (`RM_TEST_ADMIN_URL` / `KD_TEST_ADMIN_URL`, any free port). None is deployed or verified on kx-test (Radiology and Dental have no deploy path), so none meets the plan's full definition of done. Evidence per engine: `_docs/phase0/ENGINE_INTEGRATION_PLAN.md`.
 
 | Engine | Radiology | Dental | Switch |

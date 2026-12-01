@@ -1,3 +1,4 @@
+import { makerChecker } from "@kiorex/engines";
 import { DomainError, MODALITIES } from "@kiorly/radiology-domain";
 import type { ScreeningRule } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -68,8 +69,9 @@ export function safetyRulesApi(d: Deps) {
       await gate(c, p.orgId); await c.query("select pg_advisory_xact_lock(hashtext($1))", [`rules:${p.orgId}:${id}`]);
       const r = (await c.query("select * from screening_rule_versions where org_id=$1 and rule_id=$2 and version=$3 for update", [p.orgId, id, version])).rows[0];
       if (!r) throw new DomainError("NOT_FOUND", "rule version");
-      if (r.state !== "DRAFT") throw new DomainError("INVALID_TRANSITION", `only a draft is decided (this one is ${r.state})`);
-      if (r.author === p.userId) throw new DomainError("SELF_APPROVAL_FORBIDDEN", "the author cannot approve or reject their own rule (maker-checker)");
+      // the decision itself is the shared maker-checker engine; the clinical qualification of the checker was verified above and decides `qualified`
+      const verdict = makerChecker.decideMakerChecker({ state: r.state as string, makerId: r.author as string }, { id: p.userId, qualified: true }, "DRAFT");
+      if (!verdict.ok) throw verdict.code === "NOT_PENDING" ? new DomainError("INVALID_TRANSITION", `only a draft is decided (this one is ${r.state})`) : new DomainError("SELF_APPROVAL_FORBIDDEN", "the author cannot approve or reject their own rule (maker-checker)");
       await c.query("update screening_rule_versions set state=$4, approver=$5, approver_role=$6, decided_at=$7, note=$8 where org_id=$1 and rule_id=$2 and version=$3", [p.orgId, id, version, to, p.userId, p.clinicalRole, d.now(), note || null]);
       if (to === "APPROVED") await c.query("update screening_rule_versions set state='RETIRED' where org_id=$1 and rule_id=$2 and state='APPROVED' and version<>$3", [p.orgId, id, version]); // the newest approved version wins
       await audit(c, p.orgId, p.userId, to === "APPROVED" ? "SCREENING_RULE_APPROVED" : "SCREENING_RULE_REJECTED", "screening_rule", id, { version, author: r.author });

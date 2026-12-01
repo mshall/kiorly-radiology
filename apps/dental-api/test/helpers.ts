@@ -32,7 +32,7 @@ export async function createWorld(): Promise<World> {
   const clock = { t: Date.parse(T0) }; const reach = { up: true };
   const imaging: FakeImaging = { down: false, calls: [], async requestReferral(i) { if (imaging.down) throw new Error("radiology engine unreachable"); imaging.calls.push(i); return { referralRef: `ref-${i.referralId}` }; } };
   const tokens = new TokenService("t".repeat(40));
-  const app = buildApp({ db, tokens, imaging, now: () => new Date(clock.t).toISOString(), kiorexReachable: () => reach.up });
+  const app = buildApp({ db, tokens, imaging, now: () => new Date(clock.t).toISOString(), kiorexReachable: () => reach.up, auditSealMarginMs: 0 });
   const server = buildServer(app, tokens);
   await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;

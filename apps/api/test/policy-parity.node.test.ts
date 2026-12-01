@@ -9,29 +9,20 @@ import { radiologyManifest } from "@kiorly/radiology-domain";
 import { DEV_ROLES, MOBILE_MODULES } from "../src/mobile.ts";
 import { requirePermission } from "../src/auth.ts";
 import type { Principal } from "../src/auth.ts";
-import { decide } from "../src/policy.ts";
-import type { Policy, Resource, Subject } from "../src/policy.ts";
+import { policy } from "@kiorex/engines";
 
 const PERMS = radiologyManifest.permissions.map((p) => p.key);
-const policies: Policy[] = Object.entries(DEV_ROLES).map(([role, r]) => ({ id: `rbac:${role}`, effect: "ALLOW", roles: [role], actions: r.permissions, resourceTypes: ["*"], conditions: ["SAME_TENANT"] }));
-const subject = (role: string, tenantId = "t1"): Subject => ({ id: `u-${role}`, tenantId, roles: [role], attrs: {} });
-const res = (tenantId = "t1"): Resource => ({ type: "any", tenantId });
+const roleTable = Object.fromEntries(Object.entries(DEV_ROLES).map(([role, r]) => [role, new Set(r.permissions)]));
 const principal = (role: string): Principal => ({ userId: `u-${role}`, orgId: "t1", role: "STAFF", permissions: DEV_ROLES[role]!.permissions, departmentIds: "*" });
 const live = (p: Principal, perm: string) => { try { requirePermission(p, perm); return true; } catch { return false; } };
 
-test("every role x every manifest permission: the policy engine and the live check decide the same", () => {
-  let n = 0;
-  for (const role of Object.keys(DEV_ROLES)) for (const perm of PERMS) { assert.equal(decide(policies, subject(role), perm, res()).allowed, live(principal(role), perm), `${role} ${perm}`); n++; }
-  assert.ok(n >= 40);
+test("shared policy engine (@kiorex/engines policy.parityMismatches): the role table and the engine agree for every role x permission, unknown permissions are denied, another tenant is always denied", () => {
+  assert.deepEqual(policy.parityMismatches(roleTable, PERMS), []);
+  assert.ok(Object.keys(roleTable).length * PERMS.length >= 40);
 });
 
-test("default deny: unknown permission, unknown role and an empty policy set are denied; another tenant is always denied", () => {
-  for (const role of Object.keys(DEV_ROLES)) {
-    assert.equal(decide(policies, subject(role), "radiology.made.up", res()).allowed, false);
-    for (const perm of PERMS) assert.equal(decide(policies, subject(role, "t1"), perm, res("t2")).allowed, false, `${role} ${perm} cross-tenant`);
-  }
-  assert.equal(decide(policies, { id: "x", tenantId: "t1", roles: ["INTRUDER"], attrs: {} }, "radiology.view", res()).allowed, false);
-  assert.equal(decide([], subject("admin"), "radiology.view", res()).allowed, false);
+test("the live check (requirePermission on the principal) grants exactly what the role table lists", () => {
+  for (const role of Object.keys(DEV_ROLES)) for (const perm of PERMS) assert.equal(live(principal(role), perm), roleTable[role]!.has(perm), `${role} ${perm}`);
 });
 
 test("separation of duties holds in the role table: signing and release stay with the radiologist, money and configuration stay with the administrator, and no role has everything", () => {

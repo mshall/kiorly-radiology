@@ -9,11 +9,16 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
+    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.2.0.tgz",
+    "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",
     "@kiorly/radiology-adapters": "*",
     "@kiorly/radiology-domain": "*",
     "@kiorly/vertical-framework": "*",
-    "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",
     "pg": "^8.23.1"
   },
-  "devDependencies": { "@types/pg": "^8.15.0", "@types/node": "^24.0.0", "typescript": "^5.9.0" }
+  "devDependencies": {
+    "@types/pg": "^8.15.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
 }

@@ -27,6 +27,8 @@ export interface Deps {
   drive?: DriveRuntime;
   /** Public base URL of this API as seen by the viewer (for the DICOMweb proxy root returned at viewer launch). */
   publicBaseUrl?: string;
+  /** E48: seal only audit rows older than this (default 5 minutes); tests set 0. */
+  auditSealMarginMs?: number;
   /** Internal wiring (set by buildApp): per-tenant PACS and the release hook. Do not set from outside. */
   pacsFor?: (orgId: string) => Promise<PacsAdapter>;
   onReportReleased?: (c: Tx, p: Principal, r: { reportId: string; versionNo: number; examId: string }) => Promise<void>;
