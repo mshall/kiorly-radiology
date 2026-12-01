@@ -144,6 +144,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("GET", "/v1/schedule", ({ p, query }) => app.daySchedule(p, query.get("date") ?? ""));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
   add("GET", "/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return stats.report(); });
+  add("POST", "/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body));
+  add("GET", "/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
+  add("POST", "/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body));
+  add("GET", "/v1/referral-intake", ({ p, query }) => app.listReferralIntake(p, query.get("status") ?? undefined));
   add("GET", "/v1/audit", ({ p }) => app.auditTrail(p));
   add("GET", "/v1/audit/chain", ({ p }) => app.auditChainVerify(p));
   add("POST", "/v1/audit/chain/seal", ({ p }) => app.auditChainSeal(p));
