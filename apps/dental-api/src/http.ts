@@ -6,7 +6,7 @@ import type { Principal, TokenService } from "./auth.ts";
 import { GateError } from "./core.ts";
 
 const STATUS: Record<string, number> = {
-  BAD_REQUEST: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
+  BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
   VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, BASE_NOT_SIGNED: 409, CANNOT_START: 409,
   DISINFECTION_REQUIRED: 409, PACK_NOT_RELEASED: 409, PACK_EXPIRED: 409, PACK_ALREADY_USED: 409, PACK_RECALLED: 409, CYCLE_MISMATCH: 409, NO_POLICY_CONFIGURED: 409, BI_ALREADY_RECORDED: 409,
   MARKETPLACE_CLOSED: 409, CHAIR_UNAVAILABLE: 409, IDEMPOTENCY_KEY_REUSED: 409, NOT_A_BI_FAILURE: 409, ITEM_DONE: 409,
@@ -17,13 +17,19 @@ interface Req { p: Principal; body: Rec; params: string[]; query: URLSearchParam
 type Rec = Record<string, any>;
 interface Route { method: string; re: RegExp; auth: boolean; needsKey: boolean; h: (r: Req) => Promise<unknown> }
 
-export function buildServer(app: App, tokens: TokenService): Server {
+export function buildServer(app: App, tokens: TokenService, opts: { devLogin?: boolean } = {}): Server {
   const routes: Route[] = [];
   const add = (method: string, path: string, h: Route["h"], o: { auth?: boolean; read?: boolean } = {}) =>
     routes.push({ method, re: new RegExp(`^${path.replace(/:[a-zA-Z]+/g, "([^/]+)")}$`), auth: o.auth ?? true, needsKey: method !== "GET" && !o.read, h });
   const w = (path: string, h: Route["h"], method = "POST") => add(method, path, h);
   const r = (path: string, h: Route["h"], method = "GET") => add(method, path, h, { read: true });
 
+  r("/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
+  r("/v1/mobile/work-orders", ({ p }) => app.mobileWorkOrders(p));
+  if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
+    add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), { auth: false, read: true });
+    add("POST", "/v1/auth/dev-login", ({ body }) => app.mobileDevLogin(String(body?.orgSlug ?? ""), String(body?.role ?? "")), { auth: false, read: true });
+  }
   // admin plane
   w("/v1/admin/organizations", ({ p, body }) => app.provisionOrganization(p, body));
   w("/v1/admin/organizations/:id/flags", ({ p, params, body, key }) => app.setFlags(p, { ...body, orgId: params[0] }, key), "PUT");

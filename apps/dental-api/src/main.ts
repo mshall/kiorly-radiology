@@ -12,4 +12,4 @@ const db = new Db(env.DATABASE_URL ?? "");
 await db.migrate();
 const imaging: ImagingPort = { async requestReferral(i) { return { referralRef: `sim-${i.referralId}` }; } };
 const app = buildApp({ db, tokens: new TokenService(env.KD_TOKEN_SECRET), imaging, now: () => new Date().toISOString(), kiorexReachable: () => true });
-buildServer(app, new TokenService(env.KD_TOKEN_SECRET)).listen(Number(env.PORT ?? 4700), () => console.log("kiorly-dental api (simulated adapters) listening"));
+buildServer(app, new TokenService(env.KD_TOKEN_SECRET), { devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4700), () => console.log("kiorly-dental api (simulated adapters) listening"));
