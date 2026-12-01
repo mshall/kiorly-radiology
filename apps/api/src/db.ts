@@ -86,12 +86,16 @@ export async function audit(c: Tx, orgId: string, actor: string, action: string,
   await c.query("insert into audit_log(org_id,actor,action,entity,entity_id,detail,at,prev_hash,hash) values($1,$2,$3,$4,$5,$6,$7,$8,$9)", [orgId, actor, action, entity, entityId, JSON.stringify(detail), at, prev, hash]);
 }
 
+/** The hash of one audit entry given the previous hash. The single definition used by writing, verifying and sealing. */
+export function auditEntryHash(prev: string, orgId: string, r: { actor: string; action: string; entity: string; entity_id: string; detail: unknown; at: Date }): string {
+  return sha(`${prev}|${orgId}|${r.actor}|${r.action}|${r.entity}|${r.entity_id}|${canonicalJson(r.detail as Record<string, unknown>)}|${r.at.toISOString()}`);
+}
+
 export async function verifyAuditChain(c: Tx, orgId: string): Promise<boolean> {
   const rows = (await c.query("select * from audit_log where org_id=$1 order by id", [orgId])).rows;
   let prev = "GENESIS";
   for (const r of rows) {
-    const at = (r.at as Date).toISOString();
-    if (r.prev_hash !== prev || r.hash !== sha(`${prev}|${orgId}|${r.actor}|${r.action}|${r.entity}|${r.entity_id}|${canonicalJson(r.detail)}|${at}`)) return false;
+    if (r.prev_hash !== prev || r.hash !== auditEntryHash(prev, orgId, r)) return false;
     prev = r.hash;
   }
   return true;

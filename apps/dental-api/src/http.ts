@@ -8,7 +8,7 @@ import type { App } from "./app.ts";
 import type { Principal, TokenService } from "./auth.ts";
 import { GateError } from "./core.ts";
 
-const STATUS: Record<string, number> = { NOT_READY: 503,
+const STATUS: Record<string, number> = { NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409,
   BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
   VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, BASE_NOT_SIGNED: 409, CANNOT_START: 409,
   DISINFECTION_REQUIRED: 409, PACK_NOT_RELEASED: 409, PACK_EXPIRED: 409, PACK_ALREADY_USED: 409, PACK_RECALLED: 409, CYCLE_MISMATCH: 409, NO_POLICY_CONFIGURED: 409, BI_ALREADY_RECORDED: 409,
@@ -50,6 +50,8 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   r("/v1/config/price-list", ({ p }) => app.getPriceList(p, {}));
   r("/v1/mode", ({ p }) => app.mode(p, {}));
   r("/v1/audit", ({ p }) => app.auditTrail(p, {}));
+  r("/v1/audit/chain", ({ p }) => app.auditChainVerify(p, {}));
+  w("/v1/audit/chain/seal", ({ p, key }) => app.auditChainSeal(p, {}, key));
   // patients and charts
   w("/v1/patients", ({ p, body, key }) => app.registerPatient(p, body, key));
   r("/v1/patients/:ref", ({ p, params }) => app.getPatient(p, { patientRef: params[0]! }));

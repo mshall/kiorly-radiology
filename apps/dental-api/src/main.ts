@@ -23,6 +23,8 @@ const gauges = async () => db.system(async (c) => {
     kd_sterilizer_cycles_quarantined: await one("select count(*) n from sterilizer_cycles where decision<>'RELEASED' and not recalled"), kd_sterilizer_cycles_recalled: await one("select count(*) n from sterilizer_cycles where recalled"),
   };
 });
+// E48: scheduled audit-chain verify and seal, off unless KD_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.
+if (env.KD_AUDIT_SEAL_MINUTES && Number(env.KD_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.KD_AUDIT_SEAL_MINUTES) * 60_000).unref();
 const server = buildServer(app, tokens, {
   devLogin: env.NODE_ENV !== "production", corsOrigins: (env.KD_CORS_ORIGINS ?? "").split(",").filter(Boolean), ...(env.KD_METRICS_TOKEN ? { metricsToken: env.KD_METRICS_TOKEN } : {}),
   log: (l) => console.log(l), ready: async () => { try { await db.pool.query("select 1"); return true; } catch { return false; } }, scrapeGauges: gauges,

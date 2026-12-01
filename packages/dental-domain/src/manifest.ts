@@ -28,6 +28,7 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.sterilization.manage", description: "Record sterilizer cycles, indicators and packs" },
     { key: "dental.billing.view", description: "View estimates, payment and insurance status" },
     { key: "dental.admin", description: "Configure chairs, equipment, fee schedule, forms and dental settings" },
+    { key: "dental.audit.verify", description: "Verify and seal the audit hash chain (compliance officer)" },
     { key: "dental.front_desk", description: "Register patients, book appointments and chairs, manage recalls and reminders" },
     { key: "dental.prescribe", description: "Create and issue prescription records (credentialed dentist)" },
     { key: "dental.billing.manage", description: "Create invoices, record payments and refunds, track insurance claims" },
