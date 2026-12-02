@@ -41,6 +41,7 @@ test("shadow (flag ON, default mode): legacy still sends and the hub gets a dryR
   assert.deepEqual(Object.keys(r.request.variables), ["org"], "catalogue variables only; ids are not variables");
   assert.equal(r.request.deepLink.kind, "ALERT"); assert.match(r.request.deepLink.ref, /^[0-9a-f-]{36}$/, "the finding id travels in deepLink.ref");
   assert.equal(checkTemplateVariables(r.request.templateKey, r.request.purpose, r.request.variables), null, "the hub's own template check passes");
+  assert.equal(r.request.locale, undefined, "no locale: the hub uses the recipient's preference, else the market default");
 });
 
 test("primary: the legacy sender is skipped, the request is queued, the finding is committed first, and a queued safety alert is never 'delivered'", async () => {
@@ -102,4 +103,16 @@ test("7-day purge: final rows older than 7 days keep only recipient ref, kind an
   if (recent) assert.ok(after.find((r: any) => r.id === recent)!.request.recipient.push, "a row final for less than 7 days keeps its data");
   for (const r of after.filter((x: any) => x.state === "PENDING")) assert.deepEqual(r.request, all.find((x: any) => x.id === r.id)!.request, "pending rows are never purged");
   assert.equal(await w.app.commsStore.purgeFinal(Date.now()), 0, "idempotent: nothing left to purge");
+});
+
+test("appointment reminder through the hub: catalogue key, language-neutral date and time in the centre's time zone, no locale, booking id in deepLink.ref", async () => {
+  const { buildRequest } = await import("../src/comms.ts");
+  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_rem_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,state,state_version,starts_at,ends_at) values('bk-rem',$1,$2,$3,$4,'CT',$5,'CONFIRMED',0,'2027-03-04T08:30:00Z','2027-03-04T09:00:00Z')", [S.orgId, S.branchId, S.deptId, S.ctService, S.patientKey]));
+  const out = await w.db.tenant(S.orgId, (c) => buildRequest(c as never, S.orgId, { idempotencyKey: "reminder:bk-rem", recipientUserId: `pt-${S.patientKey}`, template: "radiology_appointment_reminder", channel: "PUSH", data: { bookingId: "bk-rem" }, orgId: S.orgId }, false));
+  const r = out.req!; assert.ok(r, String(out.reason));
+  assert.equal(r.templateKey, "radiology.appointment_reminder"); assert.equal(r.locale, undefined);
+  assert.deepEqual(r.variables, { org: r.variables!.org, date: "2027-03-04", time: "10:30" }, "Africa/Cairo is UTC+2; Latin digits, no month name");
+  assert.deepEqual(r.deepLink, { kind: "APPOINTMENT", ref: "bk-rem" }); assert.deepEqual(r.recipient, { ref: S.patientKey, kind: "PATIENT", subjectRef: "kxp_rem_1" });
+  assert.equal(checkTemplateVariables(r.templateKey, r.purpose, r.variables), null);
 });

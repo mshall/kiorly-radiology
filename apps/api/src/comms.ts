@@ -40,10 +40,11 @@ type SendIn = Parameters<NotificationPort["send"]>[0] & { orgId?: string };
 const DEEP_LINK: Record<string, { kind: string; refKey: string }> = {
   RESULT_READY: { kind: "REPORT", refKey: "reportId" }, SAFETY_ALERT: { kind: "ALERT", refKey: "findingId" }, APPOINTMENT_REMINDER: { kind: "APPOINTMENT", refKey: "bookingId" }, STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
 };
-const fmt = (iso: string, tz: string, locale: "ar" | "en") => ({
-  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)),
-  time: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)),
-});
+/** Language-neutral display values (the hub picks the language from the recipient's Passport preference or the market default, so the product never fixes one). */
+const fmt = (iso: string, tz: string) => {
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }).formatToParts(new Date(iso)).map((x) => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, time: `${p.hour === "24" ? "00" : p.hour}:${p.minute}` };
+};
 
 /**
  * Builds the hub request from the contracts 1.33.0 template catalogue: one template per purpose (`templateKeyFor("kiorly-radiology", purpose)`), catalogue variables only
@@ -68,13 +69,13 @@ export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: bool
   if (purpose === "APPOINTMENT_REMINDER") {
     const b = (await c.query("select starts_at from bookings where id=$1", [i.data.bookingId ?? ""])).rows[0] as { starts_at?: Date } | undefined;
     if (!b?.starts_at) return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
-    Object.assign(variables, fmt(new Date(b.starts_at).toISOString(), org?.timezone || "Africa/Cairo", "ar"));
+    Object.assign(variables, fmt(new Date(b.starts_at).toISOString(), org?.timezone || "Africa/Cairo"));
   }
   const bad = checkTemplateVariables(templateKey, purpose, variables); if (bad) return { req: null, reason: bad.code };
   const link = DEEP_LINK[purpose]; const ref = link ? i.data[link.refKey] : undefined;
   const ch = HUB_CHANNEL[i.channel];
   const req: commsClient.CommsRequest = {
-    idempotencyKey: safeKey(dryRun ? `${i.idempotencyKey}:shadow` : i.idempotencyKey), orgId, purpose, templateKey, locale: "ar", recipient, variables,
+    idempotencyKey: safeKey(dryRun ? `${i.idempotencyKey}:shadow` : i.idempotencyKey), orgId, purpose, templateKey, recipient, variables, // no locale: the hub uses the recipient's own preference, else the market default
     consent: { basis: purpose === "SAFETY_ALERT" ? "SAFETY" : "TRANSACTIONAL" }, ...(ch ? { channels: [ch] } : {}), ...(dryRun ? { dryRun: true } : {}),
     ...(link ? { deepLink: { kind: link.kind, ...(ref ? { ref: String(ref).slice(0, 128) } : {}) } } : {}),
   };
