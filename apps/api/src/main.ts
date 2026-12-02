@@ -24,7 +24,6 @@ const db = new Db(env.DATABASE_URL ?? "");
 await db.migrate();
 const tokens = new TokenService(env.RM_TOKEN_SECRET);
 const attestor = new HmacAttestor(env.RM_ATTESTATION_SECRET);
-const sim = { async confirmIdentity() { return false; }, async findDuplicates() { return []; } };
 const publicBaseUrl = (env.RM_PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ?? 4600}`).replace(/\/$/, "");
 // PACS and Drive integrations. Both are off per organisation until a feature flag is enabled with gate evidence; Drive is also off per deployment unless RM_DRIVE_MODE is mock or real.
 const secrets = env.RM_SECRETS_KEY ? pgSecretStore(db, env.RM_SECRETS_KEY) : undefined;
@@ -44,7 +43,8 @@ if (driveMode === "mock") {
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
   db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env),
-  pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: mode === "production" ? manualIdentity : sim,
+  // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
+  pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
 });
@@ -58,7 +58,7 @@ if (env.RM_INBOX_TICK === "on") setInterval(() => { app.inboxTick().catch((e) =>
 // KX_SECRET_RADIOLOGY_WEBHOOK) are all set; the organisation must also be CONNECTED. Contract mismatches and 4xx refusals dead-letter (replay: /v1/outbound/events/replay).
 if (env.RM_KIOREX_WEBHOOK_URL && env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK) {
   const send = signedWebhookSender({ url: env.RM_KIOREX_WEBHOOK_URL, clientKey: env.RM_KIOREX_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK }, RADIOLOGY_AGGREGATES, contractPort);
-  setInterval(() => { dispatchOutbox(db, send).catch((e) => console.error(`worker outbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 15_000).unref();
+  setInterval(() => { dispatchOutbox(db, send).catch((e) => console.error(`worker outbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_OUTBOX_INTERVAL_MS ?? 15_000)).unref();
 }
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");

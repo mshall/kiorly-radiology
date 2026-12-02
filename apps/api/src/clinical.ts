@@ -415,9 +415,16 @@ export function clinicalApi(d: Deps) {
     if (!kind) throw new DomainError("UPLOAD_TYPE_REJECTED", "only DICOM, PDF, JPEG and PNG are accepted");
     const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
     await d.providerWiring?.scanUpload(p.orgId, examId, `exam-${examId}`, file.bytes); // E47: with radiology.upload_scan ON only a verified-clean file is stored (fail closed); OFF = unchanged
+    const uid = `manual.${ex.accession}`; const sop = `${uid}.${integrity(file.bytes).slice(0, 16)}`;
+    if (kind === "DICOM") {
+      // PACS outage fallback: the image reaches the examination exactly like a PACS-delivered study (reconciled, linked, IMAGES_RECEIVED, event), never a side store
+      const r = await ingestStudy(p, examId, { studyInstanceUid: uid, seriesInstanceUid: `${uid}.s`, instances: [{ sopInstanceUid: sop, bytes: file.bytes, declaredSha256: file.declaredSha256 }] });
+      const duplicate = r.results.every((x) => x.duplicate);
+      await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "MANUAL_UPLOAD", "exam", examId, { kind, duplicate, outcome: r.outcome }));
+      return { kind, duplicate, outcome: r.outcome, state: r.state };
+    }
     const pacs = await pacsOf(p.orgId);
-    const uid = `manual.${ex.accession}`;
-    const r = await ingestInstance(pacs, file.bytes, { sopInstanceUid: `${uid}.${integrity(file.bytes).slice(0, 16)}`, seriesInstanceUid: `${uid}.s`, studyInstanceUid: uid, accessionNumber: ex.accession }, file.declaredSha256);
+    const r = await ingestInstance(pacs, file.bytes, { sopInstanceUid: sop, seriesInstanceUid: `${uid}.s`, studyInstanceUid: uid, accessionNumber: ex.accession }, file.declaredSha256);
     await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "MANUAL_UPLOAD", "exam", examId, { kind, duplicate: r.duplicate }));
     return { kind, duplicate: r.duplicate };
   }
