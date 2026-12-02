@@ -4,6 +4,7 @@ import { TokenService } from "./auth.ts";
 import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import type { Notifier } from "./core.ts";
+import { commsClient } from "@kiorex/engines";
 
 // Fails closed: refuses to start without real secrets (no defaults). Adapters that need a vendor or another team's endpoint (radiology imaging, a messaging
 // provider) are simulated, and only when KD_MODE=simulated is set explicitly; there is no silent fallback in production.
@@ -14,7 +15,13 @@ await db.migrate();
 const imaging: ImagingPort = { async requestReferral(i) { return { referralRef: `sim-${i.referralId}` }; } };
 const notifier: Notifier = { mode: "simulated", async send(i) { return { providerRef: `sim-${i.idempotencyKey}` }; } };
 const tokens = new TokenService(env.KD_TOKEN_SECRET);
-const app = buildApp({ db, tokens, imaging, notifier, now: () => new Date().toISOString(), kiorexReachable: () => true });
+const app = buildApp({ db, tokens, imaging, notifier, now: () => new Date().toISOString(), kiorexReachable: () => true, commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x) });
+// ADR-101: comms_outbox dispatcher to the Kiorex MessagingHub; off unless KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and KX_SECRET_COMMS_PRODUCT are all set (rows wait durably)
+if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_PRODUCT) {
+  const http: commsClient.CommsHttp = async (r) => { const res = await fetch(r.url, { method: r.method, headers: r.headers, ...(r.body ? { body: r.body } : {}), signal: AbortSignal.timeout(r.timeoutMs) }); return { status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() }; };
+  const dispatcher = new commsClient.CommsDispatcher(app.commsStore as unknown as commsClient.CommsOutboxStore, new commsClient.CommsClient({ baseUrl: env.KIOREX_COMMS_URL, productKey: env.KIOREX_COMMS_PRODUCT_KEY, secret: env.KX_SECRET_COMMS_PRODUCT, http }));
+  setInterval(() => { dispatcher.tick().catch((e) => console.error(`worker comms failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 5_000).unref();
+}
 const gauges = async () => db.system(async (c) => {
   const one = async (sql: string) => Number((await c.query(sql)).rows[0]?.n ?? 0);
   return {

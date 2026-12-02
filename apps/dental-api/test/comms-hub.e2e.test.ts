@@ -1,0 +1,66 @@
+// ADR-101 brief E.2: Dental reminders through the Kiorex MessagingHub. OFF = unchanged; shadow = existing notifier plus a dryRun request; primary = queued in the
+// reminder's own transaction, nothing rendered is sent, dental.messaging still gates messaging at all, unreachable patients are skipped with a reason; callbacks signed.
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { createHmac, randomUUID } from "node:crypto";
+import { buildSite, createWorld, iso, ok, who, T0 } from "./helpers.ts";
+import type { World } from "./helpers.ts";
+
+const CB = "synthetic-dental-callback-secret-01";
+let w: World; let S: Awaited<ReturnType<typeof buildSite>>;
+const front = (org: string) => ({ ...who.dentist(org), permissions: [...who.dentist(org).permissions, "dental.front_desk"] });
+const comms = async () => (await w.db.system((c) => c.query("select purpose, state, idempotency_key, request from comms_outbox where org_id=$1 order by created_at", [S.orgId]))).rows;
+const reminders = async () => (await w.db.system((c) => c.query("select id, state, reason, provider_ref from reminders where org_id=$1 order by id", [S.orgId]))).rows;
+const setFlag = (key: string, on: boolean) => w.db.system((c) => c.query("insert into flag_state(org_id,key,enabled,updated_by,gate_evidence) values($1,$2,$3,'test','G-test') on conflict (org_id,key) do update set enabled=$3", [S.orgId, key, on]));
+let n = 0;
+async function dueReminder(linked: boolean) {
+  const ref = `hub${++n}`; const fd = front(S.orgId);
+  ok(await w.call(fd, "POST", "/v1/patients", { patientRef: ref, dob: "1990-01-01", profile: { fullName: "Synthetic Person", locale: "en", messagingOptIn: true, allergies: [], conditions: [], medications: [] } }));
+  if (linked) await w.db.system((c) => c.query("insert into patient_links(org_id,kiorex_user_ref,patient_ref) values($1,$2,$3)", [S.orgId, `kxu-${ref}`, ref]));
+  ok(await w.call(fd, "POST", "/v1/appointments", { chairId: "chair1", dentistId: `dr-${n}`, reason: "check-up", appointmentId: `a${n}`, patientRef: ref, start: iso(String(8 + n).padStart(2, "0")), end: iso(String(8 + n).padStart(2, "0"), "30") }));
+  w.clock.t = Date.parse(iso(String(8 + n).padStart(2, "0"))) - 23 * 3_600_000; // the 24-hour reminder of this appointment is due
+  const r = ok(await w.call(who.admin(S.orgId), "POST", "/v1/reminders/run", {})); w.clock.t = Date.parse(T0); return r;
+}
+const signed = (body: string) => { const ts = String(Math.floor(Date.now() / 1000)); return { "x-kiorly-timestamp": ts, "x-kiorly-signature": `sha256=${createHmac("sha256", CB).update(`${ts}.${body}`).digest("hex")}` }; };
+
+before(async () => { w = await createWorld({ commsCallbackSecrets: [CB] } as never); S = await buildSite(w, { label: "dcomms" }); });
+after(async () => { await w.close(); });
+
+test("the manifest declares dental.comms_via_hub (launch-locked, off by default)", async () => {
+  const { dentalManifest } = await import("@kiorly/dental-domain");
+  const f = dentalManifest.featureFlags.find((x) => x.key === "dental.comms_via_hub"); assert.ok(f); assert.equal(f!.defaultOn, false); assert.equal(f!.launchLocked, true);
+});
+
+test("flag OFF: reminders behave exactly as before and nothing is queued for the hub", async () => {
+  const r = await dueReminder(true); assert.equal(r.sent, 1); assert.equal((await comms()).length, 0);
+});
+
+test("shadow: the existing notifier sends and the hub gets a dryRun APPOINTMENT_REMINDER without rendered text or names", async () => {
+  await setFlag("dental.comms_via_hub", true);
+  const r = await dueReminder(true); assert.equal(r.sent, 1);
+  const q = (await comms()).at(-1)!; assert.equal(q.purpose, "APPOINTMENT_REMINDER"); assert.equal(q.request.dryRun, true); assert.equal(q.request.recipient.kind, "PATIENT");
+  assert.ok(!/Synthetic Person|text|body/.test(JSON.stringify(q.request)), "no rendered text and no names");
+});
+
+test("primary: queued in the reminder's transaction; dental.messaging off skips with a reason; an unlinked patient is skipped as unreachable", async () => {
+  ok(await w.call(who.admin(S.orgId), "PUT", "/v1/config/dental/ORGANIZATION", { value: { commsHubMode: "primary" }, reason: "cut-over test org" }));
+  assert.equal((await w.call(who.admin(S.orgId), "PUT", "/v1/config/dental/ORGANIZATION", { value: { commsHubMode: "loud" }, reason: "bad" })).body.code, "CONFIG_INVALID");
+  await setFlag("dental.messaging", false);
+  await dueReminder(true); assert.equal((await reminders()).find((x: any) => x.reason === "MESSAGING_FLAG_OFF")?.state, "SKIPPED");
+  await setFlag("dental.messaging", true);
+  const before = (await comms()).length; await dueReminder(true);
+  const q = (await comms()).slice(before); assert.equal(q.length, 1); assert.equal(q[0].state, "PENDING"); assert.equal(q[0].request.dryRun, undefined);
+  assert.ok((await reminders()).some((x: any) => x.state === "SENT" && String(x.provider_ref).startsWith("hub:")));
+  await dueReminder(false); assert.ok((await reminders()).some((x: any) => x.state === "SKIPPED" && x.reason === "HUB_UNREACHABLE"));
+});
+
+test("status callback over HTTP: signed, de-duplicated, a hub failure marks the reminder FAILED; a bad signature is 401", async () => {
+  const q = (await comms()).find((x: any) => !x.request.dryRun)!;
+  const body = JSON.stringify({ eventId: randomUUID(), type: "CommunicationFailed", occurredAt: new Date().toISOString(), data: { orgId: S.orgId, idempotencyKey: q.idempotency_key, communicationId: "cm_1", failureCode: "UNREACHABLE" } });
+  const post = (h: Record<string, string>) => fetch(`${w.base}/api/v1/webhooks/kiorex/communications`, { method: "POST", headers: { "content-type": "application/json", ...h }, body });
+  assert.equal((await post({ "x-kiorly-timestamp": String(Math.floor(Date.now() / 1000)), "x-kiorly-signature": "sha256=00" })).status, 401);
+  assert.equal((await (await post(signed(body))).json()).status, "APPLIED");
+  assert.equal((await (await post(signed(body))).json()).status, "DUPLICATE");
+  const id = q.idempotency_key.split(":").slice(2).join(":");
+  assert.equal((await reminders()).find((x: any) => x.id === id)?.state, "FAILED");
+});

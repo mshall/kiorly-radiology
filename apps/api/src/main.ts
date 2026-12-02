@@ -13,6 +13,7 @@ import { MockKiorexPassportClient, RealKiorexPassportClient, passportMode } from
 import { signedWebhookSender } from "@kiorly/vertical-framework";
 import { dispatchOutbox } from "./outbox.ts";
 import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
+import { commsClient } from "@kiorex/engines";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
@@ -47,7 +48,16 @@ const app = buildApp({
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
+  commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
 });
+// ADR-101: the comms_outbox dispatcher to the Kiorex MessagingHub. Off unless KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and the secret KX_SECRET_COMMS_PRODUCT are all set;
+// rows queued while it is off (organisations with radiology.comms_via_hub on) wait durably. Every 5 s, breaker-aware, never inside a request.
+if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_PRODUCT) {
+  const http: commsClient.CommsHttp = async (r) => { const res = await fetch(r.url, { method: r.method, headers: r.headers, ...(r.body ? { body: r.body } : {}), signal: AbortSignal.timeout(r.timeoutMs) }); return { status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() }; };
+  const client = new commsClient.CommsClient({ baseUrl: env.KIOREX_COMMS_URL, productKey: env.KIOREX_COMMS_PRODUCT_KEY, secret: env.KX_SECRET_COMMS_PRODUCT, http });
+  const dispatcher = new commsClient.CommsDispatcher(app.commsStore as unknown as commsClient.CommsOutboxStore, client, { onFinal: (row, out) => console.log(JSON.stringify({ name: "comms_final", purpose: row.purpose, kind: out.kind })) });
+  setInterval(() => { dispatcher.tick().catch((e) => console.error(`worker comms failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 5_000).unref();
+}
 // Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
 if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 // E48: scheduled audit-chain seal, off unless RM_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.

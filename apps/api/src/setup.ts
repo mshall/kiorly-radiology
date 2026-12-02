@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -101,6 +101,9 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "comms_hub") {
+      // ADR-101 per-organisation mode under radiology.comms_via_hub: shadow (legacy sends, hub gets dryRun) or primary (hub sends, legacy skipped)
+      if (!["shadow", "primary"].includes(String(v?.mode))) throw new DomainError("INVALID_CONFIG", "mode is shadow or primary");
     }
   }
   async function rollbackConfig(p: Principal, key: ConfigKey, toVersion: number, reason: string) {

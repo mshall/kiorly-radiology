@@ -27,5 +27,6 @@ export const SHARED_ENGINE_PORTS: PortSpec[] = [
 export interface PatientPort { /** Returns whether the presenting person is the referral's patient (proof method is the engine's concern). */ confirmIdentity(patientKey: string, proof: unknown): Promise<boolean>; findDuplicates(candidate: { patientKey: string }): Promise<string[]> }
 export interface AuthorizationPort { can(actorId: string, permission: string, scope: { organizationId: string; branchId?: string; departmentId?: string }): Promise<boolean> }
 export interface PayPort { createCharge(i: { idempotencyKey: string; organizationId: string; bookingId: string; amountMinor: number; currency: string }): Promise<{ chargeId: string }>; refund(i: { idempotencyKey: string; chargeId: string; amountMinor: number }): Promise<{ refundId: string }> }
-export interface NotificationPort { send(i: { idempotencyKey: string; recipientUserId: string; template: string; channel: "PUSH" | "SMS" | "PHONE_CALL" | "EMAIL"; data: Record<string, string> }): Promise<{ delivered: boolean }> }
+/** `orgId` (additive) lets the application route by organisation (ADR-101 hub routing); adapters that do not need it ignore it. */
+export interface NotificationPort { send(i: { idempotencyKey: string; recipientUserId: string; template: string; channel: "PUSH" | "SMS" | "PHONE_CALL" | "EMAIL"; data: Record<string, string>; orgId?: string }): Promise<{ delivered: boolean }> }
 export interface ClockPort { now(): string }

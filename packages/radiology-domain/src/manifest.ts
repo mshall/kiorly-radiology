@@ -50,6 +50,7 @@ export const radiologyManifest: VerticalManifest = {
     { key: "radiology.provider_insurance", description: "Insurance eligibility and claim through the shared provider layer (fixture-tested; needs each insurer's specification)", defaultOn: false, launchLocked: true },
     { key: "radiology.provider_push", description: "Push to staff devices for critical findings through the shared provider layer (fixture-tested)", defaultOn: false, launchLocked: true },
     { key: "radiology.inbound_inbox", description: "Idempotent inbound event inbox with dead-letter and replay; consumes imaging referral announcements from the Clinic", defaultOn: false, launchLocked: true },
+    { key: "radiology.comms_via_hub", description: "ADR-101: notifications go through the Kiorex MessagingHub (commsClient and comms_outbox); per-organisation mode shadow or primary; critical findings stay local first", defaultOn: false, launchLocked: true },
     { key: "radiology.pacs.dicomweb", description: "Tenant-configured DICOMweb PACS (QIDO/WADO/STOW), viewer launch and report attach-back", defaultOn: false, launchLocked: true },
     { key: "radiology.drive_sync", description: "Export reports and images to the tenant's own Google Drive folder (consent, least privilege)", defaultOn: false, launchLocked: true },
     { key: "radiology.ai", description: "AI assistants; diagnostic imaging AI stays disabled until validated", defaultOn: false, launchLocked: true },

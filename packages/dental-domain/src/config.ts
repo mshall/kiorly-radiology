@@ -30,6 +30,8 @@ export interface DentalConfig {
    * a regulator list. Items flagged controlled or carrying a schedule are blocked regardless (@kiorex/erx-core).
    */
   controlledIngredients: string[];
+  /** ADR-101: with dental.comms_via_hub on, shadow (the existing notifier sends, the hub gets dryRun requests) or primary (the hub sends). Default shadow. */
+  commsHubMode?: "shadow" | "primary";
 }
 export const DENTAL_CONFIG_DEFAULTS: DentalConfig = {
   numbering: "FDI", arabicDigits: false, currency: "EGP",
@@ -52,6 +54,7 @@ export function validateDentalConfig(c: Partial<DentalConfig>): string[] {
   if (c.dayStartHour !== undefined && !(Number.isInteger(c.dayStartHour) && c.dayStartHour >= 0 && c.dayStartHour <= 23)) o.push("dayStartHour 0 to 23");
   if (c.dayEndHour !== undefined && !(Number.isInteger(c.dayEndHour) && c.dayEndHour >= 1 && c.dayEndHour <= 24 && c.dayEndHour > (c.dayStartHour ?? 0))) o.push("dayEndHour after dayStartHour");
   if (c.recallDays) for (const [k, v] of Object.entries(c.recallDays)) if (!(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 1100)) o.push(`recallDays.${k} 1 to 1100`);
+  if (c.commsHubMode !== undefined && !["shadow", "primary"].includes(c.commsHubMode)) o.push("commsHubMode shadow or primary");
   if (c.controlledIngredients !== undefined && !(Array.isArray(c.controlledIngredients) && c.controlledIngredients.length <= 500 && c.controlledIngredients.every((w) => typeof w === "string" && w.trim().length >= 3 && w.length <= 80))) o.push("controlledIngredients: up to 500 names of 3 to 80 characters");
   if (c.sterilization) {
     const s = c.sterilization;

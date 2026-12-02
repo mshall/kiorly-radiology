@@ -19,6 +19,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
 const PUBLIC: Record<string, string> = {
   "GET /healthz": "liveness", "GET /readyz": "readiness", "GET /metrics": "bearer metrics token", "POST /v1/public/verify": "uniform answer, rate limited", "POST /v1/public/report-verify": "uniform answer, rate limited",
   "POST /v1/public/shares/open": "opaque share token, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
+  "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option)", "POST /v1/auth/dev-login": "development and simulated mode only (devLogin option)",
 };
 

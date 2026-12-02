@@ -395,7 +395,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     const rows = await db.system(async (c) => (await c.query("select id, org_id, idempotency_key, recipient, template, channel, data, attempts from notifications_log where status='PENDING' and next_attempt_at <= $1 order by id limit 100", [now])).rows);
     for (const r of rows) {
       try {
-        const res = await d.notify.send({ idempotencyKey: r.idempotency_key, recipientUserId: r.recipient, template: r.template, channel: r.channel, data: r.data });
+        const res = await d.notify.send({ idempotencyKey: r.idempotency_key, recipientUserId: r.recipient, template: r.template, channel: r.channel, data: r.data, orgId: r.org_id });
         if (!res.delivered) throw new Error("not delivered");
         await db.system((c) => c.query("update notifications_log set status='SENT', attempts=attempts+1, last_error=null where id=$1", [r.id])); out.sent++;
       } catch (e) {
@@ -481,7 +481,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
   async function listCritical(p: Principal) {
     requirePermission(p, "radiology.view");
-    return db.tenant(p.orgId, async (c) => (await c.query("select cf.id, cf.report_id, cf.acknowledged, cf.data->>'description' description, cf.data->>'raisedAt' raised_at, cf.data->>'responsibleClinicianId' responsible, cf.data->>'acknowledgedAt' acknowledged_at, coalesce((cf.data->>'escalatedToLevel')::int,0) level, coalesce((cf.data->>'manualFallbackRequired')::boolean,false) manual_fallback, e.accession from critical_findings cf join reports r on r.id=cf.report_id join exams e on e.id=r.exam_id order by cf.acknowledged, cf.data->>'raisedAt' desc limit 100")).rows);
+    return db.tenant(p.orgId, async (c) => (await c.query("select cf.id, cf.report_id, cf.acknowledged, cf.data->>'description' description, cf.data->>'raisedAt' raised_at, cf.data->>'responsibleClinicianId' responsible, cf.data->>'acknowledgedAt' acknowledged_at, coalesce((cf.data->>'escalatedToLevel')::int,0) level, (coalesce((cf.data->>'manualFallbackRequired')::boolean,false) or cf.data ? 'deliveryStalledAtLevel') manual_fallback, e.accession from critical_findings cf join reports r on r.id=cf.report_id join exams e on e.id=r.exam_id order by cf.acknowledged, cf.data->>'raisedAt' desc limit 100")).rows);
   }
   async function catalog(p: Principal) {
     requirePermission(p, "radiology.view");

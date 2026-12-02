@@ -536,7 +536,7 @@ export function clinicalApi(d: Deps) {
       let notified = false;
       if (ex.referral_id) {
         const cur = await loadReferral(c, ex.referral_id); const to = cur.rec.document.referrer?.practitionerId;
-        if (to) notified = (await d.notify.send({ idempotencyKey: `report-released:${reportId}:${v.versionNo}`, recipientUserId: to, template: "radiology_report_released", channel: "EMAIL", data: { reportId } }).catch(() => ({ delivered: false }))).delivered;
+        if (to) notified = (await d.notify.send({ idempotencyKey: `report-released:${reportId}:${v.versionNo}`, recipientUserId: to, template: "radiology_report_released", channel: "EMAIL", data: { reportId }, orgId: p.orgId }).catch(() => ({ delivered: false }))).delivered;
       }
       return { state: v.state.state, referrerNotified: notified };
     });
@@ -575,15 +575,20 @@ export function clinicalApi(d: Deps) {
     requirePermission(p, "radiology.report");
     const now = d.now(); const id = randomUUID();
     const f = raiseCriticalFinding({ id, reportId, description: i.description, raisedBy: p.userId, raisedAt: now, responsibleClinicianId: i.responsibleClinicianId, channels: i.channels, chain: i.chain });
+    // local first (ADR-101 rule 5): the finding row, its worklist flag and the escalation clock are committed before anything is sent or queued
+    await db.tenant(p.orgId, async (c) => {
+      nf((await c.query("select 1 from reports where id=$1", [reportId])).rows[0], "report");
+      await c.query("insert into critical_findings(id,org_id,report_id,data) values($1,$2,$3,$4)", [id, p.orgId, reportId, JSON.stringify({ ...f, deliveryFailures: [] })]);
+    });
+    const hubCarriesPush = (await d.commsMode?.(p.orgId).catch(() => "off" as const)) === "primary";
     const failures: string[] = [];
     for (const ch of f.channels) {
-      if (ch === "PUSH" && (await d.providerWiring?.pushToUser(p.orgId, f.responsibleClinicianId, { findingId: id }))) continue; // E38: a real push counts as delivered (OFF = unchanged)
-      const out = await d.notify.send({ idempotencyKey: `cf:${id}:L0:${ch}`, recipientUserId: f.responsibleClinicianId, template: "radiology_critical_finding", channel: ch as "PUSH" | "SMS" | "PHONE_CALL" | "EMAIL", data: { findingId: id } }).catch(() => ({ delivered: false }));
+      if (ch === "PUSH" && !hubCarriesPush && (await d.providerWiring?.pushToUser(p.orgId, f.responsibleClinicianId, { findingId: id }))) continue; // E38: a real push counts as delivered (OFF = unchanged)
+      const out = await d.notify.send({ idempotencyKey: `cf:${id}:L0:${ch}`, recipientUserId: f.responsibleClinicianId, template: "radiology_critical_finding", channel: ch as "PUSH" | "SMS" | "PHONE_CALL" | "EMAIL", data: { findingId: id }, orgId: p.orgId }).catch(() => ({ delivered: false }));
       if (!out.delivered) failures.push(ch);
     }
     return db.tenant(p.orgId, async (c) => {
-      nf((await c.query("select 1 from reports where id=$1", [reportId])).rows[0], "report");
-      await c.query("insert into critical_findings(id,org_id,report_id,data) values($1,$2,$3,$4)", [id, p.orgId, reportId, JSON.stringify({ ...f, deliveryFailures: failures })]);
+      if (failures.length) await c.query("update critical_findings set data = jsonb_set(data, '{deliveryFailures}', $2::jsonb) where id=$1", [id, JSON.stringify(failures)]);
       await audit(c, p.orgId, p.userId, "CRITICAL_FINDING_RAISED", "critical_finding", id, { failures });
       return { findingId: id, deliveryFailures: failures };
     });
@@ -607,9 +612,15 @@ export function clinicalApi(d: Deps) {
       const due = escalationDue(f, now);
       if (due.action === "ESCALATE") {
         const ch = (f.channels.find((x) => x !== "PUSH") ?? "SMS") as "SMS" | "PHONE_CALL" | "EMAIL";
-        const sent = await d.notify.send({ idempotencyKey: `cf:${f.id}:L${due.toLevel}`, recipientUserId: due.recipientUserId!, template: "radiology_critical_finding_escalation", channel: ch, data: { findingId: f.id } }).catch(() => ({ delivered: false }));
-        if (!sent.delivered) { out.sendFailures++; continue; }
-        await db.tenant(r.org_id, async (c) => { await c.query("update critical_findings set data=$2 where id=$1", [f.id, JSON.stringify({ ...f, escalatedToLevel: due.toLevel })]); await audit(c, r.org_id, "system", "CRITICAL_FINDING_ESCALATED", "critical_finding", f.id, { toLevel: due.toLevel }); await emit(c, r.org_id, "RadiologyCriticalFindingEscalated", { findingId: f.id, reportId: f.reportId, toLevel: due.toLevel!, escalatedAt: now }, `RadiologyCriticalFindingEscalated:${f.id}:${due.toLevel}`, now); });
+        const sent = await d.notify.send({ idempotencyKey: `cf:${f.id}:L${due.toLevel}`, recipientUserId: due.recipientUserId!, template: "radiology_critical_finding_escalation", channel: ch, data: { findingId: f.id }, orgId: r.org_id }).catch(() => ({ delivered: false }));
+        // a level that could not be reached raises the human phone fallback on the staff list at once ("phone now"), instead of only retrying silently.
+        // A transient failure retries the same level on the next tick; a request durably queued for the hub (ADR-101) counts as escalated, never as delivered.
+        const undelivered = !sent.delivered; if (undelivered) out.sendFailures++;
+        if (undelivered && !(sent as { queued?: boolean }).queued) {
+          if ((f as { deliveryStalledAtLevel?: number }).deliveryStalledAtLevel !== due.toLevel) await db.tenant(r.org_id, async (c) => { await c.query("update critical_findings set data=$2 where id=$1", [f.id, JSON.stringify({ ...f, deliveryStalledAtLevel: due.toLevel })]); await audit(c, r.org_id, "system", "CRITICAL_FINDING_DELIVERY_STALLED", "critical_finding", f.id, { level: due.toLevel }); });
+          continue;
+        }
+        await db.tenant(r.org_id, async (c) => { await c.query("update critical_findings set data=$2 where id=$1", [f.id, JSON.stringify({ ...f, escalatedToLevel: due.toLevel, ...(undelivered ? { deliveryStalledAtLevel: due.toLevel } : {}) })]); await audit(c, r.org_id, "system", "CRITICAL_FINDING_ESCALATED", "critical_finding", f.id, { toLevel: due.toLevel }); await emit(c, r.org_id, "RadiologyCriticalFindingEscalated", { findingId: f.id, reportId: f.reportId, toLevel: due.toLevel!, escalatedAt: now }, `RadiologyCriticalFindingEscalated:${f.id}:${due.toLevel}`, now); });
         out.escalated++;
       } else if (due.action === "MANUAL_FALLBACK_REQUIRED" && !f.manualFallbackRequired) {
         await db.tenant(r.org_id, async (c) => { await c.query("update critical_findings set data=$2 where id=$1", [f.id, JSON.stringify({ ...f, manualFallbackRequired: true })]); await audit(c, r.org_id, "system", "CRITICAL_FINDING_MANUAL_FALLBACK_REQUIRED", "critical_finding", f.id); });

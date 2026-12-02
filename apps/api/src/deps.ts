@@ -16,6 +16,10 @@ export interface DriveRuntime {
 export interface Deps {
   db: Db; attestor: Attestor; pacs: PacsAdapter; patients: PatientPort; pay: PayPort; notify: NotificationPort;
   tokens: TokenService; imageSecret: string; now: () => string;
+  /** ADR-101: hub callback secrets (current, previous), by value from secret references in main.ts. Absent = the callback answers COMMS_NOT_CONFIGURED. */
+  commsCallbackSecrets?: string[];
+  /** ADR-101: per-organisation hub mode (set by buildApp). In "primary" the hub carries push, so the ProviderHost push path is skipped. */
+  commsMode?: (orgId: string) => Promise<"off" | "shadow" | "primary">;
   /** HMAC key for the National ID blind index (RM_IDENTITY_KEY, 16+ characters). Optional: without it a National ID is refused with NATIONAL_ID_NOT_CONFIGURED. */
   identityKey?: string;
   /** Kiorex Passport scan (provider side). Absent = the in-process mock (KIOREX_PASSPORT_MODE=mock is the default). `conn` returns the registered RADIOLOGY partner credentials for real mode. */

@@ -15,6 +15,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {};
 /** Routes that are public by design. */
 const PUBLIC: Record<string, string> = {
   "GET /healthz": "liveness", "GET /readyz": "readiness",
+  "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option), not mounted in production", "POST /v1/auth/dev-login": "development and simulated mode only, not mounted in production",
 };
 const fill = (path: string) => path.replace(/:[a-zA-Z]+/g, "x");

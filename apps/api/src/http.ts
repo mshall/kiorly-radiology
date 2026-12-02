@@ -10,7 +10,7 @@ import { requestStats } from "@kiorex/engines";
 
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
-  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
+  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
@@ -29,7 +29,7 @@ export class RateLimiter {
   allow(key: string, now = Date.now()): boolean { const h = this.hits.get(key); if (!h || h.reset <= now) { this.hits.set(key, { n: 1, reset: now + this.windowMs }); return true; } h.n++; return h.n <= this.max; }
 }
 
-type Handler = (ctx: { p: Principal; body: any; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
+type Handler = (ctx: { p: Principal; body: any; raw: string; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; h: Handler }
 
 export function buildServer(app: App, tokens: TokenService, opts: { metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
@@ -211,6 +211,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
     if (!limiter.allow(`sh:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
     const o = await app.openShare(String(body?.token ?? ""), "json"); return JSON.parse(o.body.toString());
   }, false);
+  // ADR-101 hub status callback: authenticated by the hub's signature over the raw body (no user token), de-duplicated on the event id
+  add("POST", "/api/v1/webhooks/kiorex/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
   add("GET", "/healthz", async () => ({ ok: true }), false);
   add("GET", "/readyz", async () => { await app.ready(); return { ok: true }; }, false);
   add("GET", "/metrics", async ({ headers }) => {
@@ -244,9 +246,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
       counted = !/^\/(healthz|readyz|metrics)$/.test(url.pathname); // probes and scrapes are not user traffic
       const chunks: Buffer[] = []; let size = 0;
       for await (const ch of req) { size += (ch as Buffer).length; if (size > 600 * 1024 * 1024) return send(res, 413, { error: "TOO_LARGE" }); chunks.push(ch as Buffer); }
-      const body = chunks.length ? JSON.parse(Buffer.concat(chunks).toString()) : {};
+      const raw = Buffer.concat(chunks).toString();
+      const body = chunks.length ? JSON.parse(raw) : {};
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
-      const out = await route.h({ p, body, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
+      const out = await route.h({ p, body, raw, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
       if (out instanceof RawResponse) { res.writeHead(out.status, { "cache-control": "no-store", ...out.headers }); return void res.end(out.body); }
       bump("2xx"); send(res, 200, out);
     } catch (e) {

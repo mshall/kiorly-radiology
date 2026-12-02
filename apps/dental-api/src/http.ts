@@ -13,7 +13,7 @@ const STATUS: Record<string, number> = { NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409
   BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
   VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, BASE_NOT_SIGNED: 409, CANNOT_START: 409,
   DISINFECTION_REQUIRED: 409, PACK_NOT_RELEASED: 409, PACK_EXPIRED: 409, PACK_ALREADY_USED: 409, PACK_RECALLED: 409, CYCLE_MISMATCH: 409, NO_POLICY_CONFIGURED: 409, BI_ALREADY_RECORDED: 409,
-  MARKETPLACE_CLOSED: 409, CONSENT_REQUIRED: 409, TEMPLATE_NOT_APPROVED: 409, LEGAL_REVIEW_REQUIRED: 409, ALLERGY_CHECK_REQUIRED: 409, CONTROLLED_NOT_PERMITTED: 422, OVERPAYMENT: 409, REFUND_TOO_LARGE: 409, HAS_RECEIPTS: 409, PRICE_MISSING: 409, COVERAGE_REQUIRED: 409, COVERAGE_EXPIRED: 409, NOT_LINKED: 403, LINK_CODE_INVALID: 400, ATTACHMENT_TOO_LARGE: 413, INTEGRATION_NOT_CONFIGURED: 501, GUARDIAN_REQUIRED: 409, CHAIR_UNAVAILABLE: 409, IDEMPOTENCY_KEY_REUSED: 409, NOT_A_BI_FAILURE: 409, ITEM_DONE: 409,
+  MARKETPLACE_CLOSED: 409, CONSENT_REQUIRED: 409, TEMPLATE_NOT_APPROVED: 409, LEGAL_REVIEW_REQUIRED: 409, ALLERGY_CHECK_REQUIRED: 409, CONTROLLED_NOT_PERMITTED: 422, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, OVERPAYMENT: 409, REFUND_TOO_LARGE: 409, HAS_RECEIPTS: 409, PRICE_MISSING: 409, COVERAGE_REQUIRED: 409, COVERAGE_EXPIRED: 409, NOT_LINKED: 403, LINK_CODE_INVALID: 400, ATTACHMENT_TOO_LARGE: 413, INTEGRATION_NOT_CONFIGURED: 501, GUARDIAN_REQUIRED: 409, CHAIR_UNAVAILABLE: 409, IDEMPOTENCY_KEY_REUSED: 409, NOT_A_BI_FAILURE: 409, ITEM_DONE: 409,
 };
 const status = (e: unknown) => (e instanceof DomainError ? STATUS[e.code] ?? 422 : 500);
 
@@ -61,6 +61,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   w("/v1/patients/:ref/coverage/:payer/eligibility", ({ p, params, key }) => app.providerEligibility(p, { patientRef: params[0], payerId: params[1] }, key));
   w("/v1/claims/:id/provider-submit", ({ p, params, key }) => app.providerClaimSubmit(p, { claimId: params[0] }, key));
   r("/v1/audit", ({ p }) => app.auditTrail(p, {}));
+  add("POST", "/api/v1/webhooks/kiorex/communications", async () => ({}), { auth: false, read: true }); // handled before the body parser (raw bytes)
   r("/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body ?? {}), "POST"); // idempotent on the event id, so no Idempotency-Key
   r("/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
   w("/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body ?? {}));
@@ -253,6 +254,10 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
       // 1. authentication, before anything else (including the body)
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
       who = p ? `${p.orgId}` : "-";
+      if (route.path === "/api/v1/webhooks/kiorex/communications") { // ADR-101 hub callback: the signature covers the raw bytes, so they are read as they are
+        const chunks: Buffer[] = []; let size = 0; for await (const ch of req) { size += (ch as Buffer).length; if (size > 1_000_000) throw new DomainError("BAD_REQUEST", "body too large"); chunks.push(ch as Buffer); }
+        return send(res, 200, await app.receiveCommsStatus(Buffer.concat(chunks).toString(), req.headers));
+      }
       const body = await readBody(req, route.big ? 9_500_000 : 1_000_000);
       const key = String(req.headers["idempotency-key"] ?? "");
       if (route.needsKey && route.auth && !/^[A-Za-z0-9_.:~-]{8,120}$/.test(key)) throw new DomainError("IDEMPOTENCY_KEY_REQUIRED", "send an Idempotency-Key header (8 to 120 characters)");

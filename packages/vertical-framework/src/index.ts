@@ -13,3 +13,4 @@ export * from "./plans.ts";
 export * from "./work-orders.ts";
 export * from "./outbox-wire.ts";
 export * from "./inbox-store.ts";
+export * from "./comms-outbox-store.ts";

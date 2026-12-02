@@ -9,13 +9,17 @@ import { risApi } from "./ris.ts";
 import { auditChainApi } from "./audit-chain.ts";
 import { inboxApi } from "./inbox.ts";
 import { outboxApi } from "./outbox.ts";
+import { commsApi } from "./comms.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
 import type { Deps } from "./deps.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
-export function buildApp(d: Deps) {
+export function buildApp(d0: Deps) {
+  // ADR-101: every notification goes through one port; the hub routing decides per organisation (flag radiology.comms_via_hub OFF = the legacy notifier, unchanged)
+  const comms = commsApi(d0);
+  const d: Deps = { ...d0, notify: comms.hubRouted(d0.notify), commsMode: comms.commsMode };
   const setup = setupApi(d);
   const identity = identityApi(d);
   let issueImageAccess: (p: any, examId: string) => Promise<{ token: string; expiresInSeconds: number }> = async () => { throw new Error("not ready"); };
@@ -32,7 +36,7 @@ export function buildApp(d: Deps) {
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...outboxApi(d), ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };
