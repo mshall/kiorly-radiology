@@ -9,8 +9,8 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
-    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.26.0.tgz",
-    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.8.0.tgz",
+    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.29.0.tgz",
+    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.9.0.tgz",
     "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",
     "@kiorly/radiology-adapters": "*",
     "@kiorly/radiology-domain": "*",
