@@ -1,9 +1,11 @@
 import { createHash } from "node:crypto";
 import { eventInbox, inboxRunner } from "@kiorex/engines";
-import { DomainError } from "@kiorly/radiology-domain";
+import { DomainError, acceptAnnouncedReferral, safeEq } from "@kiorly/radiology-domain";
+import type { ReferralRecord } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
+import { emit } from "./outbox.ts";
 import type { Db, Tx } from "./db.ts";
 import { flagOn } from "./pacs-integration.ts";
 import type { Deps } from "./deps.ts";
@@ -32,12 +34,19 @@ const baseId = (referralId: string) => referralId.replace(/:v\d+$/, "");
 const MODALITIES = ["XR", "US", "CT", "MR", "MG", "DX", "NM", "PT", "FL", "BMD", "OPG", "CBCT", "CEPH", "OTHER"], PRIORITIES = ["ROUTINE", "URGENT", "STAT"];
 const oneOf = (v: unknown, name: string, list: string[]) => { const t = s(v, name, 20); if (!list.includes(t)) throw new PermanentError(`${name} is not one of ${list.join(", ")}`); return t; };
 
+const TOMBSTONES = ["CANCELLED", "CONSENT_REVOKED"];
+/**
+ * Purposes whose revocation does not touch clinical sharing (the patient withdrew marketing or analytics only). Every other purpose, including an unknown one,
+ * stops announced referrals and shares to others for that patient: fail closed. The patient's own access to their released reports is never removed here.
+ */
+export const NON_CLINICAL_PURPOSES = ["MARKETING", "ANALYTICS", "NEWSLETTER", "PROMOTIONS"];
+
 /** E18: the consumer of the Clinic's RadiologyReferralIssued / Superseded / Cancelled (contract 1.19.0). Out-of-order and repeated deliveries converge: a cancellation is a tombstone that a late "issued" never revives, and an older version never overwrites a newer one. */
 export const HANDLERS: Record<string, Handler> = {
   async RadiologyReferralIssued(c, orgId, source, e, now) {
     const d = e.data; const id = baseId(s(d.referralId, "referralId")); const version = n(d.version, "version");
     const cur = (await c.query("select version, status from referral_intake where org_id=$1 and source=$2 and referral_id=$3 for update", [orgId, source, id])).rows[0];
-    if (cur && (cur.status === "CANCELLED" || Number(cur.version) >= version)) return; // cancelled stays cancelled; a stale or repeated version changes nothing
+    if (cur && (TOMBSTONES.includes(cur.status) || Number(cur.version) >= version)) return; // cancelled or consent-revoked stays so; a stale or repeated version changes nothing
     const vals = [oneOf(d.modality, "modality", MODALITIES), oneOf(d.priority, "priority", PRIORITIES), when(d.validUntil, "validUntil"), s(d.digestSha256, "digestSha256", 128), oneOf(d.trustLevel, "trustLevel", ["PLATFORM_ATTESTED"]), consentHash(d), s(d.patientRef, "patientRef")];
     await c.query(`insert into referral_intake(org_id,source,referral_id,version,status,modality,priority,valid_until,digest_sha256,trust_level,consent_token_hash,patient_ref,updated_at) values($1,$2,$3,$4,'RECEIVED',$5,$6,$7,$8,$9,$10,$11,$12)
       on conflict (org_id,source,referral_id) do update set version=$4, status='RECEIVED', modality=$5, priority=$6, valid_until=$7, digest_sha256=$8, trust_level=$9, consent_token_hash=$10, patient_ref=$11, updated_at=$12`, [orgId, source, id, version, ...vals, now]);
@@ -45,7 +54,7 @@ export const HANDLERS: Record<string, Handler> = {
   async RadiologyReferralSuperseded(c, orgId, source, e, now) {
     const d = e.data; const id = baseId(s(d.referralId, "referralId")); const version = n(d.version, "version"); n(d.supersededByVersion, "supersededByVersion");
     const cur = (await c.query("select version, status from referral_intake where org_id=$1 and source=$2 and referral_id=$3 for update", [orgId, source, id])).rows[0];
-    if (cur && (Number(cur.version) > version || cur.status === "CANCELLED")) return; // the newer version (or a cancellation) already arrived
+    if (cur && (Number(cur.version) > version || TOMBSTONES.includes(cur.status))) return; // the newer version (or a cancellation / revocation) already arrived
     await c.query(`insert into referral_intake(org_id,source,referral_id,version,status,updated_at) values($1,$2,$3,$4,'SUPERSEDED',$5) on conflict (org_id,source,referral_id) do update set status='SUPERSEDED', version=$4, updated_at=$5`, [orgId, source, id, version, now]);
   },
   async RadiologyReferralCancelled(c, orgId, source, e, now) {
@@ -54,7 +63,26 @@ export const HANDLERS: Record<string, Handler> = {
     await c.query(`insert into referral_intake(org_id,source,referral_id,version,status,cancel_reason,updated_at) values($1,$2,$3,$4,'CANCELLED',$5,$6)
       on conflict (org_id,source,referral_id) do update set status='CANCELLED', version=greatest(referral_intake.version,$4), cancel_reason=$5, updated_at=$6`, [orgId, source, id, version, reason, now]);
   },
+  /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals) and the patient's Kiorex reference (shares). */
+  async PatientConsentRevoked(c, orgId, source, e, now) {
+    const d = e.data; const patientId = s(d.patientId, "patientId", 128); const purpose = s(d.purposeCode, "purposeCode", 64); s(d.consentId, "consentId", 128);
+    if (NON_CLINICAL_PURPOSES.includes(purpose.toUpperCase())) return;
+    const refs = await c.query("update referral_intake set status='CONSENT_REVOKED', updated_at=$3 where org_id=$1 and patient_ref=$2 and status='RECEIVED' returning source, referral_id", [orgId, patientId, now]);
+    const shares = await c.query(`update report_shares s set revoked_at=now() from reports r, exams x, patients p
+      where s.org_id=$1 and s.revoked_at is null and s.audience in ('REFERRER','THIRD_PARTY') and r.id=s.report_id and x.id=r.exam_id and p.org_id=x.org_id and p.patient_key=x.patient_key and p.kiorex_passport_ref=$2 returning s.id`, [orgId, patientId]);
+    // an intake that was never announced is recorded as revoked, so a late "issued" for this patient cannot create a usable announcement
+    await audit(c, orgId, `inbox:${source}`, "CONSENT_REVOKED_APPLIED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose, referralsStopped: refs.rowCount ?? 0, sharesRevoked: shares.rowCount ?? 0 });
+  },
 };
+
+/**
+ * True when the local referral was accepted from an announced referral version that has since been cancelled, superseded or had its consent revoked.
+ * Checked at booking and at examination start: work already performed is unaffected, work not started stops.
+ */
+export async function referralWithdrawn(c: Tx, localReferralId: string): Promise<boolean> {
+  const r = (await c.query("select l.version as accepted, i.version, i.status from referral_intake_links l join referral_intake i on i.org_id=l.org_id and i.source=l.source and i.referral_id=l.referral_id where l.local_referral_id=$1", [localReferralId])).rows[0];
+  return !!r && (r.status !== "RECEIVED" || Number(r.version) !== Number(r.accepted));
+}
 
 
 function parseEnvelope(v: unknown): Envelope {
@@ -165,8 +193,47 @@ export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Reco
 
   async function listReferralIntake(p: Principal, status?: string) {
     requirePermission(p, "radiology.register");
-    if (status && !["RECEIVED", "CANCELLED", "SUPERSEDED"].includes(status)) throw new DomainError("INVALID_INPUT", "unknown status");
-    return db.tenant(p.orgId, async (c) => (await c.query("select source, referral_id, version, status, modality, priority, valid_until, trust_level, cancel_reason, first_seen_at, updated_at from referral_intake where ($1::text is null or status=$1) order by updated_at desc limit 200", [status ?? null])).rows);
+    if (status && !["RECEIVED", "CANCELLED", "SUPERSEDED", "CONSENT_REVOKED"].includes(status)) throw new DomainError("INVALID_INPUT", "unknown status");
+    return db.tenant(p.orgId, async (c) => (await c.query(`select i.source, i.referral_id, i.version, i.status, i.modality, i.priority, i.valid_until, i.trust_level, i.cancel_reason, i.first_seen_at, i.updated_at,
+      (select l.local_referral_id from referral_intake_links l where l.org_id=i.org_id and l.source=i.source and l.referral_id=i.referral_id order by l.version desc limit 1) as local_referral_id
+      from referral_intake i where ($1::text is null or i.status=$1) order by i.updated_at desc limit 200`, [status ?? null])).rows);
   }
-  return { deliverInbound: deliver, listInbound, replayInbound: replay, inboxTick, listReferralIntake };
+
+  /**
+   * Turns an announced referral into a local, bookable referral. The patient (or the reception on their behalf) presents the consent token the issuer gave them:
+   * only its hash is stored, so a match proves the patient chose this centre. The local record is MANUALLY_CONFIRMED with the method recorded: the centre never
+   * upgrades a platform announcement to its own DIGITAL_ATTESTED level. Idempotent per announced version.
+   */
+  async function acceptReferralIntake(p: Principal, i: { source?: unknown; referralId?: unknown; patientKey?: unknown; consentToken?: unknown; procedureCode?: unknown; bodyRegion?: unknown }) {
+    requirePermission(p, "radiology.register");
+    const bad = new DomainError("REFERRAL_NOT_VALID", "referral could not be verified");
+    const source = typeof i.source === "string" ? i.source : ""; const rid = typeof i.referralId === "string" ? baseId(i.referralId) : "";
+    const patientKey = typeof i.patientKey === "string" ? i.patientKey : ""; const token = typeof i.consentToken === "string" ? i.consentToken : "";
+    const procedureCode = typeof i.procedureCode === "string" && /^[A-Za-z0-9_.-]{1,40}$/.test(i.procedureCode) ? i.procedureCode : null;
+    const bodyRegion = typeof i.bodyRegion === "string" && /^[A-Z_]{2,30}$/.test(i.bodyRegion) ? i.bodyRegion : null;
+    if (!procedureCode || !bodyRegion) throw new DomainError("INVALID_INPUT", "procedureCode and bodyRegion are required");
+    const now = d.now();
+    return db.tenant(p.orgId, async (c) => {
+      const it = (await c.query("select * from referral_intake where org_id=$1 and source=$2 and referral_id=$3 for update", [p.orgId, source, rid])).rows[0];
+      if (!it) throw bad;
+      if (it.status !== "RECEIVED") throw new DomainError("REFERRAL_WITHDRAWN", "the issuer cancelled or replaced this referral, or the patient withdrew consent");
+      if (!token || !it.consent_token_hash || !safeEq(sha(token), it.consent_token_hash)) throw bad;
+      if (!it.valid_until || Date.parse(it.valid_until) <= Date.parse(now)) throw bad;
+      const existing = (await c.query("select local_referral_id from referral_intake_links where org_id=$1 and source=$2 and referral_id=$3 and version=$4", [p.orgId, source, rid, it.version])).rows[0];
+      const localId = existing?.local_referral_id ?? `kx-${source}-${rid}-v${it.version}`.slice(0, 120);
+      if (!existing) {
+        if (!(await c.query("select 1 from patients where patient_key=$1", [patientKey])).rowCount) throw new DomainError("NOT_FOUND", "patient");
+        const doc = { referralId: localId, version: 1, patientKey, source: "KIORLY_CLINIC" as const, referrer: null, priority: it.priority, createdAt: now, expiresAt: new Date(it.valid_until).toISOString(),
+          clinicalIndication: "Not carried by the announcement: read the issuing clinic's referral", items: [{ itemId: "i1", modality: it.modality, procedureCode, bodyRegion, fulfilledByExamIds: [] as string[] }] };
+        const rec: ReferralRecord = acceptAnnouncedReferral(doc, p.userId, "CONTRACT_INTAKE_CONSENT_TOKEN", now);
+        await c.query("insert into referrals(id,issuer_org_id,claimed_org_id,reference_hash,version,trust,state,state_version,applied_keys,history,record) values($1,$2,$3,null,$4,$5,$6,$7,$8,$9,$10)",
+          [localId, p.orgId, p.orgId, 1, rec.trust, rec.status.state, rec.status.version, JSON.stringify(rec.status.appliedKeys), JSON.stringify(rec.status.history), JSON.stringify(rec)]);
+        await c.query("insert into referral_intake_links(org_id,source,referral_id,version,local_referral_id,accepted_by) values($1,$2,$3,$4,$5,$6)", [p.orgId, source, rid, it.version, localId, p.userId]);
+        await audit(c, p.orgId, p.userId, "REFERRAL_INTAKE_ACCEPTED", "referral", localId, { source, version: it.version });
+        await emit(c, p.orgId, "RadiologyReferralVerified", { referralId: localId, trust: rec.trust }, `RadiologyReferralVerified:${localId}:${p.orgId}`, now);
+      }
+      return { referralId: localId as string, trust: "MANUALLY_CONFIRMED" as const, modality: it.modality as string, version: Number(it.version) };
+    });
+  }
+  return { deliverInbound: deliver, listInbound, replayInbound: replay, inboxTick, listReferralIntake, acceptReferralIntake };
 }

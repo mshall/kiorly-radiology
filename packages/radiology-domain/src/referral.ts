@@ -103,6 +103,16 @@ export function receiveExternalPaperReferral(doc: ReferralDocument, actor: strin
   return { document: doc, trust: "UNVERIFIED_EXTERNAL", contentHash: null, attestation: null, attestorKind: null, referenceHash: null, status: tracked, claim: null, manualConfirmation: null, revokedReferenceHashes: [], audit: [{ at: now, actor, action: "RECEIVED_UNVERIFIED_EXTERNAL" }] };
 }
 
+/**
+ * A referral another Kiorly product issued and the platform announced (contract RadiologyReferralIssued), accepted at the centre with the patient's consent token.
+ * The centre holds an announcement, not the issuer's attestation, so the record is MANUALLY_CONFIRMED with the method recorded, never DIGITAL_ATTESTED.
+ */
+export function acceptAnnouncedReferral(doc: ReferralDocument, actor: string, method: string, now: string): ReferralRecord {
+  if (doc.source !== "KIORLY_CLINIC" && doc.source !== "KIOREX_DIGITAL") throw new DomainError("NOT_ANNOUNCED", "only Clinic or Kiorex announcements are accepted this way");
+  const confirmed = confirmExternalManually(receiveExternalPaperReferral({ ...doc, source: "EXTERNAL_PAPER" }, actor, now), actor, method, now);
+  return { ...confirmed, document: { ...confirmed.document, source: doc.source }, audit: confirmed.audit.map((a) => (a.action === "RECEIVED_UNVERIFIED_EXTERNAL" ? { ...a, action: "RECEIVED_ANNOUNCEMENT" } : a)) };
+}
+
 /** Staff phoned the referrer or checked a stamp: recorded and labelled MANUALLY_CONFIRMED, never "verified". */
 export function confirmExternalManually(r: ReferralRecord, by: string, method: string, now: string): ReferralRecord {
   if (r.trust !== "UNVERIFIED_EXTERNAL") throw new DomainError("NOT_EXTERNAL", "only unverified external referrals are confirmed manually");

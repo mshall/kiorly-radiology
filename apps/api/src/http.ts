@@ -10,7 +10,7 @@ import { requestStats } from "@kiorex/engines";
 
 const STATUS: Record<string, number> = {
   UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
-  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
+  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
@@ -149,6 +149,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("GET", "/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
   add("POST", "/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body));
   add("GET", "/v1/referral-intake", ({ p, query }) => app.listReferralIntake(p, query.get("status") ?? undefined));
+  add("POST", "/v1/referral-intake/accept", ({ p, body }) => app.acceptReferralIntake(p, body));
   add("GET", "/v1/safety/screening-rules", ({ p }) => app.listScreeningRules(p));
   add("POST", "/v1/safety/screening-rules", ({ p, body }) => app.draftScreeningRule(p, body));
   add("POST", "/v1/safety/screening-rules/:id/versions/:v/approve", ({ p, params, body }) => app.approveScreeningRule(p, { ruleId: params[0], version: params[1], note: body?.note }));

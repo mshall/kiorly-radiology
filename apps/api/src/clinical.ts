@@ -16,6 +16,7 @@ import { getConfig, setupApi } from "./setup.ts";
 import type { Deps } from "./deps.ts";
 import { captureCharge } from "./ris.ts";
 import { screeningRulesFor } from "./safety-rules.ts";
+import { referralWithdrawn } from "./inbox.ts";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -156,6 +157,7 @@ export function clinicalApi(d: Deps) {
       if (i.referralId) {
         const cur = await loadReferral(c, i.referralId);
         if (cur.claimed !== p.orgId) throw new DomainError("REFERRAL_NOT_CLAIMED", "claim the referral first");
+        if (await referralWithdrawn(c, i.referralId)) throw new DomainError("REFERRAL_WITHDRAWN", "the issuer cancelled or replaced this referral, or the patient withdrew consent");
         referral = cur.rec;
         if (referral.document.patientKey !== i.patientKey) throw new DomainError("PATIENT_MISMATCH", "referral belongs to another patient");
         const item = referral.document.items.find((x) => x.itemId === i.referralItemId);
@@ -314,7 +316,10 @@ export function clinicalApi(d: Deps) {
         if (eq.requiredQualification && !(p.qualifications ?? []).includes(eq.requiredQualification)) equipmentBlockers.push("STAFF_NOT_QUALIFIED");
       }
       let ref: { state: any; trust: any } | null = null;
-      if (ex.referral_id) { const cur = await loadReferral(c, ex.referral_id); ref = { state: cur.rec.status.state, trust: cur.rec.trust }; }
+      if (ex.referral_id) {
+        if (await referralWithdrawn(c, ex.referral_id)) throw new DomainError("REFERRAL_WITHDRAWN", "the issuer cancelled or replaced this referral, or the patient withdrew consent: the examination cannot start");
+        const cur = await loadReferral(c, ex.referral_id); ref = { state: cur.rec.status.state, trust: cur.rec.trust };
+      }
       const allow = await getConfig<ModalityId[]>(c, p.orgId, "walk_in_modalities", []);
       const decision = ex.screening?.decision?.decision ?? null;
       const pay = (await c.query("select state from payments where booking_id=$1", [ex.booking_id])).rows[0];
