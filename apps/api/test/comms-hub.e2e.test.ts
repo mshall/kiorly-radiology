@@ -4,6 +4,7 @@ import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
 import { commsClient } from "@kiorex/engines";
+import { checkTemplateVariables } from "@kiorex/contracts";
 import { buildSite, createWorld, draftFlow, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
@@ -36,6 +37,10 @@ test("shadow (flag ON, default mode): legacy still sends and the hub gets a dryR
   const r = (await rows()).at(-1)!; assert.equal(r.purpose, "SAFETY_ALERT"); assert.equal(r.request.dryRun, true); assert.match(r.idempotency_key, /:shadow$/);
   assert.equal(r.request.recipient.kind, "STAFF"); assert.equal(r.request.recipient.push[0].deviceRef, "dev-1"); assert.equal(r.request.consent.basis, "SAFETY");
   assert.ok(!JSON.stringify(r.request).includes("SECRET-FINDING"), "no finding text ever goes to the hub");
+  assert.equal(r.request.templateKey, "radiology.safety_alert", "contracts 1.33.0 catalogue key (one template per purpose)");
+  assert.deepEqual(Object.keys(r.request.variables), ["org"], "catalogue variables only; ids are not variables");
+  assert.equal(r.request.deepLink.kind, "ALERT"); assert.match(r.request.deepLink.ref, /^[0-9a-f-]{36}$/, "the finding id travels in deepLink.ref");
+  assert.equal(checkTemplateVariables(r.request.templateKey, r.request.purpose, r.request.variables), null, "the hub's own template check passes");
 });
 
 test("primary: the legacy sender is skipped, the request is queued, the finding is committed first, and a queued safety alert is never 'delivered'", async () => {

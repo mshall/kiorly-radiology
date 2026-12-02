@@ -3,6 +3,7 @@
 import test, { after, before } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
+import { checkTemplateVariables } from "@kiorex/contracts";
 import { buildSite, createWorld, iso, ok, who, T0 } from "./helpers.ts";
 import type { World } from "./helpers.ts";
 
@@ -40,6 +41,10 @@ test("shadow: the existing notifier sends and the hub gets a dryRun APPOINTMENT_
   const r = await dueReminder(true); assert.equal(r.sent, 1);
   const q = (await comms()).at(-1)!; assert.equal(q.purpose, "APPOINTMENT_REMINDER"); assert.equal(q.request.dryRun, true); assert.equal(q.request.recipient.kind, "PATIENT");
   assert.ok(!/Synthetic Person|text|body/.test(JSON.stringify(q.request)), "no rendered text and no names");
+  assert.equal(q.request.templateKey, "dental.appointment_reminder", "contracts 1.33.0 catalogue key");
+  assert.deepEqual(Object.keys(q.request.variables).sort(), ["date", "org", "time"], "catalogue variables only (org, date, time); no ids");
+  assert.equal(q.request.deepLink.kind, "APPOINTMENT"); assert.match(q.request.deepLink.ref, /^a\d+$/, "the appointment id travels in deepLink.ref");
+  assert.equal(checkTemplateVariables(q.request.templateKey, q.request.purpose, q.request.variables), null);
 });
 
 test("primary: queued in the reminder's transaction; dental.messaging off skips with a reason; an unlinked patient is skipped as unreachable", async () => {
@@ -70,4 +75,13 @@ test("7-day purge: a final reminder request older than 7 days keeps only recipie
   const n = await w.app.commsStore.purgeFinal(Date.now()); assert.ok(n >= 1);
   for (const r of (await comms()).filter((x: any) => !x.request.dryRun)) { assert.deepEqual(Object.keys(r.request.recipient).sort(), ["kind", "ref", "subjectRef"]); assert.equal(r.request.variables, undefined); }
   assert.equal(await w.app.commsStore.purgeFinal(Date.now()), 0);
+});
+
+test("primary, recall: dental.recall_reminder with the org only, opted-in consent, the recall id in deepLink.ref", async () => {
+  await w.db.system((c) => c.query("insert into reminders(org_id,id,patient_ref,recall_id,kind,channel,locale,scheduled_for,state) values($1,'rem-recall-1','hub1','rc-1','RECALL_DUE','SMS','en',$2,'PENDING')", [S.orgId, new Date(Date.parse(T0) - 60_000)]));
+  ok(await w.call(who.admin(S.orgId), "POST", "/v1/reminders/run", {}));
+  const q = (await comms()).find((x: any) => x.idempotency_key.endsWith(":rem-recall-1"))!;
+  assert.equal(q.purpose, "RECALL_REMINDER"); assert.equal(q.request.templateKey, "dental.recall_reminder"); assert.equal(q.request.consent.basis, "OPTED_IN");
+  assert.deepEqual(Object.keys(q.request.variables), ["org"]); assert.deepEqual(q.request.deepLink, { kind: "NONE", ref: "rc-1" });
+  assert.equal(checkTemplateVariables(q.request.templateKey, q.request.purpose, q.request.variables), null);
 });

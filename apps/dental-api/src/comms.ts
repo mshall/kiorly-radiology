@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { commsClient } from "@kiorex/engines";
+import { checkTemplateVariables, templateKeyFor } from "@kiorex/contracts";
 import { DomainError, SqlCommsOutboxStore } from "@kiorly/vertical-framework";
 import type { CommsOutboxRowShape } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
@@ -28,19 +29,35 @@ export async function commsModeOf(c: Tx, orgId: string): Promise<CommsMode> {
 
 export function dentalComms(d: { db: Db; now: () => string; commsCallbackSecrets?: string[] }) {
   const store = new SqlCommsOutboxStore<Tx>(d.db);
-  /** The hub request for one reminder row, or null when the patient has no Kiorex link (unreachable through the hub). Variables are ids and a time only. */
-  async function reminderRequest(c: Tx, orgId: string, r: Record<string, any>, dryRun: boolean): Promise<commsClient.CommsRequest | null> {
+  /**
+   * The hub request for one reminder row from the contracts 1.33.0 catalogue: `templateKeyFor("kiorly-dental", purpose)` (dental.appointment_reminder,
+   * dental.recall_reminder), catalogue variables only (org; date and time of the appointment), ids only in `deepLink.ref`, checked with `checkTemplateVariables`.
+   * Null with a reason when the hub cannot take it (no Kiorex link, or an appointment reminder without an appointment time).
+   */
+  async function reminderRequest(c: Tx, orgId: string, r: Record<string, any>, dryRun: boolean): Promise<{ req: commsClient.CommsRequest | null; reason?: string }> {
     const p = PURPOSE[r.kind as string] ?? { purpose: "APPOINTMENT_REMINDER", basis: "TRANSACTIONAL" as const };
+    const templateKey = templateKeyFor("kiorly-dental", p.purpose); if (!templateKey) return { req: null, reason: "TEMPLATE_UNKNOWN" };
     const link = (await c.query("select kiorex_user_ref from patient_links where org_id=$1 and patient_ref=$2 and revoked_at is null order by linked_at desc limit 1", [orgId, r.patient_ref])).rows[0]?.kiorex_user_ref as string | undefined;
-    if (!link) return null;
+    if (!link) return { req: null, reason: "UNREACHABLE" };
+    const org = (await c.query("select name from organizations where id=$1", [orgId])).rows[0]?.name as string | undefined;
+    const locale = r.locale === "en" ? "en" : "ar"; const variables: Record<string, string> = { org: String(org ?? "").slice(0, 120) };
+    if (p.purpose === "APPOINTMENT_REMINDER") {
+      const a = r.appointment_id ? (await c.query("select starts_at from appointments where org_id=$1 and id=$2", [orgId, r.appointment_id])).rows[0] as { starts_at?: Date } | undefined : undefined;
+      if (!a?.starts_at) return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
+      const tz = (await loadConfig(c, orgId)).timezone || "Africa/Cairo"; const lc = locale === "ar" ? "ar-EG" : "en-GB"; const at = new Date(a.starts_at);
+      variables.date = new Intl.DateTimeFormat(lc, { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(at);
+      variables.time = new Intl.DateTimeFormat(lc, { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(at);
+    }
+    const bad = checkTemplateVariables(templateKey, p.purpose, variables); if (bad) return { req: null, reason: bad.code };
     const ch = HUB_CHANNEL[String(r.channel).toUpperCase()];
+    const ref = r.appointment_id ?? r.recall_id;
     const req: commsClient.CommsRequest = {
       idempotencyKey: `dental:${orgId}:${r.id}${dryRun ? ":shadow" : ""}`.replace(/[^A-Za-z0-9._:-]/g, "_").slice(0, 128), orgId, purpose: p.purpose,
-      templateKey: `dental.${String(r.kind).toLowerCase()}`, locale: r.locale === "en" ? "en" : "ar", recipient: { ref: r.patient_ref, kind: "PATIENT", subjectRef: link },
-      variables: { ...(r.appointment_id ? { appointmentId: String(r.appointment_id) } : {}), ...(r.recall_id ? { recallId: String(r.recall_id) } : {}) },
+      templateKey, locale, recipient: { ref: r.patient_ref, kind: "PATIENT", subjectRef: link }, variables,
       consent: { basis: p.basis }, ...(ch ? { channels: [ch] } : {}), ...(dryRun ? { dryRun: true } : {}),
+      deepLink: { kind: r.appointment_id ? "APPOINTMENT" : "NONE", ...(ref ? { ref: String(ref).slice(0, 128) } : {}) },
     };
-    return commsClient.localProblem(req) ? null : req;
+    const problem = commsClient.localProblem(req); return problem ? { req: null, reason: problem } : { req };
   }
   function rowOf(req: commsClient.CommsRequest): CommsOutboxRowShape {
     const now = Date.parse(d.now()); const ttl = (commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400) * 1000;

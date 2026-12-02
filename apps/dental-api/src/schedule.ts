@@ -157,12 +157,12 @@ export function scheduleApi(d: Deps, op: Op) {
       for (const r of rows) {
         if (hub === "primary") { // ADR-101: the hub sends; the request commits with the reminder state. dental.messaging still means "messaging allowed at all".
           if (!flagOn) { await c.query("update reminders set state='SKIPPED', reason='MESSAGING_FLAG_OFF' where org_id=$1 and id=$2", [orgId, r.id]); res.skipped++; continue; }
-          const req = await comms.reminderRequest(c, orgId, r, false);
-          if (!req) { await c.query("update reminders set state='SKIPPED', reason='HUB_UNREACHABLE' where org_id=$1 and id=$2", [orgId, r.id]); res.skipped++; continue; }
+          const { req, reason } = await comms.reminderRequest(c, orgId, r, false);
+          if (!req) { await c.query("update reminders set state='SKIPPED', reason=$3 where org_id=$1 and id=$2", [orgId, r.id, `HUB_${reason ?? "UNREACHABLE"}`.slice(0, 60)]); res.skipped++; continue; }
           const q = await comms.enqueue(c, req);
           await c.query("update reminders set state='SENT', provider_ref=$3, sent_at=$4, attempts=attempts+1 where org_id=$1 and id=$2", [orgId, r.id, `hub:${q.id}`, now]); res.sent++; continue;
         }
-        if (hub === "shadow") { const req = await comms.reminderRequest(c, orgId, r, true); if (req) await comms.enqueue(c, req); }
+        if (hub === "shadow") { const { req } = await comms.reminderRequest(c, orgId, r, true); if (req) await comms.enqueue(c, req); }
         if (d.notifier?.mode === "real" && !flagOn) { await c.query("update reminders set state='SKIPPED', reason='MESSAGING_FLAG_OFF' where org_id=$1 and id=$2", [orgId, r.id]); res.skipped++; continue; }
         const tpl = REMINDER_TEXT[r.kind as keyof typeof REMINDER_TEXT]; const loc = r.locale === "en" ? "en" : "ar";
         let time = ""; if (r.appointment_id) { const a = (await c.query("select starts_at from appointments where org_id=$1 and id=$2", [orgId, r.appointment_id])).rows[0]; if (a) time = new Date(a.starts_at).toISOString().slice(11, 16) + " UTC"; }

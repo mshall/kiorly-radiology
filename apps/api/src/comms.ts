@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { commsClient } from "@kiorex/engines";
+import { checkTemplateVariables, templateKeyFor } from "@kiorex/contracts";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { NotificationPort } from "@kiorly/radiology-domain";
 import { SqlCommsOutboxStore } from "@kiorly/vertical-framework";
@@ -36,27 +37,48 @@ export async function commsModeOf(db: Db, orgId: string): Promise<CommsMode> {
 
 type SendIn = Parameters<NotificationPort["send"]>[0] & { orgId?: string };
 
-/** Builds the hub request, or null when nobody is reachable through the hub (no Kiorex link, no device). Variables are ids only: never names, findings or text. */
-async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: boolean): Promise<commsClient.CommsRequest | null> {
+const DEEP_LINK: Record<string, { kind: string; refKey: string }> = {
+  RESULT_READY: { kind: "REPORT", refKey: "reportId" }, SAFETY_ALERT: { kind: "ALERT", refKey: "findingId" }, APPOINTMENT_REMINDER: { kind: "APPOINTMENT", refKey: "bookingId" }, STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
+};
+const fmt = (iso: string, tz: string, locale: "ar" | "en") => ({
+  date: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, day: "numeric", month: "long", year: "numeric" }).format(new Date(iso)),
+  time: new Intl.DateTimeFormat(locale === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso)),
+});
+
+/**
+ * Builds the hub request from the contracts 1.33.0 template catalogue: one template per purpose (`templateKeyFor("kiorly-radiology", purpose)`), catalogue variables only
+ * (org, date, time, count), ids only in `deepLink.ref`. Checked with `checkTemplateVariables` before anything is queued. Returns null with a reason when the hub cannot take it.
+ */
+export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: boolean): Promise<{ req: commsClient.CommsRequest | null; reason?: string }> {
   const purpose = purposeFor(i.template);
+  const templateKey = templateKeyFor("kiorly-radiology", purpose); if (!templateKey) return { req: null, reason: "TEMPLATE_UNKNOWN" };
   const patientKey = i.recipientUserId.startsWith("pt-") ? i.recipientUserId.slice(3) : null;
   let recipient: commsClient.CommsRequest["recipient"];
   if (patientKey) {
     const ref = (await c.query("select kiorex_passport_ref from patients where patient_key=$1", [patientKey])).rows[0]?.kiorex_passport_ref as string | undefined;
-    if (!ref) return null;
+    if (!ref) return { req: null, reason: "RECIPIENT_UNREACHABLE" };
     recipient = { ref: patientKey, kind: "PATIENT", subjectRef: ref };
   } else {
     const devices = (await c.query("select id, platform, token from push_devices where user_id=$1 and revoked_at is null", [i.recipientUserId])).rows as { id: string; platform: string; token: string }[];
-    if (!devices.length) return null;
+    if (!devices.length) return { req: null, reason: "RECIPIENT_UNREACHABLE" };
     recipient = { ref: i.recipientUserId, kind: "STAFF", push: devices.map((d) => ({ deviceRef: d.id, token: d.token, platform: d.platform, app: "kiorly" })) };
   }
+  const org = (await c.query("select name, timezone from organizations where id=$1", [orgId])).rows[0] as { name: string; timezone?: string } | undefined;
+  const variables: Record<string, string> = { org: String(org?.name ?? "").slice(0, 120) };
+  if (purpose === "APPOINTMENT_REMINDER") {
+    const b = (await c.query("select starts_at from bookings where id=$1", [i.data.bookingId ?? ""])).rows[0] as { starts_at?: Date } | undefined;
+    if (!b?.starts_at) return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
+    Object.assign(variables, fmt(new Date(b.starts_at).toISOString(), org?.timezone || "Africa/Cairo", "ar"));
+  }
+  const bad = checkTemplateVariables(templateKey, purpose, variables); if (bad) return { req: null, reason: bad.code };
+  const link = DEEP_LINK[purpose]; const ref = link ? i.data[link.refKey] : undefined;
   const ch = HUB_CHANNEL[i.channel];
   const req: commsClient.CommsRequest = {
-    idempotencyKey: safeKey(dryRun ? `${i.idempotencyKey}:shadow` : i.idempotencyKey), orgId, purpose, templateKey: `radiology.${i.template.replace(/^radiology_/, "")}`,
-    recipient, variables: Object.fromEntries(Object.entries(i.data).filter(([k]) => /(^|[a-z])(Id|id)$/.test(k) || k === "level").map(([k, v]) => [k, String(v)])),
+    idempotencyKey: safeKey(dryRun ? `${i.idempotencyKey}:shadow` : i.idempotencyKey), orgId, purpose, templateKey, locale: "ar", recipient, variables,
     consent: { basis: purpose === "SAFETY_ALERT" ? "SAFETY" : "TRANSACTIONAL" }, ...(ch ? { channels: [ch] } : {}), ...(dryRun ? { dryRun: true } : {}),
+    ...(link ? { deepLink: { kind: link.kind, ...(ref ? { ref: String(ref).slice(0, 128) } : {}) } } : {}),
   };
-  return commsClient.localProblem(req) ? null : req;
+  const problem = commsClient.localProblem(req); return problem ? { req: null, reason: problem } : { req };
 }
 
 export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: string[] }) {
@@ -72,7 +94,8 @@ export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: 
         if (!i.orgId || i.channel === "PHONE_CALL") return legacy.send(i); // the phone call is a human path with no hub channel: never routed to the hub
         const mode = await commsModeOf(db, i.orgId);
         if (mode === "off") return legacy.send(i);
-        const req = await db.tenant(i.orgId, (c) => buildRequest(c, i.orgId!, i, mode === "shadow")).catch(() => null);
+        const built = await db.tenant(i.orgId, (c) => buildRequest(c, i.orgId!, i, mode === "shadow")).catch(() => ({ req: null, reason: "BUILD_FAILED" }));
+        const req = built.req;
         if (mode === "shadow") { const r = await legacy.send(i); if (req) await store.enqueue(rowOf(req)).catch(() => undefined); return r; }
         if (!req) return { delivered: false }; // unreachable through the hub: the caller's retry and dead letter (and, for safety, the phone fallback) apply
         try { await store.enqueue(rowOf(req)); } catch { return { delivered: false }; }
