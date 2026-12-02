@@ -5,8 +5,7 @@
   "type": "module",
   "main": "src/index.ts",
   "dependencies": {
-    "@kiorly/vertical-framework": "*",
-    "@kiorex/erx-core": "file:../../vendor/kiorex-erx-core-0.4.0.tgz"
+    "@kiorly/vertical-framework": "*"
   },
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",

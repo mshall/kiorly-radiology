@@ -61,6 +61,11 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   w("/v1/patients/:ref/coverage/:payer/eligibility", ({ p, params, key }) => app.providerEligibility(p, { patientRef: params[0], payerId: params[1] }, key));
   w("/v1/claims/:id/provider-submit", ({ p, params, key }) => app.providerClaimSubmit(p, { claimId: params[0] }, key));
   r("/v1/audit", ({ p }) => app.auditTrail(p, {}));
+  r("/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body ?? {}), "POST"); // idempotent on the event id, so no Idempotency-Key
+  r("/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
+  w("/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body ?? {}));
+  r("/v1/outbound/events", ({ p, query }) => app.listOutbound(p, query.get("status") ?? undefined));
+  w("/v1/outbound/events/replay", ({ p, body }) => app.replayOutbound(p, body ?? {}));
   r("/v1/audit/chain", ({ p }) => app.auditChainVerify(p, {}));
   w("/v1/audit/chain/seal", ({ p, key }) => app.auditChainSeal(p, {}, key));
   // patients and charts

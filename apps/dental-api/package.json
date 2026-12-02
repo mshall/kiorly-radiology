@@ -12,6 +12,7 @@
   "dependencies": {
     "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.26.0.tgz",
     "@kiorex/engines": "file:../../vendor/kiorex-engines-0.8.0.tgz",
+    "@kiorex/erx-core": "file:../../vendor/kiorex-erx-core-0.4.0.tgz",
     "@kiorly/dental-domain": "*",
     "@kiorly/vertical-framework": "*",
     "pg": "^8.23.1"

@@ -25,6 +25,8 @@ const gauges = async () => db.system(async (c) => {
 });
 // E48: scheduled audit-chain verify and seal, off unless KD_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.
 if (env.KD_AUDIT_SEAL_MINUTES && Number(env.KD_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.KD_AUDIT_SEAL_MINUTES) * 60_000).unref();
+// E46: background retry of failed inbound events (consent revocations), off unless KD_INBOX_TICK=on; the inbox itself needs dental.marketplace and the service identity.
+if (env.KD_INBOX_TICK === "on") setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 const server = buildServer(app, tokens, {
   devLogin: env.NODE_ENV !== "production", corsOrigins: (env.KD_CORS_ORIGINS ?? "").split(",").filter(Boolean), ...(env.KD_METRICS_TOKEN ? { metricsToken: env.KD_METRICS_TOKEN } : {}),
   log: (l) => console.log(l), ready: async () => { try { await db.pool.query("select 1"); return true; } catch { return false; } }, scrapeGauges: gauges,

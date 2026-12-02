@@ -10,6 +10,7 @@ import type { Principal } from "../src/auth.ts";
 import { buildApp } from "../src/app.ts";
 import type { App } from "../src/app.ts";
 import { buildServer } from "../src/http.ts";
+process.env.KX_CONTRACT_STRICT ??= "1"; // every emitted event is validated against @kiorex/contracts in the tests (src/outbox.ts)
 
 const ADMIN_URL = process.env.KD_TEST_ADMIN_URL ?? "postgres://postgres:postgres@localhost:5433/postgres";
 export const T0 = "2027-02-10T08:00:00.000Z";
@@ -83,8 +84,8 @@ export async function buildSite(w: World, o: { structure?: "INDEPENDENT_ORGANIZA
   return { orgId, patient: "pt1", minor: "kid1", chair: "chair1" };
 }
 
-export async function outbox(w: World, orgId: string): Promise<{ idempotency_key: string; event: any; status: string }[]> {
-  return w.db.system(async (c) => (await c.query("select idempotency_key, event, status from outbox where org_id=$1 order by id", [orgId])).rows);
+export async function outbox(w: World, orgId: string): Promise<{ idempotency_key: string; event: any; status: string; last_error: string | null }[]> {
+  return w.db.system(async (c) => (await c.query("select idempotency_key, event, status, last_error from outbox where org_id=$1 order by id", [orgId])).rows);
 }
 export const iso = (hh: string, mm = "00", day = "2027-02-11") => new Date(`${day}T${hh}:${mm}:00.000Z`).toISOString();
 

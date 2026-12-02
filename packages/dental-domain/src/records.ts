@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 import { DomainError, canonicalJson } from "@kiorly/vertical-framework";
-import { assessControlled, CONTROLLED_NOT_PERMITTED } from "@kiorex/erx-core";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -96,18 +95,28 @@ export interface RxItem {
   /** Catalogue schedule or class text (additive); anything other than "not scheduled" blocks the item. */
   schedule?: string;
 }
-export interface RxSafetyOptions { /** Organisation or market list of controlled ingredient names (DentalConfig.controlledIngredients). Empty means only flag and schedule are checked. */ controlledIngredients?: readonly string[] }
+export interface RxSafetyOptions {
+  /** Organisation or market list of controlled ingredient names (DentalConfig.controlledIngredients). Empty means only flag and schedule are checked. */
+  controlledIngredients?: readonly string[];
+  /**
+   * Port to the shared controlled-medicine rule (layer 3, @kiorex/erx-core isControlled; the API injects it). Without it the domain is conservative:
+   * any item flagged controlled or carrying any schedule text is blocked.
+   */
+  isControlled?: (i: { controlled?: boolean | null; schedule?: string | null }) => boolean;
+}
+export const CONTROLLED_NOT_PERMITTED = "CONTROLLED_NOT_PERMITTED" as const;
+const conservativeRule = (i: { controlled?: boolean | null; schedule?: string | null }) => i.controlled === true || (typeof i.schedule === "string" && i.schedule.trim() !== "");
 const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
- * E16 safety P0: items that must stop a prescription. The flag and schedule rule is the shared one (@kiorex/erx-core assessControlled); the ingredient list
+ * E16 safety P0: items that must stop a prescription. The flag and schedule rule is the shared one (@kiorex/erx-core, injected as a port); the ingredient list
  * matches the free-text drug name case-insensitively from a word start (so a brand that contains the ingredient is caught). An unknown drug is never an override.
  */
-export function rxControlledBlockers(items: readonly RxItem[], controlledIngredients: readonly string[] = []): RxItem[] {
+export function rxControlledBlockers(items: readonly RxItem[], controlledIngredients: readonly string[] = [], isControlled: RxSafetyOptions["isControlled"] = conservativeRule): RxItem[] {
   const words = controlledIngredients.map((w) => w.trim()).filter(Boolean).map((w) => new RegExp(`(^|[^\\p{L}])${escapeRe(w)}`, "iu"));
-  return items.filter((i) => assessControlled({ controlled: i.controlled ?? null, schedule: i.schedule ?? null }).blocked || words.some((re) => re.test(i.drug ?? "")));
+  return items.filter((i) => isControlled({ controlled: i.controlled ?? null, schedule: i.schedule ?? null }) || words.some((re) => re.test(i.drug ?? "")));
 }
 function assertNoControlledRx(items: readonly RxItem[], o?: RxSafetyOptions): void {
-  const hit = rxControlledBlockers(items, o?.controlledIngredients ?? []);
+  const hit = rxControlledBlockers(items, o?.controlledIngredients ?? [], o?.isControlled);
   if (hit.length) throw new DomainError(CONTROLLED_NOT_PERMITTED, `controlled medicines cannot be prescribed through Kiorly Dental (${hit.length} item${hit.length > 1 ? "s" : ""}); use the paper process that applies to you`);
 }
 export interface Prescription {

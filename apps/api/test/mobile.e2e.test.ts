@@ -29,6 +29,11 @@ test("mobile bootstrap: every module is off until the organisation switches radi
   assert.equal(on.flags["radiology.enabled"], true);
   const rc = (await call(base, "GET", "/v1/mobile/bootstrap", w.tokens.sign(who.reception(S.orgId), 600))).body;
   assert.deepEqual(rc.modules.filter((m: any) => m.enabled).map((m: any) => m.key), ["radiology.schedule", "radiology.critical"], "reception sees the schedule and critical results");
+  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "G", "radiology.inbound_inbox": "G" } }, "mobile test: inbox on");
+  const rc2 = (await call(base, "GET", "/v1/mobile/bootstrap", w.tokens.sign(who.reception(S.orgId), 600))).body;
+  assert.deepEqual(rc2.modules.filter((m: any) => m.enabled).map((m: any) => m.key), ["radiology.schedule", "radiology.critical", "radiology.intake"], "with the inbound inbox on, reception also gets the referral inbox");
+  assert.ok(!(await call(base, "GET", "/v1/mobile/bootstrap", rad)).body.modules.find((m: any) => m.key === "radiology.intake").enabled, "a radiologist (no radiology.register) does not");
+  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled"], gateEvidence: { "radiology.enabled": "G" } }, "mobile test: inbox off again");
   assert.equal((await call(base, "GET", "/v1/mobile/bootstrap")).status, 401);
   assert.equal((await call(base, "GET", "/v1/mobile/bootstrap", w.tokens.sign(who.doctor(S.orgId), 600))).status, 403, "no radiology.view, no bootstrap");
 });

@@ -9,12 +9,14 @@ import { requirePermission } from "./auth.ts";
  * Modules and flags are derived on the server from the caller's permissions and the organisation's feature flags; the app only presents them.
  * A flag that is absent is OFF. Nothing here returns patient data.
  */
-export const MOBILE_MODULES = [
+export const MOBILE_MODULES: readonly { key: string; permission: string; screens: readonly string[]; flag?: string }[] = [
   { key: "radiology.schedule", permission: "radiology.view", screens: ["/radiology/schedule"] },
   { key: "radiology.technician", permission: "radiology.acquire", screens: ["/radiology/worklist"] },
   { key: "radiology.reporting", permission: "radiology.report", screens: ["/radiology/worklist", "/radiology/report"] },
   { key: "radiology.critical", permission: "radiology.view", screens: ["/radiology/critical"] },
-] as const;
+  // referrals announced by another product (Clinic through Kiorex): only when the launch-locked inbound inbox is on
+  { key: "radiology.intake", permission: "radiology.register", screens: ["/radiology/intake"], flag: "radiology.inbound_inbox" },
+];
 
 export const DEV_ROLES: Record<string, { permissions: string[]; clinicalRole: Principal["clinicalRole"]; label: string }> = {
   reception: { permissions: ["radiology.view", "radiology.register"], clinicalRole: "RECEPTIONIST", label: "Reception" },
@@ -32,7 +34,7 @@ export function mobileApi(db: Db, now: () => string) {
       const enabled: string[] = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [p.orgId])).rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? [];
       const flags = Object.fromEntries(enabled.map((k) => [k, true]));
       const masterOn = enabled.includes("radiology.enabled");
-      const modules = MOBILE_MODULES.map((m) => ({ key: m.key, enabled: masterOn && p.permissions.includes(m.permission), screens: [...m.screens] }));
+      const modules = MOBILE_MODULES.map((m) => ({ key: m.key, enabled: masterOn && p.permissions.includes(m.permission) && (!m.flag || enabled.includes(m.flag)), screens: [...m.screens] }));
       return {
         apiVersion: 1, product: "radiology", serverTime: now(),
         user: { id: p.userId, name: p.userId, email: "", role: p.clinicalRole ?? p.role, roles: [p.clinicalRole ?? p.role], isOwner: p.permissions.includes("radiology.admin") },

@@ -17,6 +17,8 @@ const MODES = [
 for (const m of MODES) {
   test(`mode ${m.name}: full clinical flow, one engine, same outcome`, async () => {
     const s = await buildSite(w, { structure: m.structure, connected: m.connected, label: `m${m.name[0]}` });
+    // the patient linked their Kiorex account (Passport scan); only then can a Kiorex reader match the release, so only then is it queued (src/outbox.ts)
+    await w.db.system((c) => c.query("update patients set kiorex_passport_ref=$2 where org_id=$1", [s.orgId, `kxp_${s.orgId}`]));
     const f = await fullFlow(w, s);
 
     // operating mode resolved by the framework
@@ -45,6 +47,7 @@ for (const m of MODES) {
     for (const n of ["RadiologyAppointmentBooked", "RadiologyPatientCheckedIn", "RadiologyExaminationStarted", "RadiologyExaminationCompleted", "ImagingStudyReceived", "ImagingQualityCheckCompleted", "RadiologyReportSigned", "RadiologyReportReleased", "RadiologyReferralVerified"]) assert.ok(names.includes(n), `missing event ${n}`);
     assert.ok(events.every((e) => (m.connected ? true : e.status === "SENT" && e.last_error === "LOCAL_ONLY")), "disconnected orgs never queue for Kiorex");
     assert.equal(events.some((e) => e.status === "PENDING"), m.connected);
+    if (m.connected) assert.deepEqual(events.filter((e) => e.status === "PENDING").map((e) => e.name), ["RadiologyReportReleased"], "connected: only the types the Kiorex receiver accepts are queued");
     const refState = await w.db.system(async (c) => (await c.query("select state from referrals where id=$1", [f.refId])).rows[0].state);
     assert.equal(refState, "FULFILLED");
   });

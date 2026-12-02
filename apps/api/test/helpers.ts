@@ -113,6 +113,7 @@ export async function fullFlow(w: World, s: Site, o: { hh?: string; until?: "acq
 }
 
 import assert from "node:assert/strict";
+process.env.KX_CONTRACT_STRICT ??= "1"; // every emitted event is validated against @kiorex/contracts in the tests (src/outbox.ts)
 /** Asserts a promise rejects with a DomainError of the given code. */
 export async function rejectsCode(p: Promise<unknown>, code: string): Promise<Record<string, unknown>> {
   try { await p; } catch (e) { assert.equal((e as { code?: string }).code, code, `expected ${code}, got ${(e as Error).message}`); return e as Record<string, unknown>; }

@@ -176,7 +176,7 @@ test("no PHI in the outbox: events carry ids, versions, codes and hashes only", 
   assert.deepEqual([...new Set(events.map((e) => e.event.name))].sort(), ["DentalConsentSigned", "DentalExamSigned", "DentalImagingRequested", "DentalSterilizationRecallRaised", "DentalTreatmentItemCompleted", "DentalTreatmentPlanAccepted", "DentalWorkOrderStateChanged"]);
   const keys = (v: unknown): string[] => (v && typeof v === "object" ? Object.entries(v).flatMap(([k, x]) => [k, ...keys(x)]) : []);
   for (const e of events) {
-    assert.equal(e.status, "PENDING", "connected organisation: queued for Kiorex");
+    assert.deepEqual([e.status, e.last_error], ["SENT", "LOCAL_ONLY"], "no Kiorex receiver accepts Dental events yet: kept as the local audit trail, never left PENDING");
     for (const k of keys(e.event.payload)) assert.doesNotMatch(k, /name|note|finding|measure|dob|surface|condition|justification|text|phone|address/i, `${e.event.name}.${k}`);
     assert.ok(!JSON.stringify(e.event).includes("Synthetic") && !JSON.stringify(e.event).includes("0100123456"));
   }

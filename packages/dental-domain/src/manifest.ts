@@ -35,6 +35,8 @@ export const dentalManifest: VerticalManifest = {
     { key: "dental.billing.manage", description: "Create invoices, record payments and refunds, track insurance claims" },
     { key: "dental.patient_service", description: "Kiorex platform service acting for a patient who linked their account: reads that patient's own plan, visits and recalls" },
     { key: "dental.consent.manage", description: "Edit and approve consent form templates (after legal review)" },
+    { key: "dental.inbox.deliver", description: "Platform service identity: deliver inbound events (consent revocations) to this organisation" },
+    { key: "dental.inbox.replay", description: "List inbound and outbound events and replay dead-lettered ones (operations, audited)" },
   ],
   capabilities: [
     "patient-management", "staff-management", "organization-management", "branch-management", "department-management", "appointment-scheduling",
