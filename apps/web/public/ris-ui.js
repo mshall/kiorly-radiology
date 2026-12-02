@@ -142,15 +142,42 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show }) {
   });
 
   // ---------------- Technician ----------------
+  /** Safety screening form: every required question answered (yes, no or unknown) and a clinician's decision with a reason. The server decides whether this
+   *  clinician may clear it (flags and gaps need a radiologist or screening clinician); nothing is cleared automatically. */
+  function screenForm(r, call) {
+    const f = el("form", undefined, "stack"); f.id = `screen-${r.id}`; f.setAttribute("aria-label", tr("screening"));
+    for (const q of r.required_questions ?? []) {
+      const lab = el("label", tr("q_" + q) === "q_" + q ? q.replace(/_/g, " ") : tr("q_" + q)); const sel = el("select"); sel.name = q;
+      for (const v of ["UNKNOWN", "NO", "YES"]) { const o = el("option", tr("ans_" + v)); o.value = v; sel.append(o); }
+      lab.append(sel); f.append(lab);
+    }
+    const dl = el("label", tr("screenDecision")); const ds = el("select"); ds.name = "decision";
+    for (const v of ["CLEARED", "CLEARED_WITH_CONDITIONS", "NOT_CLEARED"]) { const o = el("option", tr("dec_" + v)); o.value = v; ds.append(o); }
+    dl.append(ds); const rl = el("label", tr("reason")); const ri = el("input"); ri.name = "reason"; ri.required = true; ri.minLength = 3; rl.append(ri);
+    const go = el("button", tr("saveScreening"), "primary"); go.type = "submit";
+    f.append(dl, rl, go);
+    f.addEventListener("submit", (e) => { e.preventDefault(); const answers = Object.fromEntries((r.required_questions ?? []).map((q) => [q, f.elements[q].value]));
+      call("screen", { answers, decision: { decision: ds.value, reason: ri.value.trim() } }, tr("screeningDone"))(go); });
+    return f;
+  }
+  let techSeq = 0;
   async function tech() {
-    const box = $("#techlist"), status = $("#techstatus"); box.replaceChildren(); status.textContent = "";
-    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
-    let rows; try { rows = await api("GET", "/v1/worklists/technician"); } catch (e) { status.textContent = errText(e); return; }
+    const seq = ++techSeq; // a slower, older load never overwrites a newer one
+    const box = $("#techlist"), status = $("#techstatus");
+    if (!(await loadMe())) { if (seq === techSeq) status.textContent = tr("needSignin"); return; }
+    let rows; try { rows = await api("GET", "/v1/worklists/technician"); } catch (e) { if (seq === techSeq) status.textContent = errText(e); return; }
+    if (seq !== techSeq) return;
+    box.replaceChildren(); status.textContent = "";
     if (!rows.length) { status.textContent = tr("nothingWaiting"); return; }
     status.textContent = `${rows.length} ${tr("examsCount")}`;
     for (const r of rows) {
       const it = el("div", undefined, "item"); const head = el("div", undefined, "meta"); head.append(el("strong", r.accession, "mono"), el("span", r.modality), tag(r.state)); it.append(head);
       const row = el("div", undefined, "row"); const call = (path, body, ok) => guard(async () => { await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/${path}`, body); toast(ok ?? tr("done")); await tech(); });
+      // pre-exam steps: identity at the machine, safety screening (a clinician decides), placing on the booked machine
+      if (r.state === "AWAITING_SCREENING" && !r.identity_confirmed) row.append(btn("idChecked", guard(async () => { const x = await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/identity`, { proof: { method: "ID_SIGHTED" } }); toast(x.confirmed ? tr("idCheckedDone") : tr("idHoldNote"), !x.confirmed); await tech(); }), "primary"));
+      if (r.state === "IDENTITY_HOLD") it.append(el("p", tr("idHoldNote"), "hint"));
+      if (["AWAITING_SCREENING", "SCREENING_HOLD"].includes(r.state) && r.identity_confirmed) row.append(btn("screening", () => { const f = screenForm(r, call); row.replaceWith(f); f.querySelector("select")?.focus(); }, "primary"));
+      if (r.state === "SCREENED") row.append(btn("placeOnMachine", call("schedule", { equipmentId: r.booked_equipment_id }), "primary"));
       if (r.state === "SCHEDULED_ON_EQUIPMENT") row.append(btn("startExam", call("start"), "primary"));
       if (r.state === "IN_PROGRESS") { row.append(btn("acqDone", call("acquisition", { outcome: "COMPLETE" }), "primary"), btn("acqIncomplete", call("acquisition", { outcome: "INCOMPLETE" }), "ghost")); }
       if (r.state === "IMAGES_RECEIVED") row.append(btn("qcPass", call("qc", { pass: true }), "primary"), btn("qcFail", call("qc", { pass: false }), "danger"));
@@ -160,19 +187,24 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show }) {
     }
   }
   $("#techrefresh").addEventListener("click", tech);
+  $("#radrefresh").addEventListener("click", rad); // was never wired: the radiologist's Refresh did nothing
 
   // ---------------- Reporting ----------------
   const rep = { id: null, version: null, state: null };
+  let radSeq = 0;
   async function rad() {
-    const box = $("#radlist"), peer = $("#peerlist"), status = $("#radstatus"); box.replaceChildren(); peer.replaceChildren(); status.textContent = "";
-    if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    const seq = ++radSeq; // a slower, older load never overwrites a newer one
+    const box = $("#radlist"), peer = $("#peerlist"), status = $("#radstatus");
+    if (!(await loadMe())) { if (seq === radSeq) status.textContent = tr("needSignin"); return; }
     try {
       const [mine, ready, queue] = await Promise.all([api("GET", "/v1/worklists/radiologist"), api("GET", "/v1/exams?state=QC_PASSED"), can("radiology.sign") ? api("GET", "/v1/reviews/queue") : Promise.resolve([])]);
+      if (seq !== radSeq) return;
+      box.replaceChildren(); peer.replaceChildren(); status.textContent = "";
       for (const x of ready.filter((e) => !e.report_id)) { const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", x.accession, "mono"), el("span", x.modality), el("span", x.patient_name ?? ""), el("span", tr("readyToReport"), "tag info")); it.append(h); if (can("radiology.report")) it.append(btn("startReport", guard(async () => { const r = await api("POST", `/v1/exams/${encodeURIComponent(x.id)}/report`, { radiologistId: me.userId }); await rad(); await openReport(r.reportId); }), "primary")); box.append(it); }
       for (const r of mine) box.append(reportItem(r, false));
       for (const r of queue) peer.append(reportItem({ report_id: r.report_id, accession: r.accession, modality: r.modality, state: "IN_REVIEW" }, true));
       if (!box.children.length) empty(box, "nothingWaiting"); if (!peer.children.length) empty(peer, "nothingToReview");
-    } catch (e) { status.textContent = errText(e); }
+    } catch (e) { if (seq === radSeq) status.textContent = errText(e); }
   }
   function reportItem(r, review) {
     const it = el("button", undefined, `item${rep.id === r.report_id ? " sel" : ""}`); it.type = "button"; it.setAttribute("aria-pressed", String(rep.id === r.report_id));

@@ -5,6 +5,7 @@ import {
   evaluateScreening, recordScreeningDecision, selfBookingAllowed, nextAccession, ingestInstance, reconcileStudy, integrity,
   createReport, saveDraft, submitForReview, confirmAiReviewed, signReport, releaseReport, verifySeal, startRevision, applySignedRevision,
   raiseCriticalFinding, acknowledgeCritical, escalationDue, newTracked,
+  REQUIRED_QUESTIONS,
 } from "@kiorly/radiology-domain";
 import type { ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
 import { audit, transitionRow } from "./db.ts";
@@ -262,7 +263,8 @@ export function clinicalApi(d: Deps) {
     requirePermission(p, "radiology.register");
     const now = d.now();
     const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.register"));
-    const ok = await d.patients.confirmIdentity(ex.patient_key, proof);
+    // who checked the ID is the signed-in user, never a value from the request body
+    const ok = await d.patients.confirmIdentity(ex.patient_key, proof && typeof proof === "object" && !Array.isArray(proof) ? { ...(proof as Record<string, unknown>), checkedBy: p.userId } : proof);
     return db.tenant(p.orgId, async (c) => {
       if (ok) { await c.query("update exams set identity_confirmed=true where id=$1", [examId]); await audit(c, p.orgId, p.userId, "IDENTITY_CONFIRMED", "exam", examId); return { confirmed: true }; }
       const r = await transitionRow(c, "exams", examMachine, examId, "flag_identity_mismatch", { key: `idm:${examId}:${now}`, actor: p.userId, at: now });
@@ -687,7 +689,12 @@ export function clinicalApi(d: Deps) {
     requirePermission(p, kind === "TECHNICIAN" ? "radiology.acquire" : "radiology.report");
     return db.tenant(p.orgId, async (c) => {
       const dep = p.departmentIds === "*" ? null : p.departmentIds;
-      if (kind === "TECHNICIAN") return (await c.query("select id, accession, modality, state from exams where state in ('SCREENED','SCHEDULED_ON_EQUIPMENT','IN_PROGRESS','ACQUIRED','IMAGES_RECEIVED') and ($1::text[] is null or department_id = any($1)) order by created_at", [dep])).rows;
+      if (kind === "TECHNICIAN") {
+        // pre-exam steps (identity at the machine, safety screening, placing on the booked machine) are part of the technician's list, with the questions to ask
+        const rows = (await c.query(`select e.id, e.accession, e.modality, e.state, e.identity_confirmed, (select q.equipment_id from equipment_slots q where q.booking_id=e.booking_id and q.active) as booked_equipment_id
+          from exams e where e.state in ('AWAITING_SCREENING','IDENTITY_HOLD','SCREENING_HOLD','SCREENED','SCHEDULED_ON_EQUIPMENT','IN_PROGRESS','ACQUIRED','IMAGES_RECEIVED') and ($1::text[] is null or e.department_id = any($1)) order by e.created_at`, [dep])).rows;
+        return rows.map((r) => (["AWAITING_SCREENING", "SCREENING_HOLD"].includes(r.state) ? { ...r, required_questions: REQUIRED_QUESTIONS(r.modality as ModalityId) } : r));
+      }
       return (await c.query("select r.id report_id, e.accession, e.modality, v.state from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where r.assignee=$2 and v.state in ('DRAFT','IN_REVIEW','SIGNED') and ($1::text[] is null or e.department_id = any($1))", [dep, p.userId])).rows;
     });
   }

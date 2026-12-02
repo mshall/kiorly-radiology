@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { createServer as net } from "node:net";
 import type { AddressInfo } from "node:net";
 import { createWorld, buildSite, who, slot, draftFlow, fullFlow } from "./helpers.ts";
+import { manualIdentity } from "../src/production-adapters.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
 
@@ -18,7 +19,7 @@ before(async () => {
   if (!pw || !AXE) { if (process.env.KX_REQUIRE_BROWSER) throw new Error("browser tooling missing"); return; }
   try { browser = await pw.chromium.launch(); } catch { if (process.env.KX_REQUIRE_BROWSER) throw new Error("no browser"); return; }
   const free = await new Promise<number>((r) => { const s = net().listen(0, "127.0.0.1", () => { const p = (s.address() as AddressInfo).port; s.close(() => r(p)); }); });
-  base = `http://127.0.0.1:${free}`; w = await createWorld((_db) => ({ publicBaseUrl: base })); server = buildServer(w.app, w.tokens);
+  base = `http://127.0.0.1:${free}`; w = await createWorld((_db) => ({ publicBaseUrl: base, patients: { async confirmIdentity(k: string, proof: unknown) { return proof === `ok:${k}` || manualIdentity.confirmIdentity(k, proof); }, async findDuplicates() { return []; } } })); /* test proofs plus the production staff ID check */ server = buildServer(w.app, w.tokens);
   await new Promise<void>((r) => server.listen(free, "127.0.0.1", r)); ok = true;
 });
 after(async () => { await browser?.close(); server?.close(); await w?.close(); });
@@ -89,6 +90,45 @@ test("Reporting through the browser: template, save, sign, release, sealed docum
   await page.click("#sharelist button"); await page.waitForFunction(() => /withdrawn|مسحوب/.test(document.querySelector("#sharelist")?.textContent ?? "")); await page.click("#sharecancel");
   await pub.goto(link); await pub.waitForSelector("#sbox .err");
   assert.deepEqual(problems, []); void d; await context.close();
+});
+
+test("Pre-exam in the browser: ID checked, safety screening by the radiologist (technologist refused when a physician must decide), placed on the booked machine, started", async (ctx) => {
+  if (!ok) return ctx.skip("browser tooling not available");
+  const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ui_pre" }); const recep = who.reception(s.orgId);
+  const clinic = `clinic_${s.orgId}`; await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CPR", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
+  const ref = await w.app.issueDigitalReferral(who.doctor(clinic), { referralId: "ref_pre", patientKey: s.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
+  await w.app.claim(recep, { reference: ref.secureReference, patientProof: `ok:${s.patientKey}` });
+  const bk = await w.app.createBooking(recep, { serviceId: s.ctService, patientKey: s.patientKey, equipmentId: s.ct, ...slot("14"), referralId: "ref_pre", referralItemId: "i1" });
+  await w.app.bookingEvent(recep, bk.bookingId, "confirm", "c-pre"); await w.app.bookingEvent(recep, bk.bookingId, "check_in", "ci-pre"); const ex = await w.app.createExam(recep, bk.bookingId);
+  const exState = async () => (await w.db.system((c) => c.query("select state, identity_confirmed from exams where id=$1", [ex.examId]))).rows[0];
+  // technologist: ID checked, then screening is refused because the uncovered questions need a physician
+  const t = await newPage(w.tokens.sign(who.tech(s.orgId, { permissions: [...who.tech(s.orgId).permissions, "radiology.screen"] }), 3600));
+  await t.page.click('[data-tab="tech"]'); await t.page.waitForSelector("#techlist .item");
+  await t.page.click('#techlist button:has-text("ID checked")'); await t.page.waitForFunction(() => /Identity confirmed/.test(document.querySelector("#toast")?.textContent ?? ""));
+  assert.equal((await exState()).identity_confirmed, true);
+  await t.page.click('#techlist button:has-text("Safety screening")'); await t.page.waitForSelector(`#screen-${ex.examId}`);
+  assert.ok(await t.page.locator(`#screen-${ex.examId} select[name=pregnancy]`).count(), "CT asks the pregnancy question");
+  if (process.env.RM_SCREENSHOT_DIR) await t.page.screenshot({ path: `${process.env.RM_SCREENSHOT_DIR}/console-screening-en.png`, fullPage: true }); // evidence only (Chromium, not a device)
+  await t.page.selectOption(`#screen-${ex.examId} select[name=pregnancy]`, "NO"); await t.page.fill(`#screen-${ex.examId} input[name=reason]`, "answers reviewed (synthetic)"); await t.page.click(`#screen-${ex.examId} button[type=submit]`);
+  await t.page.waitForFunction(() => /radiologist or screening clinician/.test(document.querySelector("#toast")?.textContent ?? ""));
+  assert.equal((await exState()).state, "AWAITING_SCREENING", "nothing was cleared by the technologist");
+  await t.context.close();
+  // radiologist clears it; then the technologist places it on the booked machine and starts it
+  const r = await newPage(w.tokens.sign(who.radiologist(s.orgId), 3600)); await r.page.click('[data-tab="tech"]'); await r.page.waitForSelector("#techlist .item");
+  await r.page.click('#techlist button:has-text("Safety screening")'); await r.page.selectOption(`#screen-${ex.examId} select[name=pregnancy]`, "NO"); await r.page.fill(`#screen-${ex.examId} input[name=reason]`, "reviewed by radiologist (synthetic)");
+  await r.page.click(`#screen-${ex.examId} button[type=submit]`); await r.page.waitForFunction(() => /Screening recorded/.test(document.querySelector("#toast")?.textContent ?? ""));
+  assert.equal((await exState()).state, "SCREENED"); await r.context.close();
+  const t2 = await newPage(w.tokens.sign(who.tech(s.orgId), 3600)); await t2.page.click('[data-tab="tech"]'); await t2.page.waitForSelector('#techlist button:has-text("Place on booked machine")');
+  await t2.page.click('#techlist button:has-text("Place on booked machine")'); await t2.page.waitForSelector('#techlist button:has-text("Start examination")');
+  await t2.page.click('#techlist button:has-text("Start examination")'); await t2.page.waitForFunction(async () => true);
+  for (let i = 0; i < 40 && (await exState()).state !== "IN_PROGRESS"; i++) await new Promise((x) => setTimeout(x, 100));
+  assert.equal((await exState()).state, "IN_PROGRESS");
+  assert.deepEqual([...t.problems.filter((x: string) => !/status of 422/.test(x)), ...r.problems, ...t2.problems], [], "no console or CSP errors (the technologist's 422 refusal is expected)");
+  // Arabic: the screening form reads right to left with Arabic questions
+  const a = await newPage(w.tokens.sign(who.tech(s.orgId), 3600), { ar: true }); await a.page.click('[data-tab="tech"]'); await a.page.waitForSelector("#techlist");
+  assert.equal(await a.page.evaluate(() => document.documentElement.dir), "rtl");
+  if (process.env.RM_SCREENSHOT_DIR) await a.page.screenshot({ path: `${process.env.RM_SCREENSHOT_DIR}/console-technician-ar.png`, fullPage: true });
+  await a.context.close();
 });
 
 test("Technician actions, critical result raised and acknowledged, billing invoice, overview, all in the browser", async (ctx) => {

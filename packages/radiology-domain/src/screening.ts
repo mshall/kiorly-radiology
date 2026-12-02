@@ -25,7 +25,8 @@ export interface ScreeningEvaluation {
   requiresPhysician: boolean;
 }
 
-const REQUIRED_QUESTIONS = (m: ModalityId): string[] => {
+/** Screening questions every examination of this modality must answer (exported so worklists can show the form). */
+export const REQUIRED_QUESTIONS = (m: ModalityId): string[] => {
   const d = MODALITIES[m]; const q: string[] = [];
   if (d.pregnancyScreening) q.push("pregnancy");
   if (d.contrastPossible) q.push("contrast_allergy", "renal_function");
