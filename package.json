@@ -11,9 +11,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain && npm run test -w @kiorly/dental-domain && npm run test -w @kiorly/edge-gateway && npm run test -w @kiorly/interop-fhir && npm run test -w @kiorly/radiology-adapters && npm run test -w @kiorly/provider-host && npm run test:arch && npm run test -w @kiorly/radiology-api && npm run test -w @kiorly/dental-api",
-    "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain && npm run typecheck -w @kiorly/dental-domain && npm run typecheck -w @kiorly/edge-gateway && npm run typecheck -w @kiorly/interop-fhir && npm run typecheck -w @kiorly/radiology-adapters && npm run typecheck -w @kiorly/provider-host && npm run typecheck -w @kiorly/radiology-api && npm run typecheck -w @kiorly/dental-api",
+    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain && npm run test -w @kiorly/dental-domain && npm run test -w @kiorly/edge-gateway && npm run test -w @kiorly/interop-fhir && npm run test -w @kiorly/radiology-adapters && npm run test:arch && npm run test -w @kiorly/radiology-api && npm run test -w @kiorly/dental-api",
+    "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain && npm run typecheck -w @kiorly/dental-domain && npm run typecheck -w @kiorly/edge-gateway && npm run typecheck -w @kiorly/interop-fhir && npm run typecheck -w @kiorly/radiology-adapters && npm run typecheck -w @kiorly/radiology-api && npm run typecheck -w @kiorly/dental-api",
     "scaffold": "node packages/vertical-framework/scripts/scaffold.ts",
     "test:arch": "node --test \"test/*.test.ts\""
+  },
+  "devDependencies": {
+    "@kiorex/engines": "file:vendor/kiorex-engines-0.8.0.tgz"
   }
 }

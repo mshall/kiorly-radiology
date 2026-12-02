@@ -1,7 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { providers } from "@kiorex/engines";
-import { ProviderFlagOff, ProviderHost, validateProviderDocument } from "@kiorly/provider-host";
-import type { ProviderConfig } from "@kiorly/provider-host";
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -25,10 +23,10 @@ const envOf = (): providers.Environment => { const e = process.env.KX_ENV; retur
 
 export function providerWiring(d: Deps) {
   const { db } = d; const environment = d.providerEnvironment ?? envOf();
-  const host = new ProviderHost({
+  const host = new providers.ProviderHost({
     tenantSql: (org, fn) => db.tenant(org, (c) => fn((t, p) => c.query(t, p as unknown[]))), environment,
-    ...(d.providerHttp ? { http: d.providerHttp } : {}), ...(d.providerStream ? { stream: d.providerStream } : {}), ...(d.providerSecrets ? { env: d.providerSecrets } : {}), ...(d.now ? { now: () => Date.parse(d.now()) } : {}),
-    resolveConfig: async (orgId, family): Promise<ProviderConfig | null> => db.tenant(orgId, async (c) => {
+    http: d.providerHttp ?? providers.makeFetchTransport(fetch),  ...(d.providerStream ? { stream: d.providerStream } : {}), env: d.providerSecrets ?? process.env, ...(d.now ? { now: () => Date.parse(d.now()) } : {}),
+    resolveConfig: async (orgId, family): Promise<providers.ProviderConfig | null> => db.tenant(orgId, async (c) => {
       const flag = FAMILY_FLAG[family]; if (!flag || !(await flagOn(c, orgId, flag))) return null;
       const r = (await c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [orgId, family])).rows[0];
       return { enabled: true, mode: (r?.mode ?? "simulated") as providers.Mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
@@ -38,7 +36,7 @@ export function providerWiring(d: Deps) {
   /** A provider failure is reported as a domain error with a stable code; a family that is OFF is FEATURE_DISABLED. Nothing is ever simulated into success. */
   const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
     try { return await fn(); } catch (e) {
-      if (e instanceof ProviderFlagOff) throw new DomainError("FEATURE_DISABLED", e.message);
+      if (e instanceof providers.ProviderFlagOff) throw new DomainError("FEATURE_DISABLED", e.message);
       if (e instanceof providers.ProviderCallError) throw new DomainError("PROVIDER_ERROR", `the provider call failed (${e.code})`);
       if ((e as { code?: string })?.code === "PROVIDER_NOT_CONFIGURED") throw new DomainError("PROVIDER_NOT_CONFIGURED", (e as Error).message);
       throw e;
@@ -48,7 +46,7 @@ export function providerWiring(d: Deps) {
   // ---------- settings ----------
   async function setProviderSettings(p: Principal, family: string, i: { mode?: unknown; adapter?: unknown; settings?: unknown }) {
     requirePermission(p, "radiology.admin");
-    const doc = { [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }; const problems = validateProviderDocument(doc, FAMILIES);
+    const doc = { [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }; const problems = providers.validateProviderDocument(doc, FAMILIES);
     if (problems.length) throw new DomainError("INVALID_INPUT", problems.join("; "));
     return db.tenant(p.orgId, async (c) => {
       await c.query("insert into provider_settings(org_id,family,mode,adapter,settings,updated_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,family) do update set mode=$3, adapter=$4, settings=$5, updated_by=$6, updated_at=now()", [p.orgId, family, i.mode, i.adapter ?? "", JSON.stringify(i.settings ?? {}), p.userId]);

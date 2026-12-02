@@ -1,7 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
 import { providers } from "@kiorex/engines";
-import { ProviderFlagOff, ProviderHost, validateProviderDocument } from "@kiorly/provider-host";
-import type { ProviderConfig } from "@kiorly/provider-host";
 import { DomainError } from "@kiorly/vertical-framework";
 import { claimEvent, invoiceTotal } from "@kiorly/dental-domain";
 import type { Claim, ClaimEvent, Invoice } from "@kiorly/dental-domain";
@@ -22,10 +20,10 @@ const envOf = (): providers.Environment => { const e = process.env.KX_ENV; retur
 
 export function providerApi(d: Deps, op: Op) {
   const { db } = d; const environment = d.providerEnvironment ?? envOf();
-  const host = new ProviderHost({
+  const host = new providers.ProviderHost({
     tenantSql: (org, fn) => db.tenant(org, (c) => fn((t, p) => c.query(t, p as unknown[]))), environment,
-    ...(d.providerHttp ? { http: d.providerHttp } : {}), ...(d.providerStream ? { stream: d.providerStream } : {}), ...(d.providerSecrets ? { env: d.providerSecrets } : {}), now: () => Date.parse(d.now()),
-    resolveConfig: async (orgId, family): Promise<ProviderConfig | null> => db.tenant(orgId, async (c) => {
+    http: d.providerHttp ?? providers.makeFetchTransport(fetch),  ...(d.providerStream ? { stream: d.providerStream } : {}), env: d.providerSecrets ?? process.env, now: () => Date.parse(d.now()),
+    resolveConfig: async (orgId, family): Promise<providers.ProviderConfig | null> => db.tenant(orgId, async (c) => {
       const flag = FAMILY_FLAG[family]; if (!flag || !effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [orgId])).rows).has(flag)) return null;
       const r = (await c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [orgId, family])).rows[0];
       return { enabled: true, mode: (r?.mode ?? "simulated") as providers.Mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
@@ -33,7 +31,7 @@ export function providerApi(d: Deps, op: Op) {
   });
   const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
     try { return await fn(); } catch (e) {
-      if (e instanceof ProviderFlagOff) throw new DomainError("FEATURE_DISABLED", e.message);
+      if (e instanceof providers.ProviderFlagOff) throw new DomainError("FEATURE_DISABLED", e.message);
       if (e instanceof providers.ProviderCallError) throw new DomainError("PROVIDER_ERROR", `the provider call failed (${e.code})`);
       if ((e as { code?: string })?.code === "PROVIDER_NOT_CONFIGURED") throw new DomainError("PROVIDER_NOT_CONFIGURED", (e as Error).message);
       throw e;
@@ -41,7 +39,7 @@ export function providerApi(d: Deps, op: Op) {
   };
 
   const settings = op({ name: "set-provider-settings", perm: ["dental.admin"], write: true, admin: true, entity: "provider" }, async (x, i: Rec) => {
-    const family = String(i.family ?? ""); const problems = validateProviderDocument({ [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }, FAMILIES);
+    const family = String(i.family ?? ""); const problems = providers.validateProviderDocument({ [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }, FAMILIES);
     if (problems.length) throw new DomainError("BAD_REQUEST", problems.join("; "));
     await x.c.query("insert into provider_settings(org_id,family,mode,adapter,settings,updated_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,family) do update set mode=$3, adapter=$4, settings=$5, updated_by=$6, updated_at=now()", [x.orgId, family, i.mode, i.adapter ?? "", JSON.stringify(i.settings ?? {}), x.p.userId]);
     return { id: family, family, mode: i.mode, adapter: i.adapter ?? "" };

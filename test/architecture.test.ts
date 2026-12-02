@@ -27,7 +27,7 @@ test("KVF (layer 2) depends on no vertical and on nothing outside itself and nod
 
 test("domain engines (layer 1) import only themselves, node builtins and KVF; never another vertical's package", () => {
   for (const pkg of PACKAGES.filter((p) => p !== LAYER2)) for (const f of sources(pkg)) for (const i of imports(f)) {
-    const ok = i.startsWith("./") || i.startsWith("node:") || i === "@kiorly/vertical-framework" || (pkg === "provider-host" && i === "@kiorex/engines"); // the provider host is the one package that wraps the shared engine layer
+    const ok = i.startsWith("./") || i.startsWith("node:") || i === "@kiorly/vertical-framework";
     assert.ok(ok, `${relative(ROOT, f)} imports ${i}`);
   }
 });
