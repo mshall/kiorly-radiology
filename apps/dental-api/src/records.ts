@@ -1,6 +1,6 @@
 import { DomainError } from "@kiorly/vertical-framework";
 import { ATTACHMENT_KINDS, CONSENT_KINDS, STARTER_CONSENT_TEMPLATES, advanceAligner, approveTemplate, cancelRx, checkAttachment, checkTeeth, consentSupports, draftNote, draftRx, editNote, implantEvent, issueRx, openOrthoCase, orthoEvent,
-  placeImplant, planImplant, safeFilename, signConsent, signNote, validateEndo, validatePediatricVisit, validateSurgery, verifyNoteSeal, withdrawConsent, RX_NOTICE, ageYearsAt, isMinor } from "@kiorly/dental-domain";
+  placeImplant, planImplant, safeFilename, signConsent, signNote, validateEndo, validatePediatricVisit, validateSurgery, verifyNoteSeal, withdrawConsent, RX_NOTICE, ageYearsAt, isMinor, rxControlledBlockers } from "@kiorly/dental-domain";
 import type { ClinicalNote, ConsentRecord, ConsentTemplate, DentalExam, EndoRecord, ImplantEvent, ImplantFixture, ImplantSite, NoteKind, OrthoCase, OrthoEvent, PediatricVisit, Prescription, RxItem, SurgeryRecord } from "@kiorly/dental-domain";
 import { emit } from "./outbox.ts";
 import { requireCredential } from "./charts.ts";
@@ -95,7 +95,7 @@ export function recordsApi(d: Deps, op: Op, scanUpload: (orgId: string, subjectI
   const rxDraft = op({ name: "draft-prescription", perm: ["dental.prescribe"], write: true, entity: "prescription" }, async (x, i: Rec) => {
     requireCredential(x);
     const id = ident(i.prescriptionId, "prescriptionId"); const patientRef = ident(i.patientRef, "patientRef"); await patientDob(x.c, x.orgId, patientRef);
-    const r = draftRx({ id, patientRef, prescriberId: x.p.userId, items: arr<RxItem>(i.items, "items"), indication: str(i.indication, "indication", 300), at: x.now });
+    const r = draftRx({ id, patientRef, prescriberId: x.p.userId, items: arr<RxItem>(i.items, "items"), indication: str(i.indication, "indication", 300), at: x.now }, { controlledIngredients: (await x.cfg()).controlledIngredients });
     await x.c.query("insert into prescriptions(org_id,id,patient_ref,status,rx) values($1,$2,$3,$4,$5)", [x.orgId, id, patientRef, r.status, JSON.stringify(r)]);
     return rxView(await row(x.c, "prescriptions", x.orgId, id));
   });
@@ -103,7 +103,7 @@ export function recordsApi(d: Deps, op: Op, scanUpload: (orgId: string, subjectI
     requireCredential(x);
     const id = ident(i.prescriptionId, "prescriptionId"); const r = await row(x.c, "prescriptions", x.orgId, id, true); checkRev(r, i.expectedRev);
     if (r.rx.prescriberId !== x.p.userId) throw new DomainError("FORBIDDEN", "only the prescriber issues their prescription");
-    const n = issueRx(r.rx, i.allergiesChecked === true, x.now);
+    const n = issueRx(r.rx, i.allergiesChecked === true, x.now, { controlledIngredients: (await x.cfg()).controlledIngredients });
     await x.c.query("update prescriptions set rx=$3, status=$4, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(n), n.status]);
     await emit(x.c, x.orgId, "DentalPrescriptionIssued", { prescriptionId: id, patientRef: n.patientRef, at: x.now }, `DentalPrescriptionIssued:${id}`, x.now);
     return rxView(await row(x.c, "prescriptions", x.orgId, id));
@@ -120,6 +120,7 @@ export function recordsApi(d: Deps, op: Op, scanUpload: (orgId: string, subjectI
     if (!d.prescriptions) throw new DomainError("INTEGRATION_NOT_CONFIGURED", "the Clinic eRx endpoint is not configured for this deployment");
     const id = ident(i.prescriptionId, "prescriptionId"); const r = await row(x.c, "prescriptions", x.orgId, id, true);
     if (r.rx.status !== "ISSUED") throw new DomainError("INVALID_TRANSITION", "hand off an issued record");
+    if (rxControlledBlockers(r.rx.items, (await x.cfg()).controlledIngredients).length) throw new DomainError("CONTROLLED_NOT_PERMITTED", "controlled medicines are never handed to eRx"); // E16: never relayed, even for a record issued before the list grew
     const out = await d.prescriptions.startPrescription({ encounterRef: id, patientRef: r.rx.patientRef, prescriberId: x.p.userId });
     const n = { ...r.rx, erxDraftRef: out.draftRef };
     await x.c.query("update prescriptions set rx=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(n)]);

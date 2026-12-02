@@ -6,7 +6,7 @@ import { KNOWN_ENTITLEMENTS, KNOWN_FLAGS, arr, bad, ident, isoDate, notFound, ob
 import type { Deps, Op, Rec } from "./core.ts";
 import type { Principal } from "./auth.ts";
 
-const CONFIG_KEYS = ["numbering", "arabicDigits", "currency", "perio", "minorAgeYears", "imagingMaxAgeDays", "chairTurnoverMinutes", "defaultLabTurnaroundDays", "sterilization"];
+const CONFIG_KEYS = ["numbering", "arabicDigits", "currency", "perio", "minorAgeYears", "imagingMaxAgeDays", "chairTurnoverMinutes", "defaultLabTurnaroundDays", "sterilization", "controlledIngredients"];
 const LAYERS = ["MARKET", "ORGANIZATION"] as const;
 const FLAG_DEF = new Map(dentalManifest.featureFlags.map((f) => [f.key, f]));
 

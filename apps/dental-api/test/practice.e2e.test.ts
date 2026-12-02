@@ -131,6 +131,20 @@ test("prescription records: credentialed prescriber only, allergy check, print n
   assert.equal(ok(await w.call(dr, "POST", "/v1/prescriptions/rx1/cancel", { reason: "wrong patient" })).prescription.status, "CANCELLED");
 });
 
+test("E16: controlled medicines are never drafted, issued or handed to eRx (flag, schedule, configured ingredient list), and the refusal is 422 CONTROLLED_NOT_PERMITTED", async () => {
+  const s = await buildSite(w, { label: "rxc" }); const dr = prescriber(s.orgId);
+  const item = { drug: "Ibuprofen", dose: "400 mg", route: "ORAL", frequency: "every 8 hours", durationDays: 3 };
+  const flagged = await w.call(dr, "POST", "/v1/prescriptions", { prescriptionId: "c1", patientRef: s.patient, items: [{ ...item, drug: "Brand Z", controlled: true }], indication: "pain" });
+  assert.equal(flagged.status, 422); assert.equal(flagged.body.code, "CONTROLLED_NOT_PERMITTED");
+  assert.equal((await w.call(dr, "POST", "/v1/prescriptions", { prescriptionId: "c2", patientRef: s.patient, items: [{ ...item, schedule: "psychotropic" }], indication: "pain" })).body.code, "CONTROLLED_NOT_PERMITTED");
+  ok(await w.call(dr, "POST", "/v1/prescriptions", { prescriptionId: "c3", patientRef: s.patient, items: [{ ...item, drug: "Tramadol 50 mg" }], indication: "pain" })); // no list configured yet: a free-text drug is not detected
+  ok(await w.call(who.admin(s.orgId), "PUT", "/v1/config/dental/ORGANIZATION", { value: { controlledIngredients: ["tramadol", "codeine"] }, reason: "market controlled list (synthetic test values)" }));
+  assert.equal((await w.call(dr, "POST", "/v1/prescriptions/c3/issue", { allergiesChecked: true })).body.code, "CONTROLLED_NOT_PERMITTED", "issue re-checks against the current list");
+  assert.equal((await w.call(dr, "POST", "/v1/prescriptions", { prescriptionId: "c4", patientRef: s.patient, items: [{ ...item, drug: "Paracetamol/Codeine" }], indication: "pain" })).body.code, "CONTROLLED_NOT_PERMITTED");
+  const events = await w.db.system(async (c) => (await c.query("select count(*)::int n from outbox where org_id=$1 and event->>'name'='DentalPrescriptionIssued'", [s.orgId])).rows[0].n);
+  assert.equal(events, 0, "no prescription event left the building");
+});
+
 test("attachments: type decided from bytes, size cap, checksum, download is audited and private to the tenant", async () => {
   const s = await buildSite(w, { label: "at" }); const dr = who.dentist(s.orgId); const other = await buildSite(w, { label: "at2" });
   const up = { attachmentId: "f1", patientRef: s.patient, kind: "XRAY_IMAGE", filename: "bitewing 16.png", dataBase64: PNG, teeth: [16, 17], caption: "bitewing right" };

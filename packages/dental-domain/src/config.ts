@@ -25,14 +25,19 @@ export interface DentalConfig {
   dayEndHour: number;
   /** No default: until the organisation's infection-control officer configures it, no sterilization cycle is released. */
   sterilization?: SterilizationPolicy;
+  /**
+   * NEEDS_HUMAN (market pack / regulator list): controlled ingredient names that block a free-text prescription item (E16). Default empty: Kiorly never invents
+   * a regulator list. Items flagged controlled or carrying a schedule are blocked regardless (@kiorex/erx-core).
+   */
+  controlledIngredients: string[];
 }
 export const DENTAL_CONFIG_DEFAULTS: DentalConfig = {
   numbering: "FDI", arabicDigits: false, currency: "EGP",
   perio: { pocketFlagMm: 4, deepPocketMm: 6, changeFlagMm: 2 },
   minorAgeYears: 21, imagingMaxAgeDays: 180, chairTurnoverMinutes: 15, defaultLabTurnaroundDays: 7,
-  recallDays: {}, remindersEnabled: true, timezone: "Africa/Cairo", dayStartHour: 9, dayEndHour: 21,
+  recallDays: {}, remindersEnabled: true, timezone: "Africa/Cairo", dayStartHour: 9, dayEndHour: 21, controlledIngredients: [],
 };
-export const NEEDS_HUMAN_CONFIG = ["minorAgeYears", "imagingMaxAgeDays", "perio", "sterilization"] as const;
+export const NEEDS_HUMAN_CONFIG = ["minorAgeYears", "imagingMaxAgeDays", "perio", "sterilization", "controlledIngredients"] as const;
 
 export function validateDentalConfig(c: Partial<DentalConfig>): string[] {
   const o: string[] = [];
@@ -47,6 +52,7 @@ export function validateDentalConfig(c: Partial<DentalConfig>): string[] {
   if (c.dayStartHour !== undefined && !(Number.isInteger(c.dayStartHour) && c.dayStartHour >= 0 && c.dayStartHour <= 23)) o.push("dayStartHour 0 to 23");
   if (c.dayEndHour !== undefined && !(Number.isInteger(c.dayEndHour) && c.dayEndHour >= 1 && c.dayEndHour <= 24 && c.dayEndHour > (c.dayStartHour ?? 0))) o.push("dayEndHour after dayStartHour");
   if (c.recallDays) for (const [k, v] of Object.entries(c.recallDays)) if (!(Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 1100)) o.push(`recallDays.${k} 1 to 1100`);
+  if (c.controlledIngredients !== undefined && !(Array.isArray(c.controlledIngredients) && c.controlledIngredients.length <= 500 && c.controlledIngredients.every((w) => typeof w === "string" && w.trim().length >= 3 && w.length <= 80))) o.push("controlledIngredients: up to 500 names of 3 to 80 characters");
   if (c.sterilization) {
     const s = c.sterilization;
     if (!s.approvedBy?.trim()) o.push("sterilization policy needs the approving officer");

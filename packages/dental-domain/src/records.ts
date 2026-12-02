@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { DomainError, canonicalJson } from "@kiorly/vertical-framework";
+import { assessControlled, CONTROLLED_NOT_PERMITTED } from "@kiorex/erx-core";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 
@@ -88,7 +89,27 @@ export const STARTER_CONSENT_TEMPLATES: readonly Pick<ConsentTemplate, "kind" | 
 }));
 
 // ------------------------------------------------------------------------------------------------ prescriptions (record + print; not an electronic prescription)
-export interface RxItem { drug: string; strength?: string; form?: string; dose: string; route: "ORAL" | "TOPICAL" | "RINSE" | "OTHER"; frequency: string; durationDays: number; instructions?: string }
+export interface RxItem {
+  drug: string; strength?: string; form?: string; dose: string; route: "ORAL" | "TOPICAL" | "RINSE" | "OTHER"; frequency: string; durationDays: number; instructions?: string;
+  /** Catalogue or prescriber flag (additive). True blocks the item: controlled medicines are never issued (E16, @kiorex/erx-core). */
+  controlled?: boolean;
+  /** Catalogue schedule or class text (additive); anything other than "not scheduled" blocks the item. */
+  schedule?: string;
+}
+export interface RxSafetyOptions { /** Organisation or market list of controlled ingredient names (DentalConfig.controlledIngredients). Empty means only flag and schedule are checked. */ controlledIngredients?: readonly string[] }
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/**
+ * E16 safety P0: items that must stop a prescription. The flag and schedule rule is the shared one (@kiorex/erx-core assessControlled); the ingredient list
+ * matches the free-text drug name case-insensitively from a word start (so a brand that contains the ingredient is caught). An unknown drug is never an override.
+ */
+export function rxControlledBlockers(items: readonly RxItem[], controlledIngredients: readonly string[] = []): RxItem[] {
+  const words = controlledIngredients.map((w) => w.trim()).filter(Boolean).map((w) => new RegExp(`(^|[^\\p{L}])${escapeRe(w)}`, "iu"));
+  return items.filter((i) => assessControlled({ controlled: i.controlled ?? null, schedule: i.schedule ?? null }).blocked || words.some((re) => re.test(i.drug ?? "")));
+}
+function assertNoControlledRx(items: readonly RxItem[], o?: RxSafetyOptions): void {
+  const hit = rxControlledBlockers(items, o?.controlledIngredients ?? []);
+  if (hit.length) throw new DomainError(CONTROLLED_NOT_PERMITTED, `controlled medicines cannot be prescribed through Kiorly Dental (${hit.length} item${hit.length > 1 ? "s" : ""}); use the paper process that applies to you`);
+}
 export interface Prescription {
   id: string; patientRef: string; prescriberId: string; items: RxItem[]; indication: string; allergiesChecked: boolean; status: "DRAFT" | "ISSUED" | "CANCELLED";
   createdAt: string; issuedAt?: string; cancelledAt?: string; cancelReason?: string; erxDraftRef?: string;
@@ -110,13 +131,15 @@ export function validateRx(items: RxItem[], indication: string): string[] {
   if (!indication?.trim()) out.push("indication");
   return out;
 }
-export function draftRx(i: { id: string; patientRef: string; prescriberId: string; items: RxItem[]; indication: string; at: string }): Prescription {
+export function draftRx(i: { id: string; patientRef: string; prescriberId: string; items: RxItem[]; indication: string; at: string }, o?: RxSafetyOptions): Prescription {
   const issues = validateRx(i.items, i.indication); if (issues.length) throw new DomainError("RX_INVALID", issues.join("; "));
+  assertNoControlledRx(i.items, o);
   return { id: i.id, patientRef: i.patientRef, prescriberId: i.prescriberId, items: i.items, indication: i.indication.trim(), allergiesChecked: false, status: "DRAFT", createdAt: i.at };
 }
 /** Issuing needs the prescriber to confirm the allergy check. The engine does not check interactions: that remains the prescriber's duty. */
-export function issueRx(r: Prescription, allergiesChecked: boolean, at: string): Prescription {
+export function issueRx(r: Prescription, allergiesChecked: boolean, at: string, o?: RxSafetyOptions): Prescription {
   if (r.status !== "DRAFT") throw new DomainError("INVALID_TRANSITION", `a ${r.status.toLowerCase()} prescription cannot be issued`);
+  assertNoControlledRx(r.items, o); // re-checked at issue: the list may have grown since the draft
   if (!allergiesChecked) throw new DomainError("ALLERGY_CHECK_REQUIRED", "confirm the allergy check before issuing");
   return { ...r, allergiesChecked: true, status: "ISSUED", issuedAt: at };
 }
