@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { eventInbox, inboxRunner } from "@kiorex/engines";
 import { DomainError, acceptAnnouncedReferral, safeEq } from "@kiorly/radiology-domain";
+import { SqlInboxStore } from "@kiorly/vertical-framework";
 import type { ReferralRecord } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -93,38 +94,9 @@ function parseEnvelope(v: unknown): Envelope {
   return e as unknown as Envelope;
 }
 
-/** Storage port of the shared runner over inbound_events. The consumer is the source system; the key is (organisation, source, eventId). */
-export class PgInboxStore implements inboxRunner.InboxStore<Tx> {
-  private readonly db: Db;
-  constructor(db: Db) { this.db = db; }
+/** Storage port of the shared runner over inbound_events: the shared SQL adapter (@kiorly/vertical-framework SqlInboxStore). The consumer is the source system. */
+export class PgInboxStore extends SqlInboxStore<Tx> implements inboxRunner.InboxStore<Tx> {
   static consumer = (_orgId: string, source: string) => source;
-  private rec = (r: Record<string, any>, consumer: string): inboxRunner.InboxRecord => ({ orgId: r.org_id, consumer, eventId: r.event_id, eventType: r.event_type, state: r.state, attempts: Number(r.attempts), nextAttemptAt: new Date(r.next_attempt_at), lastError: r.last_error, payload: r.payload });
-  async find(orgId: string, consumer: string, eventId: string) {
-    const source = consumer;
-    const r = (await this.db.tenant(orgId, (c) => c.query("select * from inbound_events where org_id=$1 and source=$2 and event_id=$3 and state in ('PROCESSED','FAILED','DEAD')", [orgId, source, eventId]))).rows[0];
-    return r ? this.rec(r, consumer) : null;
-  }
-  async save(r: inboxRunner.InboxRecord) {
-    const orgId = r.orgId, source = r.consumer;
-    await this.db.tenant(orgId, (c) => c.query(`insert into inbound_events(org_id,source,event_id,event_type,state,attempts,next_attempt_at,last_error,payload) values($1,$2,$3,$4,$5,$6,$7,$8,$9)
-      on conflict (org_id,source,event_id) do update set state=$5, attempts=$6, next_attempt_at=$7, last_error=$8`, [orgId, source, r.eventId, r.eventType, r.state, r.attempts, r.nextAttemptAt, r.lastError, JSON.stringify(r.payload)]));
-  }
-  async applyOnce(e: inboxRunner.InboxEventIn, prev: inboxRunner.InboxRecord | null, attempts: number, handler: (tx: Tx) => Promise<unknown>) {
-    const orgId = e.orgId, source = e.consumer;
-    return this.db.tenant(orgId, async (c) => {
-      const claimed = prev
-        ? await c.query("update inbound_events set state='PROCESSED', attempts=$4, last_error=null, processed_at=now() where org_id=$1 and source=$2 and event_id=$3 and state='FAILED' and attempts=$5", [orgId, source, e.eventId, attempts, prev.attempts])
-        : await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,attempts,payload,processed_at) values($1,$2,$3,$4,'PROCESSED',$5,$6,now()) on conflict (org_id,source,event_id) do nothing", [orgId, source, e.eventId, e.eventType, attempts, JSON.stringify(e.payload)]);
-      if (!claimed.rowCount) return { status: "DUPLICATE" as const };
-      const result = await handler(c); // a handler error rolls the claim back with it: no effect without its record, no record without its effect
-      return { status: "APPLIED" as const, result };
-    });
-  }
-  async resetDead(orgId: string, consumer: string, eventIds: string[]) {
-    const source = consumer;
-    return (await this.db.tenant(orgId, (c) => c.query("update inbound_events set state='FAILED', attempts=0, next_attempt_at=now(), last_error=null where org_id=$1 and source=$2 and event_id = any($3) and state='DEAD'", [orgId, source, eventIds]))).rowCount ?? 0;
-  }
-  isDuplicateError(err: unknown) { return (err as { code?: string })?.code === "23505"; }
 }
 
 export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Record<string, Handler> } = {}) {

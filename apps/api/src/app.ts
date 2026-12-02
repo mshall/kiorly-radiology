@@ -8,6 +8,7 @@ import { mobileApi } from "./mobile.ts";
 import { risApi } from "./ris.ts";
 import { auditChainApi } from "./audit-chain.ts";
 import { inboxApi } from "./inbox.ts";
+import { outboxApi } from "./outbox.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
@@ -31,7 +32,7 @@ export function buildApp(d: Deps) {
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...outboxApi(d), ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

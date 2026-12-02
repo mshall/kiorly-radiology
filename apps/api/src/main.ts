@@ -10,6 +10,9 @@ import { buildServer } from "./http.ts";
 import { identityFeatureEnabled } from "./patient-identity.ts";
 import { noPacs, noPay, manualIdentity, webhookNotifier, unconfiguredNotifier } from "./production-adapters.ts";
 import { MockKiorexPassportClient, RealKiorexPassportClient, passportMode } from "./kiorex-passport.client.ts";
+import { signedWebhookSender } from "@kiorly/vertical-framework";
+import { dispatchOutbox } from "./outbox.ts";
+import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
@@ -51,6 +54,12 @@ if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.dr
 if (env.RM_AUDIT_SEAL_MINUTES && Number(env.RM_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_AUDIT_SEAL_MINUTES) * 60_000).unref();
 // E46: background retry of failed inbound events, off unless RM_INBOX_TICK=on (the inbox itself is behind the launch-locked flag radiology.inbound_inbox).
 if (env.RM_INBOX_TICK === "on") setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
+// E46 outbound: signed delivery of the outbox to the Kiorex radiology webhook. Off unless the receiver URL, the client key and the secret (by reference,
+// KX_SECRET_RADIOLOGY_WEBHOOK) are all set; the organisation must also be CONNECTED. Contract mismatches and 4xx refusals dead-letter (replay: /v1/outbound/events/replay).
+if (env.RM_KIOREX_WEBHOOK_URL && env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK) {
+  const send = signedWebhookSender({ url: env.RM_KIOREX_WEBHOOK_URL, clientKey: env.RM_KIOREX_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK }, RADIOLOGY_AGGREGATES, contractPort);
+  setInterval(() => { dispatchOutbox(db, send).catch((e) => console.error(`worker outbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 15_000).unref();
+}
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
 buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));

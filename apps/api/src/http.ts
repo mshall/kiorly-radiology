@@ -150,6 +150,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/v1/inbound/events/replay", ({ p, body }) => app.replayInbound(p, body));
   add("GET", "/v1/referral-intake", ({ p, query }) => app.listReferralIntake(p, query.get("status") ?? undefined));
   add("POST", "/v1/referral-intake/accept", ({ p, body }) => app.acceptReferralIntake(p, body));
+  add("GET", "/v1/outbound/events", ({ p, query }) => app.listOutbound(p, query.get("status") ?? undefined));
+  add("POST", "/v1/outbound/events/replay", ({ p, body }) => app.replayOutbound(p, body));
   add("GET", "/v1/safety/screening-rules", ({ p }) => app.listScreeningRules(p));
   add("POST", "/v1/safety/screening-rules", ({ p, body }) => app.draftScreeningRule(p, body));
   add("POST", "/v1/safety/screening-rules/:id/versions/:v/approve", ({ p, params, body }) => app.approveScreeningRule(p, { ruleId: params[0], version: params[1], note: body?.note }));

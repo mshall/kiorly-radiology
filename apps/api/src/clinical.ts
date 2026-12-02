@@ -520,7 +520,10 @@ export function clinicalApi(d: Deps) {
       }
       await audit(c, p.orgId, p.userId, "REPORT_RELEASED", "report", reportId, { versionNo: v.versionNo });
       await d.onReportReleased?.(c, p, { reportId, versionNo: v.versionNo, examId: ex.id });
-      await emit(c, p.orgId, "RadiologyReportReleased", { reportId, versionNo: v.versionNo, patientKey: ex.patient_key }, `RadiologyReportReleased:${reportId}:${v.versionNo}`, now);
+      // contracts 1.19.0 needs patientRef, contentHash and releasedAt. patientRef is the patient's per-centre Kiorex reference (Passport link), never the local key;
+      // a patient with no Kiorex link has no Kiorex reader, so the event is then kept local (outbox.ts).
+      const kxRef = (await c.query("select kiorex_passport_ref from patients where patient_key=$1", [ex.patient_key])).rows[0]?.kiorex_passport_ref as string | null | undefined;
+      await emit(c, p.orgId, "RadiologyReportReleased", { reportId, versionNo: v.versionNo, patientKey: ex.patient_key, contentHash: v.seal!.contentHash, releasedAt: now, ...(kxRef ? { patientRef: kxRef } : {}) }, `RadiologyReportReleased:${reportId}:${v.versionNo}`, now);
       let notified = false;
       if (ex.referral_id) {
         const cur = await loadReferral(c, ex.referral_id); const to = cur.rec.document.referrer?.practitionerId;
