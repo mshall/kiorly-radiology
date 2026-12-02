@@ -84,3 +84,17 @@ test("status callback: signature checked, dead devices revoked, final status rec
   assert.ok((await w.db.system((c) => c.query("select revoked_at from push_devices where id='dev-1'"))).rows[0].revoked_at, "the dead device is revoked");
   const w2 = await createWorld(); try { await rejectsCode(w2.app.receiveCommsStatus(body, signed(body)), "COMMS_NOT_CONFIGURED"); } finally { await w2.close(); }
 });
+
+test("7-day purge: final rows older than 7 days keep only recipient ref, kind and subjectRef (push tokens and variables gone); recent and pending rows untouched; a second run is a no-op", async () => {
+  const all = await rows(); const final = all.filter((r: any) => r.state !== "PENDING"); assert.ok(final.length >= 1 && final.some((r: any) => r.request.recipient.push), "a final row still holds push tokens before the purge");
+  const old = final[0].id, recent = final[1]?.id;
+  await w.db.system((c) => c.query("update comms_outbox set final_at = now() - interval '8 days' where id=$1", [old]));
+  if (recent) await w.db.system((c) => c.query("update comms_outbox set final_at = now() - interval '6 days' where id=$1", [recent]));
+  const n = await w.app.commsStore.purgeFinal(Date.now()); assert.ok(n >= 1);
+  const after = await rows(); const o = after.find((r: any) => r.id === old)!;
+  assert.deepEqual(Object.keys(o.request.recipient).sort(), ["kind", "ref"]); assert.equal(o.request.variables, undefined);
+  assert.ok(!JSON.stringify(o.request).includes("tok-synthetic"), "no push token survives");
+  if (recent) assert.ok(after.find((r: any) => r.id === recent)!.request.recipient.push, "a row final for less than 7 days keeps its data");
+  for (const r of after.filter((x: any) => x.state === "PENDING")) assert.deepEqual(r.request, all.find((x: any) => x.id === r.id)!.request, "pending rows are never purged");
+  assert.equal(await w.app.commsStore.purgeFinal(Date.now()), 0, "idempotent: nothing left to purge");
+});

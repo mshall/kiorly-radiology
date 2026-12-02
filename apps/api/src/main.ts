@@ -80,3 +80,5 @@ function passportDeps(e: NodeJS.ProcessEnv) {
   const baseUrl = e.KIOREX_BASE_URL, clientKey = e.KIOREX_PARTNER_CLIENT_KEY, clientSecret = e.KIOREX_PARTNER_CLIENT_SECRET;
   return { client: new RealKiorexPassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
 }
+// ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); RM_COMMS_PURGE=off stops it.
+if (env.RM_COMMS_PURGE !== "off") setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();

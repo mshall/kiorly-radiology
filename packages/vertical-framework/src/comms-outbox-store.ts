@@ -1,7 +1,7 @@
 /**
  * ADR-101 (single communication layer), product side: one Postgres adapter for the `CommsOutboxStore` port of `@kiorex/engines` commsClient, shared by the
  * Radiology and Dental APIs. Structural types only (no dependency). Table: `comms_outbox` from the engines `COMMS_OUTBOX_DDL` (each product's migration),
- * plus the additive `final_status` / `final_at` columns that status callbacks fill. Times are epoch milliseconds on the port and timestamptz in the table.
+ * plus the additive `final_status` / `final_at` columns that status callbacks fill. `purgeFinal` is the 7-day contact-data purge the DDL asks for. Times are epoch milliseconds on the port and timestamptz in the table.
  */
 import type { SqlClient, SqlDb } from "./inbox-store.ts";
 
@@ -35,6 +35,18 @@ export class SqlCommsOutboxStore<Tx extends SqlClient> {
     return this.db.system(async (c) => (await c.query(`update comms_outbox set lease_until=$3, updated_at=now() where id in (
         select id from comms_outbox where state='PENDING' and next_attempt_at <= $1 and lease_until <= $1 order by next_attempt_at, created_at limit $2 for update skip locked) returning *`,
       [new Date(now), limit, new Date(now + leaseMs)])).rows.map(this.row));
+  }
+  /**
+   * Retention (COMMS_OUTBOX_DDL note, ADR-101): seven days after a row is final (SENT, FAILED or EXPIRED; time = final_at, else updated_at), contact data goes:
+   * the request keeps only recipient.ref, recipient.kind and recipient.subjectRef, and loses its variables. Only rows that still hold something are touched,
+   * so a second run changes nothing. Returns the number of rows purged.
+   */
+  async purgeFinal(nowMs: number, olderThanMs = 7 * 24 * 3_600_000): Promise<number> {
+    return (await this.db.system((c) => c.query(`update comms_outbox set request = jsonb_set(request - 'variables', '{recipient}',
+        jsonb_strip_nulls(jsonb_build_object('ref', request->'recipient'->'ref', 'kind', request->'recipient'->'kind', 'subjectRef', request->'recipient'->'subjectRef'))), updated_at = updated_at
+      where state in ('SENT','FAILED','EXPIRED') and coalesce(final_at, updated_at) < $1
+        and (request ? 'variables' or exists (select 1 from jsonb_object_keys(coalesce(request->'recipient','{}'::jsonb)) k where k not in ('ref','kind','subjectRef')))`,
+      [new Date(nowMs - olderThanMs)]))).rowCount ?? 0;
   }
   async update(id: string, patch: Patch): Promise<void> {
     const map: Record<string, [string, (v: any) => unknown]> = { state: ["state", (v) => v], attempts: ["attempts", (v) => v], nextAttemptAt: ["next_attempt_at", (v) => new Date(v)], leaseUntil: ["lease_until", (v) => new Date(v)],

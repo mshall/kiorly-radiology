@@ -41,3 +41,5 @@ const server = buildServer(app, tokens, {
 server.listen(Number(env.PORT ?? 4700), () => console.log(JSON.stringify({ msg: "kiorly-dental api listening (simulated adapters)", port: Number(env.PORT ?? 4700) })));
 const stop = () => { server.close(() => { void db.close().then(() => process.exit(0)); }); setTimeout(() => process.exit(1), 10_000).unref(); };
 process.on("SIGTERM", stop); process.on("SIGINT", stop);
+// ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); KD_COMMS_PURGE=off stops it.
+if (env.KD_COMMS_PURGE !== "off") setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();

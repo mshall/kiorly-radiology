@@ -64,3 +64,10 @@ test("status callback over HTTP: signed, de-duplicated, a hub failure marks the 
   const id = q.idempotency_key.split(":").slice(2).join(":");
   assert.equal((await reminders()).find((x: any) => x.id === id)?.state, "FAILED");
 });
+
+test("7-day purge: a final reminder request older than 7 days keeps only recipient ref, kind and subjectRef, without variables; a second run is a no-op", async () => {
+  await w.db.system((c) => c.query("update comms_outbox set state='SENT', final_at = now() - interval '8 days' where org_id=$1 and request->>'dryRun' is null", [S.orgId]));
+  const n = await w.app.commsStore.purgeFinal(Date.now()); assert.ok(n >= 1);
+  for (const r of (await comms()).filter((x: any) => !x.request.dryRun)) { assert.deepEqual(Object.keys(r.request.recipient).sort(), ["kind", "ref", "subjectRef"]); assert.equal(r.request.variables, undefined); }
+  assert.equal(await w.app.commsStore.purgeFinal(Date.now()), 0);
+});
