@@ -24,6 +24,8 @@ type Rec = Record<string, any>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; needsKey: boolean; big: boolean; h: (r: Req) => Promise<unknown> }
 
 export interface ServerOptions { devLogin?: boolean; webRoot?: string; corsOrigins?: string[]; metricsToken?: string; log?: (line: string) => void; metrics?: Metrics; ready?: () => Promise<boolean>; scrapeGauges?: () => Promise<Record<string, number>> }
+/** The linked patient a service-plane call speaks for (nothing else from the body reaches the read operations). */
+const svcWho = (b: Rec | undefined) => ({ patientRef: b?.patientRef, kiorexUserRef: b?.kiorexUserRef });
 export function buildServer(app: App, tokens: TokenService, opts: ServerOptions = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const metrics = opts.metrics ?? new Metrics();
   const routes: Route[] = [];
@@ -74,6 +76,12 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   r("/v1/me/payments", ({ p }) => app.kpPatientPayments(p, {}));
   r("/v1/me/payments/:intentId", ({ p, params }) => app.kpPatientPayment(p, { intentId: params[0] }));
   r("/v1/me/refunds", ({ p }) => app.kpPatientRefunds(p, {}));
+  // the same operations for the Kiorex platform's dental-care proxy (service credential with dental.patient_service, linked patient named in the body, dental.patient_app on)
+  add("POST", "/v1/service/pay/invoices", ({ p, body }) => app.kpPatientInvoices(p, svcWho(body)), { read: true });
+  w("/v1/service/pay/invoices/:id/payments", ({ p, params, body, key }) => app.kpPatientStart(p, { ...body, invoiceId: params[0] }, key));
+  add("POST", "/v1/service/pay/payments", ({ p, body }) => app.kpPatientPayments(p, svcWho(body)), { read: true });
+  add("POST", "/v1/service/pay/payments/:intentId", ({ p, params, body }) => app.kpPatientPayment(p, { ...svcWho(body), intentId: params[0] }), { read: true });
+  add("POST", "/v1/service/pay/refunds", ({ p, body }) => app.kpPatientRefunds(p, svcWho(body)), { read: true });
   w("/v1/platform/orgs/:id/kiorly-pay", ({ p, params, body, key }) => app.kpSetMerchants(p, { ...body, orgId: params[0] }, key), "PUT");
   r("/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body ?? {}), "POST"); // idempotent on the event id, so no Idempotency-Key
   r("/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));

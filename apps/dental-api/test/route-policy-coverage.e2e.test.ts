@@ -49,7 +49,7 @@ test("the platform-admin plane refuses a clinic administrator, and the patient-a
   for (const [m, p] of [["POST", "/v1/admin/organizations"], ["PUT", "/v1/admin/organizations/x/flags"], ["PUT", "/v1/admin/organizations/x/entitlements"], ["GET", "/v1/admin/organizations"], ["POST", "/v1/admin/onboard"]] as const) {
     const res = await w.call(adm, m, p, m === "GET" ? undefined : {}); assert.equal(res.status, 403, `${m} ${p}`);
   }
-  for (const [m, p] of [["POST", "/v1/service/link/redeem"], ["POST", "/v1/service/patient-home"], ["POST", "/v1/service/appointment-request"]] /* link/revoke is deliberately also a front-desk action (patients may ask staff to unlink) */ as const) {
+  for (const [m, p] of [["POST", "/v1/service/link/redeem"], ["POST", "/v1/service/patient-home"], ["POST", "/v1/service/appointment-request"], ["POST", "/v1/service/pay/invoices"], ["POST", "/v1/service/pay/invoices/x/payments"], ["POST", "/v1/service/pay/payments"], ["POST", "/v1/service/pay/payments/x"], ["POST", "/v1/service/pay/refunds"]] /* link/revoke is deliberately also a front-desk action (patients may ask staff to unlink) */ as const) {
     assert.equal((await w.call(adm, m, p, {})).status, 403, `${m} ${p}`);
   }
 });

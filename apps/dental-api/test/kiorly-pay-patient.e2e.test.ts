@@ -163,3 +163,35 @@ test("refund status: a refund the practice requests shows as REQUESTED, then SUC
   assert.equal(ok(await w.call(A, "GET", `/v1/me/payments/${r.intentId}`)).refunds[0].status, "SUCCEEDED", "payments already made stay readable");
   assert.ok((ok(await w.call(A, "GET", "/v1/me/refunds")).refunds as any[]).some((f) => f.refundId === q.refundId));
 });
+
+test("service plane for the Kiorex dental-care proxy: the platform's credential acts only for a linked, unrevoked account and gets the same answers as /v1/me; staff and unlinked accounts are refused", async () => {
+  await flag(true);
+  const svc = { userId: "kiorex-platform", orgId: S.orgId, role: "SERVICE" as const, permissions: ["dental.patient_service"] };
+  const as = (patientRef: string, kiorexUserRef: string) => ({ patientRef, kiorexUserRef });
+  const i = await invoice("p-a"); const other = await invoice("p-b");
+  // patient_app (counsel sign-off) gates the service plane, as for /v1/service/patient-home
+  assert.equal((await w.call(svc, "POST", "/v1/service/pay/invoices", as("p-a", "kx-a"))).body.code, "FEATURE_DISABLED");
+  ok(await w.call(who.kiorly(S.orgId), "PUT", `/v1/admin/organizations/${S.orgId}/flags`, { flags: { "dental.patient_app": true }, gateEvidence: { "dental.patient_app": "COUNSEL-REF" } }));
+  assert.equal((await w.call(svc, "POST", "/v1/service/pay/invoices", as("p-a", "kx-a"))).body.code, "NOT_LINKED");
+  const fd = { ...who.viewer(S.orgId), permissions: ["dental.view", "dental.front_desk"] };
+  const code = ok(await w.call(fd, "POST", "/v1/patients/p-a/link-code", {})).code; ok(await w.call(svc, "POST", "/v1/service/link/redeem", { code, kiorexUserRef: "kx-a" }));
+  const list = ok(await w.call(svc, "POST", "/v1/service/pay/invoices", as("p-a", "kx-a"))).invoices as any[];
+  assert.deepEqual(list.map((x) => x.invoiceId).sort(), (ok(await w.call(A, "GET", "/v1/me/invoices")).invoices as any[]).map((x) => x.invoiceId).sort(), "same answer as the patient's own route");
+  assert.ok(list.some((x) => x.invoiceId === i.id) && !list.some((x) => x.invoiceId === other.id));
+  assert.equal((await w.call(svc, "POST", "/v1/service/pay/invoices", as("p-b", "kx-a"))).body.code, "NOT_LINKED", "the linked account cannot be pointed at another patient");
+  assert.equal((await w.call(svc, "POST", `/v1/service/pay/invoices/${other.id}/payments`, { ...as("p-a", "kx-a"), method: "card" })).status, 404);
+  const r = ok(await w.call(svc, "POST", `/v1/service/pay/invoices/${i.id}/payments`, { ...as("p-a", "kx-a"), method: "card", channel: "android", amountMinor: 50000 }, { key: "svc-start-1" }));
+  assert.deepEqual([r.purpose, r.amountMinor, r.nextAction.type], ["PARTIAL", 50000, "redirect"]); const n = calls.length;
+  assert.deepEqual(ok(await w.call(svc, "POST", `/v1/service/pay/invoices/${i.id}/payments`, { ...as("p-a", "kx-a"), method: "card", channel: "android", amountMinor: 50000 }, { key: "svc-start-1" })), r, "same key, same answer"); assert.equal(calls.length, n);
+  for (const needle of ["kx-a", "p-a", "kiorex-platform"]) assert.ok(!calls.at(-1)!.body.includes(needle), `no ${needle} sent to the gateway`);
+  assert.equal((await w.db.system((c) => c.query("select created_by from online_payments where intent_id=$1", [r.intentId]))).rows[0].created_by, "kiorex-user:kx-a", "recorded as started by the linked Kiorex user");
+  await capture(r.intentId);
+  const one = ok(await w.call(svc, "POST", `/v1/service/pay/payments/${r.intentId}`, as("p-a", "kx-a"))); assert.deepEqual([one.status, one.capturedMinor], ["SUCCEEDED", 50000]);
+  assert.ok((ok(await w.call(svc, "POST", "/v1/service/pay/payments", as("p-a", "kx-a"))).payments as any[]).some((x) => x.intentId === r.intentId));
+  assert.ok(Array.isArray(ok(await w.call(svc, "POST", "/v1/service/pay/refunds", as("p-a", "kx-a"))).refunds));
+  // a staff member (even billing) cannot use the service plane; a patient token cannot either
+  for (const t of [bill(S.orgId), { ...who.admin(S.orgId) }, A]) assert.equal((await w.call(t, "POST", "/v1/service/pay/invoices", as("p-a", "kx-a"))).status, 403);
+  // after the patient unlinks, the platform can no longer act for them
+  ok(await w.call(svc, "POST", "/v1/service/link/revoke", as("p-a", "kx-a")));
+  assert.equal((await w.call(svc, "POST", `/v1/service/pay/payments/${r.intentId}`, as("p-a", "kx-a"))).body.code, "NOT_LINKED");
+});
