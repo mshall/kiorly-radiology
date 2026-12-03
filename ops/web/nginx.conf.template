@@ -1,0 +1,31 @@
+# Static staff web for kiorly-radiology / kiorly-dental: serves /app/ with the same headers the API's own static handler sends, and proxies every other path
+# to the API on the same origin (so the CSP connect-src 'self' holds). Rendered at start by the nginx image's envsubst step: ${API_UPSTREAM}, ${WEB_CSP}.
+server {
+  listen 8080;
+  server_tokens off;
+  absolute_redirect off;
+  root /usr/share/nginx/html;
+  client_max_body_size 600m;
+
+  location = / { return 302 /app/; }
+  location = /app { return 302 /app/; }
+  location /app/ {
+    index index.html;
+    try_files $uri $uri/index.html =404;
+    add_header cache-control "no-store" always;
+    add_header content-security-policy "${WEB_CSP}" always;
+    add_header x-content-type-options "nosniff" always;
+    add_header referrer-policy "no-referrer" always;
+    add_header permissions-policy "camera=(), microphone=(), geolocation=()" always;
+  }
+  location = /web-healthz { access_log off; add_header content-type text/plain; return 200 "ok\n"; }
+  location / {
+    proxy_pass http://${API_UPSTREAM};
+    proxy_http_version 1.1;
+    proxy_set_header host $host;
+    proxy_set_header x-forwarded-for $proxy_add_x_forwarded_for;
+    proxy_set_header x-forwarded-proto $http_x_forwarded_proto;
+    proxy_request_buffering off;
+    proxy_read_timeout 120s;
+  }
+}
