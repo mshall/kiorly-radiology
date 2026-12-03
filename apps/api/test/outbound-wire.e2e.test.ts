@@ -89,3 +89,19 @@ test("a payload that does not match the contract is dead at once with CONTRACT_I
   received.length = 0; const out = await dispatchOutbox(w.db, send(), new Date(Date.parse(w.now()) + 9_000_000)); assert.equal(out.dead, 1); assert.equal(received.length, 0);
   assert.match((await rows(S.orgId)).find((r) => r.event.eventId === "e-bad")!.last_error!, /^CONTRACT_INVALID/);
 });
+
+test("G-P1-04: the engine's claim means four dispatchers running at once deliver each due row exactly once", async () => {
+  const base = (await rows(S.orgId)).find((r) => r.event.name === "RadiologyReportReleased")!;
+  const ids: string[] = [];
+  for (let i = 0; i < 5; i++) {
+    const eventId = `00000000-0000-4000-8000-00000000000${i}`; ids.push(eventId);
+    await w.db.system((c) => c.query("insert into outbox(org_id,idempotency_key,event,status,next_attempt_at) values($1,$2,$3,'PENDING',$4)", [S.orgId, `par-${i}-${eventId}`, JSON.stringify({ ...base.event, eventId }), new Date(0)]));
+  }
+  received.length = 0; mode = "ok";
+  const at = new Date(Date.parse(w.now()) + 20_000_000);
+  const outs = await Promise.all([1, 2, 3, 4].map(() => dispatchOutbox(w.db, send(), at)));
+  assert.equal(outs.reduce((n, o) => n + o.sent, 0), 5, "five rows, five deliveries in total");
+  const got = received.map((m) => JSON.parse(m.body).eventId as string).filter((x) => ids.includes(x)).sort();
+  assert.deepEqual(got, [...ids].sort(), "each row reached the receiver once");
+  assert.equal((await rows(S.orgId)).filter((r) => ids.includes(r.event.eventId) && r.status !== "SENT").length, 0);
+});

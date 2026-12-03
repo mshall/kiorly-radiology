@@ -18,6 +18,6 @@
     "e2e:stack": "node scripts/e2e-private-stack.ts"
   },
   "devDependencies": {
-    "@kiorex/engines": "file:vendor/kiorex-engines-0.9.0.tgz"
+    "@kiorex/engines": "file:vendor/kiorex-engines-0.10.0.tgz"
   }
 }

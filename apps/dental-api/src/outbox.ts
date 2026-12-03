@@ -1,3 +1,4 @@
+import { outboxRunner } from "@kiorex/engines";
 import { randomUUID } from "node:crypto";
 import { DENTAL_EVENTS } from "@kiorly/dental-domain";
 import type { DentalEventName } from "@kiorly/dental-domain";
@@ -28,9 +29,9 @@ export async function emit(c: Tx, orgId: string, name: DentalEventName, payload:
 }
 
 export type { DispatchResult } from "@kiorly/vertical-framework";
-/** Shared leased dispatcher (vertical-framework dispatchSqlOutbox, G-P1-04). */
-export const dispatchOutbox = (db: Db, send: (ev: unknown) => Promise<void>, now = new Date()) => dispatchSqlOutbox(db, send, now);
-/** Outbound dead letter: the shared list and audited, permissioned replay (vertical-framework sqlOutboxOps). */
+/** Delivery through the shared outbox state machine (@kiorex/engines outboxRunner over the vertical-framework SQL store, G-P1-04). */
+export const dispatchOutbox = (db: Db, send: (ev: unknown) => Promise<void>, now = new Date()) => dispatchSqlOutbox(db, send, outboxRunner, now);
+/** Outbound dead letter: the shared list and audited, permissioned replay (engines replayFailed through vertical-framework sqlOutboxOps). */
 export function outboxApi(d: { db: Db; now: () => string }) {
-  return sqlOutboxOps<Tx, Principal>(d.db, d.now, (p) => { if (!p.permissions.includes("dental.inbox.replay")) throw new DomainError("FORBIDDEN", "missing dental.inbox.replay"); }, (c, p, id, reason) => audit(c, p.orgId, p.userId, "OUTBOX_REPLAYED", "outbox_event", id, { reason }));
+  return sqlOutboxOps<Tx, Principal>(d.db, d.now, outboxRunner, (p) => { if (!p.permissions.includes("dental.inbox.replay")) throw new DomainError("FORBIDDEN", "missing dental.inbox.replay"); }, (c, p, id, reason) => audit(c, p.orgId, p.userId, "OUTBOX_REPLAYED", "outbox_event", id, { reason }));
 }
