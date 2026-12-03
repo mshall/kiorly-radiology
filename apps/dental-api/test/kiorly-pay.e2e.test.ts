@@ -21,6 +21,11 @@ const pay = createServer((req, res) => {
     calls.push({ path: req.url!, body }); const key = req.headers["idempotency-key"] as string; if (!key) return send(400, { code: "IDEMPOTENCY_KEY_REQUIRED" });
     if (byKey.has(`${req.url}|${key}`)) return send(201, byKey.get(`${req.url}|${key}`));
     const b = JSON.parse(body); let m: RegExpMatchArray | null;
+    if (req.url === "/api/v1/kiorly-pay/v1/payment-links") { // kiorex-platform c4f93d02: the link's intent is created up front and returned as intentId
+      const intentId = `pi_${randomUUID().slice(0, 8)}`; const it: Intent = { id: intentId, orgId: b.merchantRef.orgId, merchantId: b.merchantRef.merchantId, subject: b.subject, amountMinor: b.amount.amountMinor, currency: b.amount.currency, captured: 0, refunded: 0 };
+      intents.set(intentId, it); const id = `pl_${randomUUID().slice(0, 8)}`; const out = { id, intentId, url: `https://pay.example/l/${id}`, qr: { kind: "LINK", content: `https://pay.example/l/${id}` }, expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), status: "ACTIVE" };
+      byKey.set(`${req.url}|${key}`, out); return send(201, out);
+    }
     if (req.url === "/api/v1/kiorly-pay/v1/payment-intents") {
       const id = `pi_${randomUUID().slice(0, 8)}`; intents.set(id, { id, orgId: b.merchantRef.orgId, merchantId: b.merchantRef.merchantId, subject: b.subject, amountMinor: b.amount.amountMinor, currency: b.amount.currency, captured: 0, refunded: 0 });
       const out = { id, status: "REQUIRES_ACTION", amount: b.amount, refundedMinor: 0, captureMode: "AUTO", subject: b.subject, nextAction: { type: "redirect", url: `https://pay.example/checkout/${id}` }, createdAt: new Date().toISOString() };
@@ -77,7 +82,7 @@ test("off by default; the practice's merchants are set only by a Kiorly administ
 
 test("a treatment-plan invoice paid in full: model A merchant, only ids and the purpose go out; nothing moves until the signed capture, then once", async () => {
   const i = await invoice(); const b = bill(S.orgId);
-  const r = ok(await w.call(b, "POST", `/v1/invoices/${i.id}/online-payments`, {})); assert.equal(r.model, "STANDALONE"); assert.equal(r.amountMinor, i.total); assert.match(r.payUrl, /^https:\/\/pay\.example\//);
+  const r = ok(await w.call(b, "POST", `/v1/invoices/${i.id}/online-payments`, {})); assert.equal(r.model, "STANDALONE"); assert.equal(r.amountMinor, i.total); assert.match(r.payUrl, /^https:\/\/pay\.example\/l\//); assert.match(calls.at(-1)!.path, /\/payment-links$/, "a Kiorly Pay payment link");
   const sent = calls.at(-1)!.body; const q = JSON.parse(sent); assert.deepEqual(q.merchantRef, { orgId: S.orgId, merchantId: "m_dental_a" }); assert.deepEqual(q.subject, { type: "dental_invoice", id: i.id }); assert.deepEqual(q.metadata, { purpose: "FULL" });
   for (const needle of ["Synthetic Dental Patient", "p-kp", "KD-FILL", "+2010", "tooth", "surfaces", "procedure"]) assert.ok(!sent.includes(needle), `no ${needle} sent`);
   assert.equal((await invState(i.id)).paidMinor, 0, "a started payment is not a payment");

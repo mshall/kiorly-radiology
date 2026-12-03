@@ -70,11 +70,13 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
   /** Starts an online payment on an issued invoice: the whole balance, or `amountMinor` for a partial payment or an instalment. The provider call is outside any transaction. */
   async function start(p: Parameters<typeof plan>[0], i: Rec, key: string) {
     const pl = await plan(p, i);
-    let intent: Awaited<ReturnType<PayClientPort["createIntent"]>>;
+    // a Kiorly Pay payment link: its intent exists up front (intentId), so the callbacks name an intent recorded here
+    let link: Awaited<ReturnType<PayClientPort["createPaymentLink"]>>;
     try {
-      intent = await client().createIntent({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, captureMode: "AUTO", country: pl.country, channel: i.channel === "web" ? "web" : "pos", metadata: { purpose: pl.purpose } }, { idempotencyKey: `den.${pl.invoiceId}.${pl.n}.${key}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
+      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, captureMode: "AUTO", country: pl.country, channel: i.channel === "web" ? "web" : "pos", metadata: { purpose: pl.purpose }, ttlSeconds: 72 * 3600 }, { idempotencyKey: `den.${pl.invoiceId}.${pl.n}.${key}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
     } catch (e) { return payError(e); }
-    const out = await record(p, { invoiceId: pl.invoiceId, intentId: intent.id, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: intent.status, checkoutUrl: intent.nextAction?.type === "redirect" ? intent.nextAction.url ?? null : null }, `${key}:rec`);
+    if (!link.intentId) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
+    const out = await record(p, { invoiceId: pl.invoiceId, intentId: link.intentId, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: "REQUIRES_METHOD", checkoutUrl: link.url }, `${key}:rec`);
     return out;
   }
   const list = op({ name: "kiorly-pay-list", perm: ["dental.billing.view"] }, async (x, i: Rec) => {

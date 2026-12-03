@@ -55,11 +55,13 @@ export function onlinePaymentsApi(d: PayDeps) {
     });
     if (plan.open) return view(plan.open, true);
     const key = `rad.${bookingId}.${purpose}.${plan.paid}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120);
-    let intent: Awaited<ReturnType<PayClientPort["createIntent"]>>;
+    // a Kiorly Pay payment link: its intent exists up front (intentId), so the callbacks name an intent recorded here; a replay of the key returns the same link
+    let link: Awaited<ReturnType<PayClientPort["createPaymentLink"]>>;
     try {
-      intent = await client().createIntent({ merchantRef: { orgId: p.orgId, merchantId: plan.merchantId }, subject: { type: "radiology_booking", id: bookingId }, amount: { amountMinor: plan.due, currency: plan.currency }, captureMode: "AUTO", country: plan.country, channel, ...(typeof i.returnUrl === "string" && /^https:\/\//.test(i.returnUrl) ? { returnUrl: i.returnUrl } : {}), metadata: { purpose } }, { idempotencyKey: key });
+      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: plan.merchantId }, subject: { type: "radiology_booking", id: bookingId }, amount: { amountMinor: plan.due, currency: plan.currency }, captureMode: "AUTO", country: plan.country, channel, metadata: { purpose }, ttlSeconds: 72 * 3600 }, { idempotencyKey: key });
     } catch (e) { return payError(e); }
-    const checkoutUrl = intent.nextAction?.type === "redirect" ? intent.nextAction.url ?? null : null;
+    if (!link.intentId) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
+    const intent = { id: link.intentId, status: "REQUIRES_METHOD" }; const checkoutUrl = link.url;
     return db.tenant(p.orgId, async (c) => {
       await recordIntent(c, { orgId: p.orgId, intentId: intent.id, subjectType: "radiology_booking", subjectId: bookingId, purpose, model: plan.model, merchantId: plan.merchantId, amountMinor: plan.due, currency: plan.currency, status: intent.status, checkoutUrl, by: p.userId, now: d.now() });
       await audit(c, p.orgId, p.userId, "ONLINE_PAYMENT_STARTED", "booking", bookingId, { intentId: intent.id, purpose, model: plan.model, amountMinor: plan.due });

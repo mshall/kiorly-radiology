@@ -29,6 +29,11 @@ const pay = createServer((req, res) => {
     if (key && byKey.has(`${req.url}|${key}`)) return send(201, byKey.get(`${req.url}|${key}`));
     const b = body ? JSON.parse(body) : {}; const base = "/api/v1/kiorly-pay/v1";
     let m: RegExpMatchArray | null;
+    if (req.url === `${base}/payment-links`) { // kiorex-platform c4f93d02: the link's intent is created up front and returned as intentId
+      const intentId = `pi_${randomUUID().slice(0, 8)}`; const it: Intent = { id: intentId, orgId: b.merchantRef.orgId, merchantId: b.merchantRef.merchantId, subject: b.subject, amountMinor: b.amount.amountMinor, currency: b.amount.currency, status: "REQUIRES_METHOD", captured: 0, refunded: 0, seq: 0 };
+      intents.set(intentId, it); const id = `pl_${randomUUID().slice(0, 8)}`; const out = { id, intentId, url: `https://pay.example/l/${id}`, qr: { kind: "LINK", content: `https://pay.example/l/${id}` }, expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), status: "ACTIVE" };
+      byKey.set(`${req.url}|${key}`, out); return send(201, out);
+    }
     if (req.url === `${base}/payment-intents`) {
       const id = `pi_${randomUUID().slice(0, 8)}`; const it: Intent = { id, orgId: b.merchantRef.orgId, merchantId: b.merchantRef.merchantId, subject: b.subject, amountMinor: b.amount.amountMinor, currency: b.amount.currency, status: "REQUIRES_ACTION", captured: 0, refunded: 0, seq: 0 };
       intents.set(id, it); const out = { id, status: it.status, amount: b.amount, refundedMinor: 0, captureMode: "AUTO", subject: b.subject, nextAction: { type: "redirect", url: `https://pay.example/checkout/${id}` }, createdAt: new Date().toISOString() };
@@ -90,7 +95,7 @@ test("off by default: starting an online payment is FEATURE_DISABLED; the mercha
 test("model A deposit: the intent names the centre's own merchant, carries only ids and the purpose; nothing changes until the signed callback, then exactly once", async () => {
   const b = await booking(S); const rc = who.reception(S.orgId);
   const r = await call(rc, "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "DEPOSIT" }); assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.equal(r.body.model, "STANDALONE"); assert.equal(r.body.amountMinor, Math.floor(b.amount / 2)); assert.match(r.body.payUrl, /^https:\/\/pay\.example\/checkout\//);
+  assert.equal(r.body.model, "STANDALONE"); assert.equal(r.body.amountMinor, Math.floor(b.amount / 2)); assert.match(r.body.payUrl, /^https:\/\/pay\.example\/l\//); assert.match(calls.at(-1)!.path, /\/payment-links$/, "a Kiorly Pay payment link"); assert.equal(JSON.parse(calls.at(-1)!.body).ttlSeconds, 259200);
   const req = JSON.parse(calls.at(-1)!.body); assert.deepEqual(req.merchantRef, { orgId: S.orgId, merchantId: `m_a_${S.orgId}` }); assert.deepEqual(req.subject, { type: "radiology_booking", id: b.id }); assert.deepEqual(req.metadata, { purpose: "DEPOSIT" });
   for (const needle of ["Synthetic Patient", S.patientKey, "ultrasound", "Abdominal"]) assert.ok(!calls.at(-1)!.body.includes(needle), `no ${needle} sent to the gateway`);
   assert.equal((await call(rc, "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "DEPOSIT" })).body.intentId, r.body.intentId, "a second start returns the open intent");

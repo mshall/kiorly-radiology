@@ -26,6 +26,8 @@ export const FINAL_INTENT: readonly IntentStatus[] = ["SUCCEEDED", "PARTIALLY_RE
 /** The subset of the @kiorex/pay-contract product client a vertical uses (structural, so this layer does not import it). */
 export interface PayClientPort {
   createIntent(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; captureMode?: "AUTO" | "MANUAL"; country?: string; channel?: "web" | "ios" | "android" | "pos"; returnUrl?: string; metadata?: Record<string, string> }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; nextAction?: { type: string; url?: string } | null }>;
+  /** Pay link (kiorex-platform c4f93d02): the link's intent is created up front (REQUIRES_METHOD) and returned as intentId, so every callback names an intent the product recorded. */
+  createPaymentLink(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; captureMode?: "AUTO" | "MANUAL"; country?: string; channel?: "web" | "ios" | "android" | "pos"; metadata?: Record<string, string>; ttlSeconds?: number }, c?: { idempotencyKey?: string }): Promise<{ id: string; intentId: string; url: string; qr: { kind: string; content: string }; expiresAt: string; status: string }>;
   getIntent(id: string, orgId: string): Promise<{ id: string; status: string }>;
   cancelIntent(id: string, x: { orgId: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string }>;
   createRefund(intentId: string, x: { orgId: string; amountMinor?: number; reason: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; amountMinor: number }>;
