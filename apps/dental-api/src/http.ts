@@ -212,7 +212,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   add("POST", "/v1/service/patient-home", ({ p, body }) => app.patientHome(p, body), { read: true });
   w("/v1/service/appointment-request", ({ p, body, key }) => app.patientRequest(p, body, key));
   add("GET", "/healthz", async () => ({ ok: true }), { auth: false });
-  add("GET", "/readyz", async () => { if (!(await (opts.ready?.() ?? Promise.resolve(true)))) throw new DomainError("NOT_READY", "database unavailable"); return { ready: true }; }, { auth: false });
+  add("GET", "/readyz", async () => { if (!(await (opts.ready?.() ?? Promise.resolve(true)))) throw new DomainError("NOT_READY", "database unavailable or migrations pending"); return { ready: true }; }, { auth: false });
 
   const send = (res: ServerResponse, code: number, payload: unknown, extra: Record<string, string> = {}) => { res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff", ...extra }); res.end(JSON.stringify(payload)); };
   const readBody = async (req: IncomingMessage, limit: number): Promise<Rec> => {

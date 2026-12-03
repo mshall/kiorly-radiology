@@ -5,21 +5,23 @@ import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import type { Notifier } from "./core.ts";
 import { commsClient } from "@kiorex/engines";
+import { loadDentalConfig, simulatedImaging, simulatedNotifier, unconfiguredImaging, unconfiguredNotifier } from "./production.ts";
 
-// Fails closed: refuses to start without real secrets (no defaults). Adapters that need a vendor or another team's endpoint (radiology imaging, a messaging
-// provider) are simulated, and only when KD_MODE=simulated is set explicitly; there is no silent fallback in production.
+// Fails closed: refuses to start with any configuration problem (all listed at once). KD_MODE=simulated runs the in-process imaging and messaging simulators
+// (local development, nothing leaves the system) and is refused on pilot and prod; KD_MODE=production runs no simulator: unconfigured dependencies fail closed.
 const env = process.env;
-if (env.KD_MODE !== "simulated") throw new Error("The real radiology ImagingPort and messaging adapters are not implemented yet; start with KD_MODE=simulated (nothing leaves the system).");
-const db = new Db(env.DATABASE_URL ?? "");
+const cfg = loadDentalConfig(env);
+const db = new Db(cfg.databaseUrl);
 await db.migrate();
-const imaging: ImagingPort = { async requestReferral(i) { return { referralRef: `sim-${i.referralId}` }; } };
-const notifier: Notifier = { mode: "simulated", async send(i) { return { providerRef: `sim-${i.idempotencyKey}` }; } };
-const tokens = new TokenService(env.KD_TOKEN_SECRET);
-const app = buildApp({ db, tokens, imaging, notifier, now: () => new Date().toISOString(), kiorexReachable: () => true, commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x) });
+const production = cfg.mode === "production";
+const imaging: ImagingPort = production ? unconfiguredImaging : simulatedImaging;
+const notifier: Notifier = production ? unconfiguredNotifier : simulatedNotifier;
+const tokens = new TokenService(cfg.tokenSecret || undefined);
+const app = buildApp({ db, tokens, imaging, notifier, productionMode: production, now: () => new Date().toISOString(), kiorexReachable: () => true, commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x) });
 // ADR-101: comms_outbox dispatcher to the Kiorex MessagingHub; off unless KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and KX_SECRET_COMMS_PRODUCT are all set (rows wait durably)
-if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_PRODUCT) {
+if (cfg.comms) {
   const http: commsClient.CommsHttp = async (r) => { const res = await fetch(r.url, { method: r.method, headers: r.headers, ...(r.body ? { body: r.body } : {}), signal: AbortSignal.timeout(r.timeoutMs) }); return { status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() }; };
-  const dispatcher = new commsClient.CommsDispatcher(app.commsStore as unknown as commsClient.CommsOutboxStore, new commsClient.CommsClient({ baseUrl: env.KIOREX_COMMS_URL, productKey: env.KIOREX_COMMS_PRODUCT_KEY, secret: env.KX_SECRET_COMMS_PRODUCT, http }));
+  const dispatcher = new commsClient.CommsDispatcher(app.commsStore as unknown as commsClient.CommsOutboxStore, new commsClient.CommsClient({ baseUrl: cfg.comms.url, productKey: cfg.comms.productKey, secret: cfg.comms.secret, http }));
   setInterval(() => { dispatcher.tick().catch((e) => console.error(`worker comms failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 5_000).unref();
 }
 const gauges = async () => db.system(async (c) => {
@@ -31,15 +33,16 @@ const gauges = async () => db.system(async (c) => {
   };
 });
 // E48: scheduled audit-chain verify and seal, off unless KD_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.
-if (env.KD_AUDIT_SEAL_MINUTES && Number(env.KD_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.KD_AUDIT_SEAL_MINUTES) * 60_000).unref();
+if (cfg.auditSealMinutes) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, cfg.auditSealMinutes * 60_000).unref();
 // E46: background retry of failed inbound events (consent revocations), off unless KD_INBOX_TICK=on; the inbox itself needs dental.marketplace and the service identity.
-if (env.KD_INBOX_TICK === "on") setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
+if (cfg.inboxTick) setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 const server = buildServer(app, tokens, {
-  devLogin: env.NODE_ENV !== "production", corsOrigins: (env.KD_CORS_ORIGINS ?? "").split(",").filter(Boolean), ...(env.KD_METRICS_TOKEN ? { metricsToken: env.KD_METRICS_TOKEN } : {}),
-  log: (l) => console.log(l), ready: async () => { try { await db.pool.query("select 1"); return true; } catch { return false; } }, scrapeGauges: gauges,
+  devLogin: env.NODE_ENV !== "production", corsOrigins: cfg.corsOrigins, ...(cfg.metricsToken ? { metricsToken: cfg.metricsToken } : {}),
+  // ready = the database answers AND every migration in this image is applied
+  log: (l) => console.log(l), ready: async () => (await db.readiness()).ready, scrapeGauges: gauges,
 });
-server.listen(Number(env.PORT ?? 4700), () => console.log(JSON.stringify({ msg: "kiorly-dental api listening (simulated adapters)", port: Number(env.PORT ?? 4700) })));
+server.listen(cfg.port, () => console.log(JSON.stringify({ msg: `kiorly-dental api listening (${cfg.mode})`, port: cfg.port, env: cfg.kxEnv })));
 const stop = () => { server.close(() => { void db.close().then(() => process.exit(0)); }); setTimeout(() => process.exit(1), 10_000).unref(); };
 process.on("SIGTERM", stop); process.on("SIGINT", stop);
 // ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); KD_COMMS_PURGE=off stops it.
-if (env.KD_COMMS_PURGE !== "off") setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();
+if (cfg.commsPurge) setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();

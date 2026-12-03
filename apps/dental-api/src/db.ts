@@ -24,6 +24,16 @@ export class Db {
     }
   }
 
+  /** Readiness: the database answers and every migration file shipped in this image is applied (a half-migrated database is not ready). */
+  async readiness(dir = join(import.meta.dirname, "..", "migrations")): Promise<{ ready: boolean; pending: number }> {
+    try {
+      const files = readdirSync(dir).filter((x) => x.endsWith(".sql"));
+      const applied = new Set((await this.pool.query("select name from schema_migrations")).rows.map((r) => r.name as string));
+      const pending = files.filter((f) => !applied.has(f)).length;
+      return { ready: pending === 0, pending };
+    } catch { return { ready: false, pending: -1 }; }
+  }
+
   async tenant<T>(orgId: string, fn: (c: Tx) => Promise<T>): Promise<T> {
     if (!orgId) throw new DomainError("TENANT_REQUIRED", "no tenant context");
     const c = await this.pool.connect();

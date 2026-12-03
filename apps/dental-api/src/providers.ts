@@ -26,7 +26,10 @@ export function providerApi(d: Deps, op: Op) {
     resolveConfig: async (orgId, family): Promise<providers.ProviderConfig | null> => db.tenant(orgId, async (c) => {
       const flag = FAMILY_FLAG[family]; if (!flag || !effectiveFlags((await c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [orgId])).rows).has(flag)) return null;
       const r = (await c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [orgId, family])).rows[0];
-      return { enabled: true, mode: (r?.mode ?? "simulated") as providers.Mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
+      const mode = (r?.mode ?? "simulated") as providers.Mode;
+      // production: a flag that is on without a sandbox or live adapter fails closed instead of silently running the engine fixture
+      if (d.productionMode && mode === "simulated") throw new DomainError("PROVIDER_NOT_CONFIGURED", `${family}: production needs a sandbox or live adapter (the simulated fixture is refused)`);
+      return { enabled: true, mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
     }),
   });
   const wrap = async <T>(fn: () => Promise<T>): Promise<T> => {
@@ -40,6 +43,7 @@ export function providerApi(d: Deps, op: Op) {
 
   const settings = op({ name: "set-provider-settings", perm: ["dental.admin"], write: true, admin: true, entity: "provider" }, async (x, i: Rec) => {
     const family = String(i.family ?? ""); const problems = providers.validateProviderDocument({ [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }, FAMILIES);
+    if (d.productionMode && i.mode === "simulated") problems.push(`${family}.mode simulated is refused in production`);
     if (problems.length) throw new DomainError("BAD_REQUEST", problems.join("; "));
     await x.c.query("insert into provider_settings(org_id,family,mode,adapter,settings,updated_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,family) do update set mode=$3, adapter=$4, settings=$5, updated_by=$6, updated_at=now()", [x.orgId, family, i.mode, i.adapter ?? "", JSON.stringify(i.settings ?? {}), x.p.userId]);
     return { id: family, family, mode: i.mode, adapter: i.adapter ?? "" };
