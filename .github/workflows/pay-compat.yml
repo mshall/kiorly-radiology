@@ -1,0 +1,16 @@
+# G7 version drift: both APIs must stay compatible with the Kiorly Pay contract (@kiorex/pay-contract ^1.3.0), checked by the contract's own tool.
+# Lightweight on purpose: no database, no deploy. The full suites run on a private PostgreSQL (see README).
+name: kiorly-pay-compat
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  compat:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npx kiorly-pay-compat --package apps/api/package.json --require ^1.3.0
+      - run: npx kiorly-pay-compat --package apps/dental-api/package.json --require ^1.3.0

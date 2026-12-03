@@ -1,4 +1,4 @@
-import { DomainError, FINAL_INTENT, merchantFor, receivePayCallback, recordIntent } from "@kiorly/vertical-framework";
+import { DomainError, FINAL_INTENT, linkIntentId, merchantFor, receivePayCallback, recordIntent } from "@kiorly/vertical-framework";
 import type { OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { balance } from "@kiorly/dental-domain";
 import type { Invoice } from "@kiorly/dental-domain";
@@ -73,10 +73,11 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
     // a Kiorly Pay payment link: its intent exists up front (intentId), so the callbacks name an intent recorded here
     let link: Awaited<ReturnType<PayClientPort["createPaymentLink"]>>;
     try {
-      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, captureMode: "AUTO", country: pl.country, channel: i.channel === "web" ? "web" : "pos", metadata: { purpose: pl.purpose }, ttlSeconds: 72 * 3600 }, { idempotencyKey: `den.${pl.invoiceId}.${pl.n}.${key}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
+      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, expiresInSec: 72 * 3600 }, { idempotencyKey: `den.${pl.invoiceId}.${pl.n}.${key}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
     } catch (e) { return payError(e); }
-    if (!link.intentId) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
-    const out = await record(p, { invoiceId: pl.invoiceId, intentId: link.intentId, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: "REQUIRES_METHOD", checkoutUrl: link.url }, `${key}:rec`);
+    const linkIntent = linkIntentId(link);
+    if (!linkIntent) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
+    const out = await record(p, { invoiceId: pl.invoiceId, intentId: linkIntent, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: "REQUIRES_METHOD", checkoutUrl: link.url }, `${key}:rec`);
     return out;
   }
   const list = op({ name: "kiorly-pay-list", perm: ["dental.billing.view"] }, async (x, i: Rec) => {

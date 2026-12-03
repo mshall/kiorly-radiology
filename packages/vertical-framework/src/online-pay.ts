@@ -26,8 +26,8 @@ export const FINAL_INTENT: readonly IntentStatus[] = ["SUCCEEDED", "PARTIALLY_RE
 /** The subset of the @kiorex/pay-contract product client a vertical uses (structural, so this layer does not import it). */
 export interface PayClientPort {
   createIntent(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; captureMode?: "AUTO" | "MANUAL"; country?: string; channel?: "web" | "ios" | "android" | "pos"; returnUrl?: string; metadata?: Record<string, string> }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; nextAction?: { type: string; url?: string } | null }>;
-  /** Pay link (kiorex-platform c4f93d02): the link's intent is created up front (REQUIRES_METHOD) and returned as intentId, so every callback names an intent the product recorded. */
-  createPaymentLink(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; captureMode?: "AUTO" | "MANUAL"; country?: string; channel?: "web" | "ios" | "android" | "pos"; metadata?: Record<string, string>; ttlSeconds?: number }, c?: { idempotencyKey?: string }): Promise<{ id: string; intentId: string; url: string; qr: { kind: string; content: string }; expiresAt: string; status: string }>;
+  /** Pay link (kiorex-platform c4f93d02, pay-contract 1.3.0 body: merchantRef, subject, amount, method, expiresInSec only): the link's intent is created up front (REQUIRES_METHOD); the server returns its id as `intentId` (read with linkIntentId), so every callback names an intent the product recorded. */
+  createPaymentLink(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; method?: "card" | "wallet"; expiresInSec?: number }, c?: { idempotencyKey?: string }): Promise<{ id: string; url: string | null; qr: { kind: string; content: string }; expiresAt: string; status: string }>;
   getIntent(id: string, orgId: string): Promise<{ id: string; status: string }>;
   cancelIntent(id: string, x: { orgId: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string }>;
   createRefund(intentId: string, x: { orgId: string; amountMinor?: number; reason: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; amountMinor: number }>;
@@ -100,6 +100,9 @@ export async function receivePayCallback<Tx extends SqlClient>(db: SqlDb<Tx>, o:
     return { outcome: "APPLIED" as const, eventId };
   });
 }
+
+/** The intent behind a payment link: the platform returns it as `intentId` on create and read (kiorex-platform c4f93d02); null when absent (then nothing is recorded). */
+export const linkIntentId = (link: unknown): string | null => { const v = (link as { intentId?: unknown })?.intentId; return typeof v === "string" && v.length > 0 && v.length <= 120 ? v : null; };
 
 /** Records the intent this product just created (call AFTER the API answered, outside any provider call; a retry with the same key returns the same intent). */
 export async function recordIntent(c: SqlClient, i: { orgId: string; intentId: string; subjectType: string; subjectId: string; purpose: string; model: OperatingModel; merchantId: string; amountMinor: number; currency: string; status: string; checkoutUrl?: string | null; by: string; now: string }) {

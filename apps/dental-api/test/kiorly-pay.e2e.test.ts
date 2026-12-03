@@ -83,7 +83,7 @@ test("off by default; the practice's merchants are set only by a Kiorly administ
 test("a treatment-plan invoice paid in full: model A merchant, only ids and the purpose go out; nothing moves until the signed capture, then once", async () => {
   const i = await invoice(); const b = bill(S.orgId);
   const r = ok(await w.call(b, "POST", `/v1/invoices/${i.id}/online-payments`, {})); assert.equal(r.model, "STANDALONE"); assert.equal(r.amountMinor, i.total); assert.match(r.payUrl, /^https:\/\/pay\.example\/l\//); assert.match(calls.at(-1)!.path, /\/payment-links$/, "a Kiorly Pay payment link");
-  const sent = calls.at(-1)!.body; const q = JSON.parse(sent); assert.deepEqual(q.merchantRef, { orgId: S.orgId, merchantId: "m_dental_a" }); assert.deepEqual(q.subject, { type: "dental_invoice", id: i.id }); assert.deepEqual(q.metadata, { purpose: "FULL" });
+  const sent = calls.at(-1)!.body; const q = JSON.parse(sent); assert.deepEqual(q.merchantRef, { orgId: S.orgId, merchantId: "m_dental_a" }); assert.deepEqual(q.subject, { type: "dental_invoice", id: i.id }); assert.deepEqual(Object.keys(q).sort(), ["amount", "expiresInSec", "merchantRef", "subject"], "only the fields the link API accepts (pay-contract 1.3.0)");
   for (const needle of ["Synthetic Dental Patient", "p-kp", "KD-FILL", "+2010", "tooth", "surfaces", "procedure"]) assert.ok(!sent.includes(needle), `no ${needle} sent`);
   assert.equal((await invState(i.id)).paidMinor, 0, "a started payment is not a payment");
   const before = await psp("STANDALONE"); const c1 = await capture(r.intentId); assert.equal(c1.body.outcome, "APPLIED");

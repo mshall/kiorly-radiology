@@ -1,5 +1,5 @@
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
-import { merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT } from "@kiorly/vertical-framework";
+import { linkIntentId, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT } from "@kiorly/vertical-framework";
 import type { CallbackVerifier, OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -58,10 +58,11 @@ export function onlinePaymentsApi(d: PayDeps) {
     // a Kiorly Pay payment link: its intent exists up front (intentId), so the callbacks name an intent recorded here; a replay of the key returns the same link
     let link: Awaited<ReturnType<PayClientPort["createPaymentLink"]>>;
     try {
-      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: plan.merchantId }, subject: { type: "radiology_booking", id: bookingId }, amount: { amountMinor: plan.due, currency: plan.currency }, captureMode: "AUTO", country: plan.country, channel, metadata: { purpose }, ttlSeconds: 72 * 3600 }, { idempotencyKey: key });
+      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: plan.merchantId }, subject: { type: "radiology_booking", id: bookingId }, amount: { amountMinor: plan.due, currency: plan.currency }, expiresInSec: 72 * 3600 }, { idempotencyKey: key });
     } catch (e) { return payError(e); }
-    if (!link.intentId) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
-    const intent = { id: link.intentId, status: "REQUIRES_METHOD" }; const checkoutUrl = link.url;
+    const linkIntent = linkIntentId(link);
+    if (!linkIntent) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
+    const intent = { id: linkIntent, status: "REQUIRES_METHOD" }; const checkoutUrl = link.url;
     return db.tenant(p.orgId, async (c) => {
       await recordIntent(c, { orgId: p.orgId, intentId: intent.id, subjectType: "radiology_booking", subjectId: bookingId, purpose, model: plan.model, merchantId: plan.merchantId, amountMinor: plan.due, currency: plan.currency, status: intent.status, checkoutUrl, by: p.userId, now: d.now() });
       await audit(c, p.orgId, p.userId, "ONLINE_PAYMENT_STARTED", "booking", bookingId, { intentId: intent.id, purpose, model: plan.model, amountMinor: plan.due });
