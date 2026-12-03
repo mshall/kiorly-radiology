@@ -60,6 +60,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/v1/config/:key/rollback", ({ p, params, body }) => app.rollbackConfig(p, params[0] as any, body.toVersion, body.reason));
   add("GET", "/v1/config/:key/history", ({ p, params }) => app.configHistory(p, params[0] as any));
   add("POST", "/v1/mode", ({ p, body }) => app.operatingMode(p, body));
+  add("PUT", "/v1/branches/:id/licences", ({ p, params, body }) => app.setBranchLicences(p, params[0]!, body ?? {}));
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
   add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients/identity/passport/redeem", ({ p, body }) => app.passportRedeem(p, String(body?.token ?? ""), body?.requestedFields));

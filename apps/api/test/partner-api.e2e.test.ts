@@ -146,3 +146,27 @@ test("1.36.0 read-through: released reports of the linked patient only, no name 
   await w.db.system((c) => c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,kiorex_passport_ref) values('pt-other',$1,'pk-other','Other Synthetic','1980-01-01','h','kxp-other')", [S.orgId]));
   assert.equal((await call(base, "GET", path(`/partner/v1/patients/kxp-other/reports/${f.reportId}`), rd)).status, 404, "another patient's reference cannot read it");
 });
+
+test("1.39.0 licence evidence: absent until recorded; an admin records it with a reason (audited, validated); the facility then carries it and matches the contract", async () => {
+  await flags(true);
+  const { readFileSync } = await import("node:fs"); const { createRequire } = await import("node:module");
+  const doc = JSON.parse(readFileSync(createRequire(import.meta.url).resolve("@kiorex/contracts/openapi/kiorly-radiology-partner.v1.openapi.json"), "utf8"));
+  const facilityProps = Object.keys(doc.components.schemas.Facility.properties);
+  const list = async () => (await call(base, "GET", "/partner/v1/facilities", token())).body as Record<string, unknown>[];
+  const f0 = (await list())[0]!; for (const k of ["licenceNo", "licenceValidUntil", "radiationLicenceNo", "radiationLicenceValidUntil"]) assert.ok(!(k in f0), `${k} absent when not recorded`);
+  const staff = (p: Principal) => `Bearer ${w.tokens.sign(p, 60)}`;
+  const put = (p: Principal, body: unknown) => call(base, "PUT", `/v1/branches/${S.branchId}/licences`, staff(p), body);
+  const rec = { licenceNo: "FL-2026/0042", licenceValidUntil: "2027-06-30", radiationLicenceNo: "RAD 1234", radiationLicenceValidUntil: "2027-01-31", reason: "licences on file" };
+  assert.equal((await put(who.doctor(S.orgId), rec)).status, 403, "only an administrator records licences");
+  assert.equal((await put(who.admin(S.orgId), { ...rec, reason: "" })).body.error, "REASON_REQUIRED");
+  assert.equal((await put(who.admin(S.orgId), { ...rec, licenceValidUntil: "2027-02-30" })).body.error, "INVALID_INPUT", "an impossible date is refused");
+  assert.equal((await put(who.admin(S.orgId), { ...rec, radiationLicenceNo: "<script>" })).body.error, "INVALID_INPUT");
+  assert.equal((await put(who.admin(S.orgId), rec)).status, 200);
+  const f1 = (await list())[0]!;
+  assert.deepEqual({ a: f1.licenceNo, b: f1.licenceValidUntil, c: f1.radiationLicenceNo, d: f1.radiationLicenceValidUntil }, { a: "FL-2026/0042", b: "2027-06-30", c: "RAD 1234", d: "2027-01-31" });
+  for (const k of Object.keys(f1)) assert.ok(facilityProps.includes(k), `${k} is a Facility property in contracts 1.39.0`);
+  const audit = await w.db.system((c) => c.query("select detail from audit_log where org_id=$1 and action='BRANCH_LICENCES_RECORDED'", [S.orgId]));
+  assert.equal(audit.rowCount, 1); assert.equal(audit.rows[0].detail.reason, "licences on file");
+  assert.equal((await put(who.admin(S.orgId), { licenceNo: "FL-2026/0042", licenceValidUntil: "2027-06-30", reason: "radiation licence withdrawn" })).status, 200);
+  const f2 = (await list())[0]!; assert.ok(!("radiationLicenceNo" in f2) && !("radiationLicenceValidUntil" in f2), "an omitted field is cleared"); assert.equal(f2.licenceNo, "FL-2026/0042");
+});

@@ -46,12 +46,15 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
 
   async function listFacilities(auth: string | undefined) {
     await verify(auth, "radiology.partner.read");
-    const rows = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone from branches b join organizations o on o.id=b.org_id where o.kiorex='CONNECTED' and o.marketplace_enabled and b.marketplace_enabled order by b.org_id, b.name`))).rows;
+    const rows = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, b.licence_no, to_char(b.licence_valid_until,'YYYY-MM-DD') licence_valid_until, b.radiation_licence_no, to_char(b.radiation_licence_valid_until,'YYYY-MM-DD') radiation_licence_valid_until from branches b join organizations o on o.id=b.org_id where o.kiorex='CONNECTED' and o.marketplace_enabled and b.marketplace_enabled order by b.org_id, b.name`))).rows;
     const out = [];
     for (const r of rows) {
       if (!(await db.tenant(r.org_id, (c) => flagOn(c, r.org_id, FLAG_PARTNER)))) continue;
       const mods = [...new Set((await services(r.org_id, r.id)).filter((s) => s.svc_on && s.dep_on).map((s) => s.modality as string))];
-      if (mods.length) out.push({ facilityId: r.id, organizationId: r.org_id, name: r.name, timezone: r.timezone || "Africa/Cairo", modalities: mods });
+      if (mods.length) out.push({ facilityId: r.id, organizationId: r.org_id, name: r.name, timezone: r.timezone || "Africa/Cairo", modalities: mods,
+        // contracts 1.39.0: licence evidence as the centre recorded it (absent when not recorded; never verified here)
+        ...(r.licence_no ? { licenceNo: r.licence_no } : {}), ...(r.licence_valid_until ? { licenceValidUntil: r.licence_valid_until } : {}),
+        ...(r.radiation_licence_no ? { radiationLicenceNo: r.radiation_licence_no } : {}), ...(r.radiation_licence_valid_until ? { radiationLicenceValidUntil: r.radiation_licence_valid_until } : {}) });
     }
     return out;
   }

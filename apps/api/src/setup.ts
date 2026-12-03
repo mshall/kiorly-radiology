@@ -144,6 +144,24 @@ export function setupApi(d: Deps) {
     });
   }
 
+  /**
+   * contracts 1.39.0: the branch's facility and radiation licence numbers and last valid days, as the centre records them (shown to Kiorex on the partner
+   * Facility). Each field is optional; null clears it. Never verified with a regulator here; every change is audited with a reason.
+   */
+  async function setBranchLicences(p: Principal, branchId: string, i: { licenceNo?: unknown; licenceValidUntil?: unknown; radiationLicenceNo?: unknown; radiationLicenceValidUntil?: unknown; reason?: unknown }) {
+    requirePermission(p, "radiology.admin");
+    if (typeof i.reason !== "string" || i.reason.trim().length < 3) throw new DomainError("REASON_REQUIRED", "reason required");
+    const no = (v: unknown, name: string) => { if (v === undefined || v === null) return null; if (typeof v === "string" && /^[A-Za-z0-9 ./_-]{1,64}$/.test(v) && v.trim()) return v.trim(); throw new DomainError("INVALID_INPUT", `${name} must be 1 to 64 letters, digits, spaces or . / _ -`); };
+    const day = (v: unknown, name: string) => { if (v === undefined || v === null) return null; if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)) return v; throw new DomainError("INVALID_INPUT", `${name} must be a date YYYY-MM-DD`); };
+    const vals = [no(i.licenceNo, "licenceNo"), day(i.licenceValidUntil, "licenceValidUntil"), no(i.radiationLicenceNo, "radiationLicenceNo"), day(i.radiationLicenceValidUntil, "radiationLicenceValidUntil")];
+    return db.tenant(p.orgId, async (c) => {
+      const r = await c.query("update branches set licence_no=$2, licence_valid_until=$3, radiation_licence_no=$4, radiation_licence_valid_until=$5 where id=$1", [branchId, ...vals]);
+      if (!r.rowCount) throw new DomainError("NOT_FOUND", "branch");
+      await audit(c, p.orgId, p.userId, "BRANCH_LICENCES_RECORDED", "branch", branchId, { reason: (i.reason as string).trim(), licenceNo: vals[0], licenceValidUntil: vals[1], radiationLicenceNo: vals[2], radiationLicenceValidUntil: vals[3] });
+      return { branchId, licenceNo: vals[0], licenceValidUntil: vals[1], radiationLicenceNo: vals[2], radiationLicenceValidUntil: vals[3] };
+    });
+  }
+
   type Level = "organization" | "branch" | "department" | "service";
   /** Switch marketplace connectivity at any level without redeploy. Disabling never cancels or deletes in-flight work. */
   async function setMarketplaceSwitch(p: Principal, level: Level, id: string, enabled: boolean, reason: string) {
@@ -202,5 +220,5 @@ export function setupApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => (await c.query("select action,entity,entity_id,actor,at from audit_log where org_id=$1 order by id", [p.orgId])).rows);
   }
 
-  return { provisionOrganization, addBranch, addDepartment, addService, addEquipment, setConfig, rollbackConfig, configHistory, operatingMode, setMarketplaceSwitch, registerPatient, registerPatientCore, auditTrail, loadContext };
+  return { provisionOrganization, addBranch, setBranchLicences, addDepartment, addService, addEquipment, setConfig, rollbackConfig, configHistory, operatingMode, setMarketplaceSwitch, registerPatient, registerPatientCore, auditTrail, loadContext };
 }
