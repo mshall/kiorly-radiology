@@ -739,8 +739,12 @@ export function clinicalApi(d: Deps) {
       const dep = p.departmentIds === "*" ? null : p.departmentIds;
       if (kind === "TECHNICIAN") {
         // pre-exam steps (identity at the machine, safety screening, placing on the booked machine) are part of the technician's list, with the questions to ask
-        const rows = (await c.query(`select e.id, e.accession, e.modality, e.state, e.identity_confirmed, (select q.equipment_id from equipment_slots q where q.booking_id=e.booking_id and q.active) as booked_equipment_id
-          from exams e where e.state in ('AWAITING_SCREENING','IDENTITY_HOLD','SCREENING_HOLD','SCREENED','SCHEDULED_ON_EQUIPMENT','IN_PROGRESS','ACQUIRED','IMAGES_RECEIVED') and ($1::text[] is null or e.department_id = any($1)) order by e.created_at`, [dep])).rows;
+        // states that need the technician, including the ones a person must act on (INCOMPLETE: repeat, TRANSFER_FAILED: retry, STUDY_HOLD: reconcile); patient name
+        // and booked time so the technician identifies the right person at the machine
+        const rows = (await c.query(`select e.id, e.accession, e.modality, e.state, e.identity_confirmed, (select q.equipment_id from equipment_slots q where q.booking_id=e.booking_id and q.active) as booked_equipment_id,
+          pt.full_name as patient_name, b.starts_at
+          from exams e left join patients pt on pt.org_id=e.org_id and pt.patient_key=e.patient_key left join bookings b on b.id=e.booking_id
+          where e.state in ('AWAITING_SCREENING','IDENTITY_HOLD','SCREENING_HOLD','SCREENED','SCHEDULED_ON_EQUIPMENT','IN_PROGRESS','ACQUIRED','IMAGES_RECEIVED','INCOMPLETE','TRANSFER_FAILED','STUDY_HOLD') and ($1::text[] is null or e.department_id = any($1)) order by coalesce(b.starts_at, e.created_at)`, [dep])).rows;
         return rows.map((r) => (["AWAITING_SCREENING", "SCREENING_HOLD"].includes(r.state) ? { ...r, required_questions: REQUIRED_QUESTIONS(r.modality as ModalityId) } : r));
       }
       return (await c.query("select r.id report_id, e.accession, e.modality, v.state from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where r.assignee=$2 and v.state in ('DRAFT','IN_REVIEW','SIGNED') and ($1::text[] is null or e.department_id = any($1))", [dep, p.userId])).rows;

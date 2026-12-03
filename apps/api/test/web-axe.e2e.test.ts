@@ -63,7 +63,7 @@ test("Integrations UI: consent gate, Drive OAuth round trip through the browser,
   // language switch re-renders dynamic text
   await page.click("#lang"); assert.equal(await page.getAttribute("html", "dir"), "rtl"); assert.match(await page.textContent("#ixdrivestatus"), /مرتبط/); await page.click("#lang");
   // disconnect through the UI
-  await page.fill("#ixdriveoffform [name=reason]", "ui test"); await page.click('#ixdriveoffform button[type=submit]');
+  await page.fill("#ixdriveoffform [name=reason]", "ui test"); await page.click('#ixdriveoffform button[type=submit]'); await page.waitForSelector("#confirmdialog[open]"); await page.click("#cfok");
   await page.waitForFunction(() => /Disconnected/.test(document.querySelector("#ixdrivestatus")?.textContent ?? ""));
   assert.equal((await w.app.driveStatus(adm)).state, "DISABLED");
   assert.deepEqual(problems, []);

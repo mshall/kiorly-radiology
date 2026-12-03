@@ -492,6 +492,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     return db.tenant(p.orgId, async (c) => ({
       services: (await c.query("select s.id, s.modality, s.code, s.name_en, s.name_ar, s.price_minor, s.department_id from services s order by s.modality, s.code")).rows,
       equipment: (await c.query("select id, branch_id, name, modalities, status, ae_title, turnaround_minutes from equipment order by name")).rows,
+      branches: (await c.query("select id, name, licence_no, to_char(licence_valid_until,'YYYY-MM-DD') licence_valid_until, radiation_licence_no, to_char(radiation_licence_valid_until,'YYYY-MM-DD') radiation_licence_valid_until from branches order by name")).rows,
       timezone: (await c.query("select timezone from organizations where id=$1", [p.orgId])).rows[0]?.timezone ?? "UTC",
     }));
   }

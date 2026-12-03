@@ -33,6 +33,8 @@ async function newPage(token: string, o: { colorScheme?: string; ar?: boolean; p
   return { context, page, problems };
 }
 const toastText = (page: any) => page.locator("#toast").textContent();
+/** Irreversible steps (sign, release, cancel, void ...) ask first since the UX audit: confirm in the dialog, with a reason when one is asked for. */
+const confirmIt = async (page: any, reason?: string) => { await page.waitForSelector("#confirmdialog[open]"); if (reason) await page.fill("#cfreason", reason); await page.click("#cfok"); };
 /** Fires the drop the browser would fire for a drag of booking `id` onto a calendar slot. Real pointer-driven drag is not exercised: headless Chromium did not start a native drag here (see the final report). */
 const dropOn = (page: any, id: string, eq: string, time: string) => page.evaluate(({ id, eq, time }: any) => { const dt = new DataTransfer(); dt.setData("text/plain", id); const slot = document.querySelector(`.slot[data-eq="${eq}"][data-time="${time}"]`)!; slot.dispatchEvent(new DragEvent("dragover", { dataTransfer: dt, bubbles: true, cancelable: true })); slot.dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); }, { id, eq, time });
 
@@ -77,8 +79,8 @@ test("Reporting through the browser: template, save, sign, release, sealed docum
   await page.selectOption("#tplserver", { index: 1 }); await page.waitForFunction(() => /Template applied|تم تطبيق/.test(document.querySelector("#toast")?.textContent ?? ""));
   assert.match(await page.inputValue('#radform [name=content]'), /No acute abnormality/);
   await page.click('#radform button[type=submit]'); await page.waitForFunction(() => /Saved|تم الحفظ/.test(document.querySelector("#toast")?.textContent ?? ""));
-  await page.click("[data-act2=sign]"); await page.waitForFunction(() => /Signed|موقَّع/.test(document.querySelector("#restate")?.textContent ?? ""));
-  await page.click("[data-act2=release]"); await page.waitForFunction(() => /Released|معتمد/.test(document.querySelector("#restate")?.textContent ?? ""));
+  await page.click("[data-act2=sign]"); await confirmIt(page); await page.waitForFunction(() => /Signed|موقَّع/.test(document.querySelector("#restate")?.textContent ?? ""));
+  await page.click("[data-act2=release]"); await confirmIt(page); await page.waitForFunction(() => /Released|معتمد/.test(document.querySelector("#restate")?.textContent ?? ""));
   await page.click("#redoc"); await page.waitForSelector("#docdialog[open] .doc"); const docText = await page.textContent("#docbox"); assert.match(docText, /Synthetic Patient/); assert.match(docText, /[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/); const code = docText.match(/[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}/)![0];
   await page.click("#docclose");
   await page.click("#reshare"); await page.waitForSelector("#sharedialog[open]"); await page.selectOption('#shareform [name=audience]', "THIRD_PARTY"); await page.fill('#shareform [name=consentBy]', "the patient"); await page.click('#shareform button[type=submit]');
@@ -87,7 +89,7 @@ test("Reporting through the browser: template, save, sign, release, sealed docum
   await pub.goto(link); await pub.waitForSelector(".doc"); assert.match(await pub.textContent("#sbox"), /No acute abnormality/); assert.ok(!pub.url().includes("#"), "the secret is removed from the address bar");
   await pub.goto(`${base}/app/verify.html?code=${code}`); await pub.waitForSelector("#vout .ok"); assert.match(await pub.textContent("#vout"), /Valid report/); assert.ok(!/Synthetic|No acute/.test(await pub.textContent("#vout")), "verification never shows content");
   await pub.goto(`${base}/app/verify.html?code=AAAA-AAAA-AAAA`); await pub.waitForSelector("#vout .err"); assert.deepEqual(pubProblems, []);
-  await page.click("#sharelist button"); await page.waitForFunction(() => /withdrawn|مسحوب/.test(document.querySelector("#sharelist")?.textContent ?? "")); await page.click("#sharecancel");
+  await page.click("#sharelist button"); await confirmIt(page); await page.waitForFunction(() => /withdrawn|مسحوب/.test(document.querySelector("#sharelist")?.textContent ?? "")); await page.click("#sharecancel");
   await pub.goto(link); await pub.waitForSelector("#sbox .err");
   assert.deepEqual(problems, []); void d; await context.close();
 });
@@ -138,7 +140,7 @@ test("Technician actions, critical result raised and acknowledged, billing invoi
   // technician: an exam waiting at scheduled state
   const t = who.tech(s.orgId);
   const { context, page, problems } = await newPage(w.tokens.sign(t, 3600));
-  await page.click('[data-tab="tech"]'); await page.waitForSelector("#techstatus"); await page.waitForFunction(() => document.querySelector("#techstatus")?.textContent !== "");
+  await page.click('[data-tab="tech"]'); await page.waitForFunction(() => document.querySelector("#techstatus")?.textContent !== "" || !!document.querySelector("#techlist .empty, #techlist .item"));
   await context.close();
   // radiologist raises a critical result in the UI, acknowledges it in the Critical tab
   const rad = who.radiologist(s.orgId); const r2 = await newPage(w.tokens.sign(rad, 3600));

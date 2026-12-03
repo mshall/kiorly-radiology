@@ -84,6 +84,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/v1/exams/:id/start", ({ p, params }) => app.startExam(p, params[0]!));
   add("POST", "/v1/exams/:id/acquisition", ({ p, params, body }) => app.completeAcquisition(p, params[0]!, body.outcome));
   add("POST", "/v1/exams/:id/qc", ({ p, params, body }) => app.qualityControl(p, params[0]!, !!body.pass));
+  add("POST", "/v1/exams/:id/retry-transfer", ({ p, params }) => app.retryTransfer(p, params[0]!));
   add("POST", "/v1/exams/:id/upload", ({ p, params, body }) => app.manualUpload(p, params[0]!, { bytes: Buffer.from(body.base64, "base64"), declaredSha256: body.sha256 }));
   add("POST", "/v1/exams/:id/image-access", ({ p, params }) => app.issueImageAccess(p, params[0]!));
   add("POST", "/v1/exams/:id/report", ({ p, params, body }) => app.assignReport(p, params[0]!, body.radiologistId));

@@ -1,6 +1,7 @@
 import { initIntegrations } from "./integrations.js";
 import { initSchedule } from "./schedule.js";
 import { initRis } from "./ris-ui.js";
+import { STRINGS, wireTabs, confirmAction } from "./ux.js";
 // Presentation only: every rule lives in the API. All server text is written with textContent only.
 const T = {
   en: { title: "Kiorly Radiology", notDiag: "Preview image viewer: not for diagnostic use", signin: "Session", token: "Access token", save: "Use token", reception: "Reception", tech: "Technician", rad: "Radiologist", admin: "Configuration",
@@ -10,6 +11,7 @@ const T = {
     newBooking: "حجز جديد", create: "إنشاء", claim: "استلام إحالة", worklist: "قائمة العمل", refresh: "تحديث", content: "نص التقرير", saveDraft: "حفظ مسودة", sign: "توقيع (لأخصائيي الأشعة فقط)", release: "إصدار",
     config: "الإعدادات (بإصدارات ومراجعة)", reason: "السبب", apply: "تطبيق", marketplaceOn: "الظهور في السوق مفعّل", result: "آخر نتيجة", ready: "جاهز", error: "خطأ" },
 };
+Object.assign(T.en, STRINGS.en); Object.assign(T.ar, STRINGS.ar);
 Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
@@ -645,6 +647,7 @@ const show = (v) => { out.textContent = typeof v === "string" ? v : JSON.stringi
 function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   for (const el of document.querySelectorAll("[data-i]")) { const t = T[lang][el.dataset.i]; if (t) el.textContent = t; }
+  for (const el of document.querySelectorAll("[data-ia]")) { const t = T[lang][el.dataset.ia]; if (t) el.setAttribute("aria-label", t); }
   $("#lang").textContent = lang === "ar" ? "English" : "العربية"; $("#lang").lang = lang === "ar" ? "en" : "ar";
   document.dispatchEvent(new CustomEvent("kx-lang"));
 }
@@ -654,11 +657,15 @@ async function api(method, path, body, headers = {}) {
   if (!res.ok) throw Object.assign(new Error(data.message ?? data.error ?? res.status), { data });
   return data;
 }
-const run = async (fn) => { try { show(await fn()); } catch (e) { show(`${T[lang].error}: ${e.data?.error ?? ""} ${e.message}`); } };
+const note = (msg, bad) => { const t = $("#toast"); t.textContent = msg; t.className = bad ? "toast bad" : "toast"; t.hidden = false; clearTimeout(note.h); note.h = setTimeout(() => { t.hidden = true; }, 5000); };
+const run = async (fn) => { try { show(await fn()); note(T[lang].done ?? "Done"); } catch (e) { show(`${T[lang].error}: ${e.data?.error ?? ""} ${e.message}`); note(errText(e), true); } };
+if (new URLSearchParams(location.search).get("debug") === "1") $("#techlog").hidden = false;
 const iso = (v) => new Date(v).toISOString();
 
 $("#lang").addEventListener("click", () => { lang = lang === "en" ? "ar" : "en"; applyLang(); });
-$("#save").addEventListener("click", () => { token = $("#token").value.trim(); try { sessionStorage.setItem("rm_token", token); } catch {} $("#token").value = ""; $("#who").textContent = token ? T[lang].ready : ""; void ris?.refresh.overview(); });
+const sessionUi = () => { $("#authbox").hidden = !!token; $("#signout").hidden = !token; };
+$("#signout").addEventListener("click", () => { token = ""; try { sessionStorage.removeItem("rm_token"); } catch {} location.hash = ""; location.reload(); });
+$("#save").addEventListener("click", () => { token = $("#token").value.trim(); try { sessionStorage.setItem("rm_token", token); } catch {} $("#token").value = ""; $("#who").textContent = token ? T[lang].ready : ""; sessionUi(); void ris?.refresh.overview(); });
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => {
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
   void ris?.refresh[tab.dataset.tab]?.();
@@ -759,7 +766,8 @@ if ("BarcodeDetector" in window) {
   });
 }
 initSchedule({ api, tr, errText, el, $, getLang: () => lang });
-ris = initRis({ api, tr, errText, el, $, getLang: () => lang, T, show });
-initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang });
+ris = initRis({ api, tr, errText, el, $, getLang: () => lang, T, show, onSignedOut: () => { token = ""; sessionUi(); } });
+initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang, confirm: (o) => confirmAction(tr, o) });
+wireTabs((t) => t.click());
 document.addEventListener("kx-lang", () => { const sel = document.querySelector("[data-tab][aria-selected=true]"); void ris?.refresh[sel?.dataset.tab]?.(); });
-applyLang(); if (token) { $("#who").textContent = T[lang].ready; void ris.refresh.overview(); }
+applyLang(); sessionUi(); if (token) { $("#who").textContent = T[lang].ready; const sel = document.querySelector("[data-tab][aria-selected=true]"); if (sel?.dataset.tab === "overview") void ris.refresh.overview(); }

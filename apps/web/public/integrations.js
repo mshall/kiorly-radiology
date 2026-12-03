@@ -1,6 +1,6 @@
 // Integrations workspace (PACS and Google Drive). Presentation only: the API enforces permissions, flags, consent and secrecy.
 // Secrets are write-only: no value is ever shown. All server text is written with textContent only.
-export function initIntegrations({ api, tr, errText, el, $, show, getLang }) {
+export function initIntegrations({ api, tr, errText, el, $, show, getLang, confirm = async () => true }) {
   const root = $("#integrations");
   const pacsStatus = $("#ixpacsstatus"), driveStatus = $("#ixdrivestatus"), msg = $("#ixmsg");
   const pacsForm = $("#ixpacsform"), secretForm = $("#ixsecretform"), studyForm = $("#ixstudyform"), driveForm = $("#ixdriveform"), driveOffForm = $("#ixdriveoffform"), pacsOffForm = $("#ixpacsoffform");
@@ -84,7 +84,7 @@ export function initIntegrations({ api, tr, errText, el, $, show, getLang }) {
     api("PUT", "/v1/integrations/pacs", { config, settings: { autoAttachReports: f.autoAttach.checked }, enabled: f.enabled.checked }).then(() => { say("ixSaved"); return loadPacs(); }).catch(fail);
   });
   $("#ixtest").addEventListener("click", () => api("POST", "/v1/integrations/pacs/test").then((r) => { msg.textContent = r.ok ? `${tr("ixOk")} (${r.ms} ms)` : `${tr("ixFailed")}: ${tr("e_" + r.code) === "e_" + r.code ? r.code : tr("e_" + r.code)}`; return loadPacs(); }).catch(fail));
-  pacsOffForm.addEventListener("submit", (e) => { e.preventDefault(); api("POST", "/v1/integrations/pacs/disable", { reason: pacsOffForm.elements.reason.value }).then(() => { pacsOffForm.reset(); say("ixSaved"); return loadPacs(); }).catch(fail); });
+  pacsOffForm.addEventListener("submit", async (e) => { e.preventDefault(); if (!(await confirm({ title: "cfDisablePacs", body: "cfDisablePacsBody", confirmKey: "ixDisable" }))) return; api("POST", "/v1/integrations/pacs/disable", { reason: pacsOffForm.elements.reason.value }).then(() => { pacsOffForm.reset(); say("ixSaved"); return loadPacs(); }).catch(fail); });
   secretForm.addEventListener("submit", (e) => {
     e.preventDefault(); const f = secretForm.elements;
     api("PUT", `/v1/integrations/secrets/${encodeURIComponent(f.name.value.trim())}`, { value: f.value.value }).then((r) => { secretForm.reset(); say("ixSecretStored", r.ref); return loadSecrets(); }).catch(fail);
@@ -102,7 +102,7 @@ export function initIntegrations({ api, tr, errText, el, $, show, getLang }) {
     if (!$("#ixconsent").checked) return;
     api("POST", "/v1/integrations/drive/connect", { consent: { accepted: true, version: lastDrive.consentVersion } }).then((r) => { window.location.assign(r.authUrl); }).catch(fail);
   });
-  driveOffForm.addEventListener("submit", (e) => { e.preventDefault(); api("POST", "/v1/integrations/drive/disable", { reason: driveOffForm.elements.reason.value }).then(() => { driveOffForm.reset(); $("#ixconsent").checked = false; $("#ixconnect").disabled = true; say("ixDisconnected"); return loadDrive(); }).catch(fail); });
+  driveOffForm.addEventListener("submit", async (e) => { e.preventDefault(); if (!(await confirm({ title: "cfDisconnectDrive", body: "cfDisconnectDriveBody", confirmKey: "ixDisconnect" }))) return; api("POST", "/v1/integrations/drive/disable", { reason: driveOffForm.elements.reason.value }).then(() => { driveOffForm.reset(); $("#ixconsent").checked = false; $("#ixconnect").disabled = true; say("ixDisconnected"); return loadDrive(); }).catch(fail); });
   $("#ixauto").addEventListener("change", () => api("PUT", "/v1/integrations/drive/settings", { autoExportReports: $("#ixauto").checked }).then(() => say("ixSaved")).catch((e) => { fail(e); void loadDrive(); }));
   $("#ixdriveexportform").addEventListener("click", (e) => {
     const act = e.target?.dataset?.act4; if (!act) return; const f = $("#ixdriveexportform").elements; const id = encodeURIComponent(f.sourceId.value.trim());

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 /** Static checks for the Integrations workspace (no browser): strict CSP, bilingual completeness, every API error code has a message, secrets never rendered. */
 const WEB = new URL("../../web/public/", import.meta.url), SRC = new URL("../src/", import.meta.url), AD = new URL("../../../packages/adapters/src/", import.meta.url);
-const html = readFileSync(new URL("index.html", WEB), "utf8"), app = readFileSync(new URL("app.js", WEB), "utf8"), ix = readFileSync(new URL("integrations.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8");
+const html = readFileSync(new URL("index.html", WEB), "utf8"), app = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), ix = readFileSync(new URL("integrations.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8");
 const keys = (lang: "en" | "ar") => { const out = new Set<string>(); for (const m of app.matchAll(new RegExp(`(?:${lang}:\\s*\\{|Object\\.assign\\(T\\.${lang},\\s*\\{)([\\s\\S]*?)\\}\\)?[,;]?\\s*(?:\\n|$)`, "g"))) for (const k of m[1]!.matchAll(/([A-Za-z_][A-Za-z0-9_]*):\s*"/g)) out.add(k[1]!); return out; };
 const en = keys("en"), ar = keys("ar");
 
