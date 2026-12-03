@@ -40,7 +40,7 @@ export function adminApi(d: Deps, op: Op) {
       if (v && def.launchLocked && !(typeof evidence[k] === "string" && evidence[k].trim())) throw new DomainError("GATE_EVIDENCE_REQUIRED", `${k} is launch-locked: gate evidence reference required`);
     }
     for (const [k, v] of Object.entries(flags)) await x.c.query("insert into flag_state(org_id,key,enabled,gate_evidence,updated_by) values($1,$2,$3,$4,$5) on conflict (org_id,key) do update set enabled=$3, gate_evidence=$4, updated_by=$5, updated_at=now()", [x.orgId, k, v, evidence[k] ?? null, x.p.userId]);
-    return { id: x.orgId, flags: Object.fromEntries((await x.c.query("select key, enabled from flag_state where org_id=$1", [x.orgId])).rows.map((r) => [r.key, r.enabled])) };
+    return { id: x.orgId, flags: Object.fromEntries((await x.c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [x.orgId])).rows.map((r) => [r.key, r.enabled])) };
   });
 
   const setEntitlements = op({ name: "set-entitlements", perm: ["@KIORLY_ADMIN"], write: true, admin: true, entity: "entitlements", org: (i: Rec) => ident(i.orgId, "orgId") }, async (x, i) => {

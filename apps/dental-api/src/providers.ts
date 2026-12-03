@@ -24,7 +24,7 @@ export function providerApi(d: Deps, op: Op) {
     tenantSql: (org, fn) => db.tenant(org, (c) => fn((t, p) => c.query(t, p as unknown[]))), environment,
     http: d.providerHttp ?? providers.makeFetchTransport(fetch),  ...(d.providerStream ? { stream: d.providerStream } : {}), env: d.providerSecrets ?? process.env, now: () => Date.parse(d.now()),
     resolveConfig: async (orgId, family): Promise<providers.ProviderConfig | null> => db.tenant(orgId, async (c) => {
-      const flag = FAMILY_FLAG[family]; if (!flag || !effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [orgId])).rows).has(flag)) return null;
+      const flag = FAMILY_FLAG[family]; if (!flag || !effectiveFlags((await c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [orgId])).rows).has(flag)) return null;
       const r = (await c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [orgId, family])).rows[0];
       return { enabled: true, mode: (r?.mode ?? "simulated") as providers.Mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
     }),
@@ -45,7 +45,7 @@ export function providerApi(d: Deps, op: Op) {
     return { id: family, family, mode: i.mode, adapter: i.adapter ?? "" };
   });
   const settingsList = op({ name: "list-provider-settings", perm: ["dental.admin"] }, async (x) => {
-    const flags = effectiveFlags((await x.c.query("select key, enabled from flag_state where org_id=$1", [x.orgId])).rows);
+    const flags = effectiveFlags((await x.c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [x.orgId])).rows);
     return { environment, families: await Promise.all(FAMILIES.map(async (f) => { const r = (await x.c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [x.orgId, f])).rows[0]; return { family: f, flag: FAMILY_FLAG[f], enabled: flags.has(FAMILY_FLAG[f]!), mode: r?.mode ?? "simulated", adapter: r?.adapter ?? "", settings: r?.settings ?? {} }; })), breakers: host.runtime.breakerStates() };
   });
 

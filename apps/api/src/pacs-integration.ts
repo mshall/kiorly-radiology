@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
+import { flagGate } from "@kiorex/engines";
 import { DomainError, reconcileStudy, examMachine, sha256, verifySeal } from "@kiorly/radiology-domain";
 import type { PacsAdapter, ReportVersion } from "@kiorly/radiology-domain";
 import { DicomWebClient, DicomWebPacsAdapter, resolvePacsConnection, validatePacsConfig, buildViewerUrl, buildReportSr, DEFAULT_POLICY, isDicomUid, SECRET_NAME } from "@kiorly/radiology-adapters";
@@ -9,12 +10,23 @@ import { emit } from "./outbox.ts";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
+import { radiologyManifest } from "@kiorly/radiology-domain";
 
 type Row = Record<string, any>;
 export const FLAG_PACS = "radiology.pacs.dicomweb";
+/**
+ * E06 on the shared engine (G-P1-04): the organisation's versioned flag configuration becomes a snapshot evaluated by @kiorex/engines `flagGate`: a launch-locked
+ * flag is on only with gate evidence recorded, and a flag whose dependency is off is off. A key the manifest does not declare keeps the configured value.
+ */
 export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean> {
   const r = await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId]);
-  return ((r.rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? []).includes(key);
+  const v = (r.rows[0]?.value ?? {}) as { enabled?: string[]; gateEvidence?: Record<string, string> };
+  const enabled = v.enabled ?? []; const evidence = v.gateEvidence ?? {};
+  const defs = radiologyManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked }));
+  if (!defs.some((d) => d.key === key)) return enabled.includes(key);
+  const snapshot: flagGate.FlagSnapshot = { product: "kiorly-radiology", version: 1, generatedAt: "1970-01-01T00:00:00.000Z",
+    flags: defs.map((d) => ({ key: d.key, launchLocked: d.launchLocked, gateSatisfied: !d.launchLocked || !!evidence[d.key]?.trim(), values: { orgs: { [orgId]: enabled.includes(d.key) ? "ON" as const : "OFF" as const } } })) };
+  return flagGate.isEnabled(snapshot, defs, key, { orgId });
 }
 export const secretsOf = (d: Deps) => { if (!d.secrets) throw new DomainError("SECRETS_NOT_CONFIGURED", "no secret store is configured (RM_SECRETS_KEY)"); return d.secrets; };
 const MAX_ATTEMPTS = 8;

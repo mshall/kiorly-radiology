@@ -63,7 +63,7 @@ export function inboxApi(d: { db: Db; now: () => string }, opts: { random?: () =
     need(p, "dental.inbox.deliver");
     const source = typeof input.source === "string" && /^[A-Za-z0-9_.:~-]{1,80}$/.test(input.source) ? input.source : (() => { throw new DomainError("INVALID_INPUT", "source must be 1 to 80 safe characters"); })();
     const e = parseEnvelope(input.event);
-    const on = await db.tenant(p.orgId, async (c) => effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [p.orgId])).rows).has(INBOX_FLAG));
+    const on = await db.tenant(p.orgId, async (c) => effectiveFlags((await c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [p.orgId])).rows).has(INBOX_FLAG));
     if (!on) throw new DomainError("FEATURE_DISABLED", `${INBOX_FLAG} is off for this organisation`);
     return { outcome: await apply(p.orgId, source, e), eventId: e.eventId };
   }

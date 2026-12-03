@@ -64,6 +64,24 @@ export const HANDLERS: Record<string, Handler> = {
     await c.query(`insert into referral_intake(org_id,source,referral_id,version,status,cancel_reason,updated_at) values($1,$2,$3,$4,'CANCELLED',$5,$6)
       on conflict (org_id,source,referral_id) do update set status='CANCELLED', version=greatest(referral_intake.version,$4), cancel_reason=$5, updated_at=$6`, [orgId, source, id, version, reason, now]);
   },
+  /**
+   * ADR-102 / G-P1-07 (contracts 1.21.0): a Clinic merge of two patients. Referrals announced for the merged patient follow the survivor, so a later cancellation,
+   * supersession or consent revocation for the survivor reaches them. Radiology's own patients are untouched (the Clinic's registry is never mirrored here).
+   */
+  async PatientIdentityMerged(c, orgId, source, e, now) {
+    const d = e.data; const survivor = s(d.survivorPatientId, "survivorPatientId", 128); const merged = s(d.mergedPatientId, "mergedPatientId", 128); s(d.mergeId, "mergeId", 128);
+    if (survivor === merged) throw new PermanentError("survivorPatientId equals mergedPatientId");
+    const r = await c.query("update referral_intake set patient_ref=$3, updated_at=$4 where org_id=$1 and patient_ref=$2", [orgId, merged, survivor, now]);
+    await audit(c, orgId, `inbox:${source}`, "PATIENT_MERGE_APPLIED", "patient_identity", sha(merged).slice(0, 16), { referralsMoved: r.rowCount ?? 0 });
+  },
+  /**
+   * ADR-102 (contracts 1.21.0): a consent grant is recorded but never revives a referral stopped by an earlier revocation (fail-safe: the issuing Clinic re-issues
+   * the referral if it is still needed). Nothing else changes.
+   */
+  async PatientConsentGranted(c, orgId, source, e) {
+    const d = e.data; const patientId = s(d.patientId, "patientId", 128); s(d.consentId, "consentId", 128); const purpose = s(d.purposeCode, "purposeCode", 64);
+    await audit(c, orgId, `inbox:${source}`, "CONSENT_GRANTED_NOTED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose });
+  },
   /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals) and the patient's Kiorex reference (shares). */
   async PatientConsentRevoked(c, orgId, source, e, now) {
     const d = e.data; const patientId = s(d.patientId, "patientId", 128); const purpose = s(d.purposeCode, "purposeCode", 64); s(d.consentId, "consentId", 128);

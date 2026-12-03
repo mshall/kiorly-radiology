@@ -22,7 +22,7 @@ const PURPOSE: Record<string, { purpose: string; basis: "TRANSACTIONAL" | "OPTED
 const HUB_CHANNEL: Record<string, commsClient.CommsChannel> = { SMS: "SMS", WHATSAPP: "WHATSAPP", EMAIL: "EMAIL", PUSH: "PUSH" };
 
 export async function commsModeOf(c: Tx, orgId: string): Promise<CommsMode> {
-  const flags = effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [orgId])).rows);
+  const flags = effectiveFlags((await c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [orgId])).rows);
   if (!flags.has(FLAG_COMMS)) return "off";
   return (await loadConfig(c, orgId)).commsHubMode === "primary" ? "primary" : "shadow";
 }

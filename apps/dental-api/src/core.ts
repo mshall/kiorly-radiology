@@ -6,6 +6,7 @@ import type { ResolvedMode } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
 import type { Db, Tx } from "./db.ts";
 import type { Principal, TokenService } from "./auth.ts";
+import { flagGate } from "@kiorex/engines";
 
 /** Messaging port (NotificationPort). Simulated in development; a real provider needs the provider go-live and the dental.messaging flag. */
 export interface Notifier { mode: "simulated" | "real"; send(i: { idempotencyKey: string; patientRef: string; channel: string; locale: "en" | "ar"; templateKey: string; text: string }): Promise<{ providerRef: string }> }
@@ -71,10 +72,20 @@ export async function patientDob(c: Tx, orgId: string, ref: string): Promise<str
   return (r.dob as Date).toISOString().slice(0, 10);
 }
 
-/** A flag is on when its row says so; with no row it follows the manifest default (only the ordinary capabilities default on). */
-export function effectiveFlags(rows: { key: string; enabled: boolean }[]): Set<string> {
-  const on = new Set<string>(dentalManifest.featureFlags.filter((f) => f.defaultOn).map((f) => f.key));
-  for (const r of rows) r.enabled ? on.add(r.key) : on.delete(r.key);
+/**
+ * E06 on the shared engine (G-P1-04): the organisation's flag rows become a flag snapshot evaluated by @kiorex/engines `flagGate`, so Dental follows the same rules
+ * as every product: a row turns a flag on or off; with no row it follows the manifest default (only ordinary capabilities default on); a launch-locked flag is on
+ * only with gate evidence recorded; a flag whose dependency is off is off. A key the manifest does not declare keeps the row's value.
+ */
+export function effectiveFlags(rows: { key: string; enabled: boolean; gate_evidence?: string | null }[]): Set<string> {
+  const defs = dentalManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked }));
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const snapshot: flagGate.FlagSnapshot = { product: "kiorly-dental", version: 1, generatedAt: "1970-01-01T00:00:00.000Z", flags: dentalManifest.featureFlags.map((f) => {
+    const r = byKey.get(f.key); const on = r ? r.enabled : !!f.defaultOn;
+    return { key: f.key, launchLocked: !!f.launchLocked, gateSatisfied: !f.launchLocked || !!r?.gate_evidence, values: { orgs: { org: on ? "ON" : "OFF" } } };
+  }) };
+  const on = new Set<string>(defs.filter((d) => flagGate.isEnabled(snapshot, defs, d.key, { orgId: "org" })).map((d) => d.key));
+  for (const r of rows) if (!defs.some((d) => d.key === r.key) && r.enabled) on.add(r.key);
   return on;
 }
 export const KNOWN_FLAGS = dentalManifest.featureFlags.map((f) => f.key);
@@ -100,7 +111,7 @@ export function makeOp(d: Deps) {
         }
         const o = (await c.query("select * from organizations where id=$1", [orgId])).rows[0] as Rec | undefined;
         if (!o) throw notFound("organization");
-        const flags = effectiveFlags((await c.query("select key, enabled from flag_state where org_id=$1", [orgId])).rows);
+        const flags = effectiveFlags((await c.query("select key, enabled, gate_evidence from flag_state where org_id=$1", [orgId])).rows);
         const ents = (await c.query("select key from entitlements where org_id=$1 and granted", [orgId])).rows.map((r) => r.key as string);
         const entSet = new Set<string>(ents);
         const sw = !!o.marketplace_enabled;

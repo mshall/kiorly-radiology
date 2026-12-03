@@ -83,3 +83,15 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   assert.deepEqual(shares.map((s) => [s.id, s.revoked_at !== null]), [["sh-3p", true], ["sh-pt", false], ["sh-ref", true]], "the patient's own access stays; shares to others end");
   const aud = (await w.db.system((c) => c.query("select count(*)::int n from audit_log where org_id=$1 and action='CONSENT_REVOKED_APPLIED'", [S.orgId]))).rows[0].n; assert.ok(aud >= 2, "every applied revocation is audited");
 });
+
+test("ADR-102: a Clinic merge moves announced referrals to the survivor, so the survivor's later consent revocation stops them; a grant never revives; a self-merge is dead-lettered", async () => {
+  await deliver(issued("cr-m1", 1, "pt-merged-1"));
+  const m = env("PatientIdentityMerged", "merge-1", { survivorPatientId: "pt-survivor-1", mergedPatientId: "pt-merged-1", mergeId: "merge-1", eventVersion: 1, tenantId: "t", correlationId: randomUUID() });
+  assert.equal((await deliver(m)).outcome, "APPLIED"); assert.equal((await deliver(m)).outcome, "DUPLICATE_IGNORED");
+  const row = (await w.db.system((c) => c.query("select patient_ref, status from referral_intake where org_id=$1 and referral_id='cr-m1'", [S.orgId]))).rows[0]; assert.equal(row.patient_ref, "pt-survivor-1");
+  await deliver(revoked("pt-survivor-1", "CARE_COORDINATION")); assert.equal((await intake("cr-m1")).status, "CONSENT_REVOKED");
+  const g = env("PatientConsentGranted", "con-g", { patientId: "pt-survivor-1", consentId: "con-g1", purposeCode: "CARE_COORDINATION", scopeCode: "ALL", eventVersion: 1, tenantId: "t", correlationId: randomUUID() });
+  assert.equal((await deliver(g)).outcome, "APPLIED"); assert.equal((await intake("cr-m1")).status, "CONSENT_REVOKED", "a grant never revives a stopped referral");
+  const self = env("PatientIdentityMerged", "merge-x", { survivorPatientId: "p", mergedPatientId: "p", mergeId: "mx", eventVersion: 1, tenantId: "t", correlationId: randomUUID() });
+  assert.equal((await deliver(self)).outcome, "DEAD_LETTERED");
+});

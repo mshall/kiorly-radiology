@@ -73,11 +73,11 @@ test("a refusal (403) is dead at once; a 500 retries; replay needs the permissio
   mode = "error"; assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(w.now())), { sent: 0, failed: 1, dead: 0 });
   const pend = (await rows(S.orgId)).find((r) => r.status === "PENDING")!; assert.equal(pend.attempts, 1); assert.match(pend.last_error!, /HTTP_500/);
   mode = "forbidden"; assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(Date.parse(w.now()) + 3_600_000)), { sent: 0, failed: 0, dead: 1 });
-  const dead = await w.app.listOutbound(ops(S.orgId), "DEAD"); assert.equal(dead.length, 1); assert.match(dead[0].last_error, /HTTP_403/);
+  const dead = await w.app.listOutbound(ops(S.orgId), "DEAD"); assert.equal(dead.length, 1); assert.match(dead[0]!.last_error, /HTTP_403/);
   await rejectsCode(w.app.listOutbound(who.reception(S.orgId)), "FORBIDDEN");
-  await rejectsCode(w.app.replayOutbound(ops(S.orgId), { ids: [dead[0].id] }), "REASON_REQUIRED");
+  await rejectsCode(w.app.replayOutbound(ops(S.orgId), { ids: [dead[0]!.id] }), "REASON_REQUIRED");
   assert.equal((await w.app.replayOutbound(ops(D.orgId), { ids: [dead[0]!.id], reason: "other tenant tries" })).results[0]!.outcome, "SKIPPED", "another organisation cannot revive this row");
-  mode = "ok"; const r = await w.app.replayOutbound(ops(S.orgId), { ids: [dead[0].id, "999999"], reason: "receiver registration fixed" });
+  mode = "ok"; const r = await w.app.replayOutbound(ops(S.orgId), { ids: [dead[0]!.id, "999999"], reason: "receiver registration fixed" });
   assert.deepEqual(r.results.map((x: { outcome: string }) => x.outcome), ["REQUEUED", "SKIPPED"]);
   assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(Date.parse(w.now()) + 7_200_000)), { sent: 1, failed: 0, dead: 0 });
   const aud = (await w.db.system((c) => c.query("select count(*)::int n from audit_log where org_id=$1 and action='OUTBOX_REPLAYED'", [S.orgId]))).rows[0].n; assert.equal(aud, 1);
