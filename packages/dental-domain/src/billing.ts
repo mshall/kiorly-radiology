@@ -41,13 +41,17 @@ export function voidInvoice(i: Invoice, reason: string): Invoice {
   if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "a reason is required");
   return { ...i, status: "VOID", voidReason: reason.trim() };
 }
-/** Idempotent per receipt key. A payment may not exceed the balance; a refund may not exceed what was paid. */
+/** Idempotent per receipt key. A payment may not exceed the balance; a refund may not exceed what was paid, nor what was paid by the refund's method. */
 export function recordReceipt(i: Invoice, r: Receipt): Invoice {
   if (i.receipts.some((x) => x.key === r.key)) return i;
   if (i.status !== "ISSUED") throw new DomainError("INVALID_TRANSITION", "receipts go on an issued invoice");
   if (!Number.isInteger(r.amountMinor) || r.amountMinor <= 0) throw new DomainError("BAD_REQUEST", "amount must be a positive whole number of minor units");
   if (r.kind === "PAYMENT" && r.amountMinor > balance(i)) throw new DomainError("OVERPAYMENT", "the payment is more than the balance");
   if (r.kind === "REFUND" && r.amountMinor > paidNet(i)) throw new DomainError("REFUND_TOO_LARGE", "the refund is more than was paid");
+  if (r.kind === "REFUND") { // money goes back the way it came: never more than this method took for this invoice (Gate D, no negative cash account)
+    const byMethod = i.receipts.filter((x) => x.method === r.method).reduce((a, x) => a + (x.kind === "PAYMENT" ? x.amountMinor : -x.amountMinor), 0);
+    if (r.amountMinor > byMethod) throw new DomainError("REFUND_TOO_LARGE", `the refund is more than was paid by ${r.method}`);
+  }
   return { ...i, receipts: [...i.receipts, r] };
 }
 /** Lines for plan items: only the organisation's own prices; an item without a price blocks invoicing instead of becoming free. */

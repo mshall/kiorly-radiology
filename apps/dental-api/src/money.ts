@@ -5,6 +5,7 @@ import type { Claim, ClaimEvent, FeeSchedule, Invoice, InvoiceLine, PaymentEvent
 import { emit } from "./outbox.ts";
 import { arr, bad, checkRev, ident, nextCounter, notFound, num, obj, oneOf, row, str } from "./core.ts";
 import type { Ctx, Op, Rec } from "./core.ts";
+import { postLedger, postMirror } from "@kiorly/vertical-framework";
 
 const BILL = ["dental.billing.manage"];
 const ok = (x: Ctx, suffix = "") => ({ key: `${x.key}${suffix}`, actor: x.p.userId, at: x.now });
@@ -62,6 +63,8 @@ export function moneyApi(op: Op) {
     const id = ident(i.invoiceId, "invoiceId"); const r = await row(x.c, "invoices", x.orgId, id, true); checkRev(r, i.expectedRev);
     const inv = issueInvoice(r.invoice, x.now); await x.c.query("update invoices set invoice=$3, status=$4, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(inv), inv.status]);
     await syncItems(x, inv, "invoice", "issue");
+    const total = invoiceTotal(inv); // E31 Gate D: the receivable is recognised once, in the issuing transaction
+    if (total > 0) await postLedger(x.c, x.orgId, { postingKey: `invoice:${id}:issued`, kind: "INVOICE", debit: "RECEIVABLE", credit: "REVENUE", amountMinor: total, currency: inv.currency, sourceType: "invoice", sourceId: id });
     await emit(x.c, x.orgId, "DentalInvoiceIssued", { invoiceId: id, patientRef: inv.patientRef, totalMinor: invoiceTotal(inv), currency: inv.currency, at: x.now }, `DentalInvoiceIssued:${id}`, x.now);
     return invView(await row(x.c, "invoices", x.orgId, id));
   });
@@ -71,12 +74,21 @@ export function moneyApi(op: Op) {
     const inv = recordReceipt(r.invoice, { id: rid, kind, amountMinor: num(i.amountMinor, "amountMinor"), method: oneOf(i.method, "method", PAYMENT_METHODS), ...(i.reference ? { reference: str(i.reference, "reference", 80) } : {}), at: x.now, by: x.p.userId, key: x.key });
     await x.c.query("update invoices set invoice=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(inv)]);
     const st = invoiceState(inv); await syncItems(x, inv, st === "PAID" ? "pay_full" : kind === "REFUND" ? "refund" : "pay_part", `${kind}:${x.key}`);
+    { // E31 Gate D: a payment moves the receivable into the method's cash account; a refund mirrors it back (accounts swapped) and names the payment it returns
+      const amount = Number(i.amountMinor); const cash = `CASH:${String(i.method)}`;
+      if (kind === "PAYMENT") await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "PAYMENT", debit: cash, credit: "RECEIVABLE", amountMinor: amount, currency: inv.currency, sourceType: "invoice", sourceId: id });
+      else {
+        const last = (await x.c.query("select posting_key from ledger_entries where org_id=$1 and source_type='invoice' and source_id=$2 and kind='PAYMENT' order by id desc limit 1", [x.orgId, id])).rows[0]?.posting_key as string | undefined;
+        await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "REFUND", debit: "RECEIVABLE", credit: cash, amountMinor: amount, currency: inv.currency, sourceType: "invoice", sourceId: id, ...(last ? { mirrorsKey: last } : {}) });
+      }
+    }
     await emit(x.c, x.orgId, "DentalPaymentRecorded", { invoiceId: id, receiptId: rid, kind, amountMinor: Number(i.amountMinor), currency: inv.currency, at: x.now }, `DentalPaymentRecorded:${id}:${x.key}`, x.now);
     return invView(await row(x.c, "invoices", x.orgId, id));
   });
   const invVoid = op({ name: "void-invoice", perm: BILL, write: true, entity: "invoice" }, async (x, i: Rec) => {
     const id = ident(i.invoiceId, "invoiceId"); const r = await row(x.c, "invoices", x.orgId, id, true); checkRev(r, i.expectedRev);
     const inv = voidInvoice(r.invoice, str(i.reason, "reason", 300)); await x.c.query("update invoices set invoice=$3, status='VOID', rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(inv)]);
+    await postMirror(x.c, x.orgId, `invoice:${id}:issued`, { postingKey: `invoice:${id}:void`, kind: "INVOICE_VOID" }); // E31: a void mirrors its invoice (nothing to mirror for a draft)
     return invView(await row(x.c, "invoices", x.orgId, id));
   });
   const invGet = op({ name: "get-invoice", perm: ["dental.billing.view"] }, async (x, i: { invoiceId: string }) => ({ ...invView(await row(x.c, "invoices", x.orgId, i.invoiceId)), labels: { en: Object.fromEntries(PROCEDURES.map((p) => [p.code, lineLabel(p.code, "en")])), ar: Object.fromEntries(PROCEDURES.map((p) => [p.code, lineLabel(p.code, "ar")])) } }));

@@ -12,6 +12,7 @@ import { setupApi } from "./setup.ts";
 import { sealedHtml, sealedPdf } from "./sealed-document.ts";
 import type { SealedDoc } from "./sealed-document.ts";
 import type { Deps } from "./deps.ts";
+import { postLedger, postMirror } from "@kiorly/vertical-framework";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -28,6 +29,7 @@ export async function captureCharge(c: Tx, orgId: string, examId: string, now: s
   const r = await c.query("insert into charge_items(id,org_id,exam_id,booking_id,service_id,code,description,amount_minor,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9) on conflict (exam_id) do nothing", [id, orgId, examId, ex.booking_id, ex.service_id, svc.code, svc.name_en, svc.price_minor, now]);
   if (!r.rowCount) return null;
   await audit(c, orgId, "system", "CHARGE_CAPTURED", "charge", id, { examId, code: svc.code });
+  if (Number(svc.price_minor) > 0) await postLedger(c, orgId, { postingKey: `charge:${id}`, kind: "CHARGE", debit: "RECEIVABLE", credit: "REVENUE", amountMinor: Number(svc.price_minor), currency: "EGP", sourceType: "charge", sourceId: id }); // E31 Gate D
   await emit(c, orgId, "RadiologyChargeCaptured", { examId, serviceCode: svc.code, amountMinor: Number(svc.price_minor) }, `RadiologyChargeCaptured:${examId}`, now);
   return id;
 }
@@ -283,7 +285,9 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     return db.tenant(p.orgId, async (c) => {
       const ch = nf((await c.query("select * from charge_items where id=$1 for update", [chargeId])).rows[0], "charge");
       if (ch.status !== "CAPTURED") throw new DomainError("INVALID_TRANSITION", `charge is ${ch.status}`);
-      await c.query("update charge_items set status='VOIDED', void_reason=$2 where id=$1", [chargeId, reason]); await audit(c, p.orgId, p.userId, "CHARGE_VOIDED", "charge", chargeId, { reason }); return { status: "VOIDED" };
+      await c.query("update charge_items set status='VOIDED', void_reason=$2 where id=$1", [chargeId, reason]); await audit(c, p.orgId, p.userId, "CHARGE_VOIDED", "charge", chargeId, { reason });
+      await postMirror(c, p.orgId, `charge:${chargeId}`, { postingKey: `charge:${chargeId}:void`, kind: "CHARGE_VOID" }); // E31: a void mirrors its charge
+      return { status: "VOIDED" };
     });
   }
   async function issueInvoice(p: Principal, bookingId: string) {

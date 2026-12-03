@@ -7,6 +7,7 @@ import {
   raiseCriticalFinding, acknowledgeCritical, escalationDue, newTracked,
   REQUIRED_QUESTIONS,
 } from "@kiorly/radiology-domain";
+import { postLedger } from "@kiorly/vertical-framework";
 import type { ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
 import { audit, transitionRow } from "./db.ts";
 import type { Tx } from "./db.ts";
@@ -641,7 +642,12 @@ export function clinicalApi(d: Deps) {
         catch { const r = await transitionRow(c, "payments", paymentMachine, pay.id, "payment_failed", { key: `pf:${key}`, actor: p.userId, at: now }); await audit(c, p.orgId, p.userId, "PAYMENT_FAILED", "payment", pay.id); return { state: r.tracked.state }; }
       }
       const r = await transitionRow(c, "payments", paymentMachine, pay.id, how === "DEPOSIT" ? "pay_deposit" : "pay_full", { key: `pay:${key}`, actor: p.userId, at: now });
-      if (!r.replayed) { await c.query("update payments set paid_minor = case when $2='DEPOSIT' then amount_minor/2 else amount_minor end where id=$1", [pay.id, how]); await audit(c, p.orgId, p.userId, "PAYMENT_RECORDED", "payment", pay.id, { how }); }
+      if (!r.replayed) {
+        const after = (await c.query("update payments set paid_minor = case when $2='DEPOSIT' then amount_minor/2 else amount_minor end where id=$1 returning paid_minor", [pay.id, how])).rows[0];
+        await audit(c, p.orgId, p.userId, "PAYMENT_RECORDED", "payment", pay.id, { how });
+        const delta = Number(after.paid_minor) - Number(pay.paid_minor); // E31 Gate D: only the money that actually moved is posted (a balance after a deposit)
+        if (delta > 0) await postLedger(c, p.orgId, { postingKey: `payment:${pay.id}:${key}`, kind: "PAYMENT", debit: `CASH:${how}`, credit: "PATIENT_DEPOSITS", amountMinor: delta, currency: "EGP", sourceType: "booking", sourceId: bookingId });
+      }
       return { state: r.tracked.state, replayed: r.replayed };
     });
   }
@@ -656,7 +662,21 @@ export function clinicalApi(d: Deps) {
       if (pay.charge_ref) await d.pay.refund({ idempotencyKey: `refund:${key}`, chargeId: pay.charge_ref, amountMinor });
       const full = already + amountMinor === paid;
       const r = await transitionRow(c, "payments", paymentMachine, pay.id, full ? "refund_full" : "refund_part", { key: `refund:${key}`, actor: p.userId, at: d.now() });
-      if (!r.replayed) { await c.query("update payments set refunded_minor = refunded_minor + $2 where id=$1", [pay.id, amountMinor]); await audit(c, p.orgId, p.userId, "REFUND", "payment", pay.id, { amountMinor }); }
+      if (!r.replayed) {
+        await c.query("update payments set refunded_minor = refunded_minor + $2 where id=$1", [pay.id, amountMinor]); await audit(c, p.orgId, p.userId, "REFUND", "payment", pay.id, { amountMinor });
+        // E31 Gate D: money goes back the way it came. The refund is split across the payments it returns, latest first, each part mirroring its payment
+        // (accounts swapped) and never taking more from a cash account than that payment put in, so no cash account goes negative.
+        const posted = (await c.query("select posting_key, debit_account, credit_account, kind, amount_minor, mirrors_key from ledger_entries where org_id=$1 and source_type='booking' and source_id=$2 order by id", [p.orgId, bookingId])).rows;
+        const left = new Map<string, number>(); for (const x of posted) if (x.kind === "PAYMENT") left.set(x.posting_key, Number(x.amount_minor));
+        for (const x of posted) if (x.kind === "REFUND" && x.mirrors_key && left.has(x.mirrors_key)) left.set(x.mirrors_key, left.get(x.mirrors_key)! - Number(x.amount_minor));
+        let due = amountMinor; let part = 0;
+        for (const x of [...posted].reverse()) {
+          if (x.kind !== "PAYMENT" || due <= 0) continue; const take = Math.min(due, left.get(x.posting_key) ?? 0); if (take <= 0) continue;
+          await postLedger(c, p.orgId, { postingKey: `refund:${pay.id}:${key}:${part++}`, kind: "REFUND", debit: "PATIENT_DEPOSITS", credit: x.debit_account, amountMinor: take, currency: "EGP", sourceType: "booking", sourceId: bookingId, mirrorsKey: x.posting_key });
+          due -= take;
+        }
+        if (due > 0) throw new DomainError("REFUND_EXCEEDS_PAID", "refund exceeds the amount paid"); // unreachable while paid_minor and the ledger agree; rolls back if they ever do not
+      }
       return { state: r.tracked.state, replayed: r.replayed };
     });
   }
