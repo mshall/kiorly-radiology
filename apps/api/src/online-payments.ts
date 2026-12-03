@@ -11,8 +11,8 @@ import { getConfig } from "./setup.ts";
 /**
  * Kiorly Pay online payments for Radiology bookings (WS5, mandate 18, 32, 33), behind the launch-locked flag radiology.kiorly_pay (off).
  *  - Deposit (half the booking amount, as at the front desk) or full payment, as a Kiorly Pay intent created through the signed product API.
- *  - Model A (STANDALONE: the centre's own merchant account, no Kiorex commission) for direct bookings; model B (MARKETPLACE) when the booking came
- *    through Kiorex (bookings.channel = KIOREX). The two merchants come from the organisation's kiorly_pay configuration, set by a Kiorly administrator.
+ *  - Model A (STANDALONE: the centre's own merchant account, no Kiorex commission) for direct bookings. Model B (MARKETPLACE, bookings.channel = KIOREX) is
+ *    REFUSED (MARKETPLACE_PAYMENT_NOT_ENABLED) until founder decision FD-R05 (listing, price display, commission); its merchant and ledger account stay reserved. The two merchants come from the organisation's kiorly_pay configuration, set by a Kiorly administrator.
  *  - The booking's payment state and the ledger move ONLY on the platform's signed callback (vertical-framework receivePayCallback); a redirect, a pay-link
  *    visit or a GET never changes anything. Ledger accounts are per model (PSP:STANDALONE, PSP:MARKETPLACE), so the two books never mix.
  *  - Refunds are requested here and posted only when the refund's own event says SUCCEEDED; never more than captured.
@@ -48,6 +48,8 @@ export function onlinePaymentsApi(d: PayDeps) {
       if (due <= 0) throw new DomainError("NOTHING_DUE", purpose === "DEPOSIT" ? "the deposit is already paid" : "the booking is already paid");
       const open = (await c.query("select * from online_payments where org_id=$1 and subject_type='radiology_booking' and subject_id=$2 and purpose=$3 and status <> all($4) and captured_minor = 0 order by created_at desc limit 1", [p.orgId, bookingId, purpose, FINAL_INTENT])).rows[0];
       const model: OperatingModel = b.channel === "KIOREX" ? "MARKETPLACE" : "STANDALONE";
+      // model B (a booking that came through Kiorex) stays off until founder decision FD-R05 (marketplace imaging listing, price display, commission); model A is unaffected
+      if (model === "MARKETPLACE") throw new DomainError("MARKETPLACE_PAYMENT_NOT_ENABLED", "online payment of bookings made through Kiorex waits for founder decision FD-R05; take the payment at the centre");
       const cfg = await getConfig<OnlinePayOrgConfig>(c, p.orgId, "kiorly_pay", {});
       return { open, model, merchantId: merchantFor(cfg, model, fail), due, paid, currency: cfg.currency ?? "EGP", country: cfg.country ?? "EG" };
     });

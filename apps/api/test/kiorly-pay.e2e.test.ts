@@ -115,12 +115,12 @@ test("full payment after the deposit closes the booking; the ledger mirrors exac
   assert.equal((await call(rc, "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" })).body.error, "NOTHING_DUE");
 });
 
-test("model B: a booking that came through Kiorex is paid to the marketplace merchant and booked on its own ledger account", async () => {
-  const b = await booking(S, "KIOREX");
-  const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" }); assert.equal(r.body.model, "MARKETPLACE");
-  assert.equal(JSON.parse(calls.at(-1)!.body).merchantRef.merchantId, `m_b_${S.orgId}`);
-  const before = await psp(S.orgId, "MARKETPLACE"); await capture(r.body.intentId);
-  assert.equal(await psp(S.orgId, "MARKETPLACE") - before, b.amount); assert.equal((await payment(b.id)).state, "PAID");
+test("model B stays off: a booking that came through Kiorex cannot be paid online until founder decision FD-R05 (listing, price display, commission); nothing reaches the gateway", async () => {
+  const b = await booking(S, "KIOREX"); const before = calls.length;
+  const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" });
+  assert.equal(r.status, 409); assert.equal(r.body.error, "MARKETPLACE_PAYMENT_NOT_ENABLED");
+  assert.equal(calls.length, before, "no intent was created"); assert.equal(await psp(S.orgId, "MARKETPLACE"), 0);
+  const direct = await booking(S); assert.equal((await call(who.reception(S.orgId), "POST", `/v1/bookings/${direct.id}/online-payments`, { purpose: "DEPOSIT" })).body.model, "STANDALONE", "model A is unaffected");
 });
 
 test("out of order: the capture arrives before the session event; the older event never overwrites it and the money is posted once", async () => {
