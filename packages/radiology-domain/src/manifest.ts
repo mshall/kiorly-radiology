@@ -29,6 +29,8 @@ export const radiologyManifest: VerticalManifest = {
     { key: "radiology.inbox.replay", description: "List inbound events and replay dead-lettered ones (operations, audited)" },
     { key: "radiology.partner.read", description: "Kiorex service (Passport client-credentials scope): list facilities, services, slots and booking status through the partner API" },
     { key: "radiology.partner.book", description: "Kiorex service (Passport client-credentials scope): book and cancel through the partner API" },
+    { key: "radiology.partner.inbox", description: "Kiorex service (Passport client-credentials scope): relay referral and consent events into a centre's inbox" },
+    { key: "radiology.partner.reports", description: "Kiorex service (Passport client-credentials scope): read a linked patient's released reports" },
     { key: "radiology.safety.rule.approve", description: "Approve or reject screening rule versions (radiologist or screening clinician, never the author)" },
     { key: "radiology.queue.manage", description: "Call, start and finish queue tickets at a station (technician, reception)" },
     { key: "radiology.gateway", description: "Edge Gateway service identity: read the modality worklist of a machine and report MPPS progress (no clinical or patient-record access)" },

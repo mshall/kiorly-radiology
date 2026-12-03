@@ -19,7 +19,11 @@ interface Engine {
   createBooking: (p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX" }) => Promise<{ bookingId: string }>;
   bookingEvent: (p: Principal, bookingId: string, event: "confirm" | "cancel", key: string) => Promise<unknown>;
   acceptReferralIntake: (p: Principal, i: Record<string, unknown>) => Promise<{ referralId: string }>;
+  deliverInbound: (p: Principal, i: { source?: unknown; event?: unknown }) => Promise<{ outcome: string; eventId: string }>;
+  patientReport: (p: Principal, reportId: string) => Promise<{ document: Record<string, unknown>; imagesAvailable: boolean }>;
 }
+/** Fields of the sealed document Kiorex may show the patient (contract 1.36.0 ReportRead): never the name, date of birth or contact Radiology holds. */
+const DOC_FIELDS = ["centreName", "accession", "modality", "procedure", "language", "technique", "findings", "impression", "versionNo", "kind", "signedBy", "signedAt", "contentHash", "verificationCode", "verifyUrl", "state"];
 const SLOT_MIN = 30;
 const svcPrincipal = (orgId: string, clientId: string): Principal => ({ userId: `kiorex:${clientId}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
 const str = (v: unknown, name: string, re = /^[A-Za-z0-9_.:-]{1,128}$/) => { if (typeof v === "string" && re.test(v)) return v; throw new DomainError("INVALID_INPUT", `${name} is missing or invalid`); };
@@ -138,5 +142,36 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     await engine.bookingEvent(svcPrincipal(orgId, caller.clientId), b.id, "cancel", `kx-cancel:${b.id}`);
     return { status: "CANCELLED" as const };
   }
-  return { partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
+  // ---- 1.36.0: referral relay and released-report read-through ----
+  /** Relays a contract event into one CONNECTED organisation's inbox (same inbox, dedupe, retry and dead letter as every inbound event). */
+  async function relay(auth: string | undefined, body: Record<string, any>) {
+    const caller = await verify(auth, "radiology.partner.inbox");
+    const orgId = str(body?.organizationId, "organizationId"); if (body?.source !== "kiorex") throw new DomainError("INVALID_INPUT", "source must be kiorex");
+    const org = (await db.system((c) => c.query("select kiorex from organizations where id=$1", [orgId]))).rows[0];
+    if (!org || org.kiorex !== "CONNECTED") throw new DomainError("NOT_FOUND", "organisation");
+    if (!(await db.tenant(orgId, (c) => flagOn(c, orgId, FLAG_PARTNER)))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PARTNER} is off for this organisation`);
+    const out = await engine.deliverInbound({ userId: `kiorex:${caller.clientId}`, orgId, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" } as Principal, { source: "kiorex", event: body?.event });
+    return { status: 202, body: out };
+  }
+  /** The patient linked by this per-centre reference in the facility's organisation; null when unknown (the list then answers [], never a 404). */
+  async function linked(facilityId: unknown, kiorexPatientRef: string) {
+    const f = await facility(str(facilityId, "facilityId")); const ref = str(kiorexPatientRef, "kiorexPatientRef");
+    const key = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [ref]))).rows[0]?.patient_key as string | undefined;
+    return { f, key };
+  }
+  async function patientReports(auth: string | undefined, kiorexPatientRef: string, facilityId: unknown) {
+    await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorexPatientRef); if (!key) return [];
+    const rows = (await db.tenant(f.org_id, (c) => c.query(`select r.id report_id, v.version_no, v.state, e.accession, e.modality, e.branch_id, v.data->'seal'->>'signedAt' signed_at
+      from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where e.patient_key=$1 and v.state='RELEASED' order by signed_at desc nulls last`, [key]))).rows;
+    return rows.map((r) => ({ reportId: r.report_id, versionNo: Number(r.version_no), state: "RELEASED", accession: r.accession, modality: r.modality, facilityId: r.branch_id, signedAt: r.signed_at ?? null }));
+  }
+  async function patientReportRead(auth: string | undefined, kiorexPatientRef: string, reportId: string, facilityId: unknown) {
+    const caller = await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorexPatientRef);
+    if (!key) throw new DomainError("NOT_FOUND", "report");
+    const out = await engine.patientReport({ userId: `kiorex:${caller.clientId}`, orgId: f.org_id, role: "PATIENT", patientKey: key, permissions: [], departmentIds: [] } as unknown as Principal, str(reportId, "reportId"))
+      .catch((e) => { if (e instanceof DomainError && ["NOT_FOUND", "FORBIDDEN", "REPORT_NOT_RELEASED"].includes(e.code)) throw new DomainError("NOT_FOUND", "report"); throw e; });
+    if (out.document.state !== "RELEASED") throw new DomainError("NOT_FOUND", "report");
+    return { document: Object.fromEntries(DOC_FIELDS.filter((k) => out.document[k] !== undefined).map((k) => [k, out.document[k]])), imagesAvailable: false };
+  }
+  return { partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
 }

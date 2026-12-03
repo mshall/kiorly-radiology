@@ -25,6 +25,9 @@ const PUBLIC: Record<string, string> = {
   "POST /partner/v1/bookings": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/bookings/:id": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /partner/v1/bookings/:id/cancel": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "POST /partner/v1/inbound/events": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "GET /partner/v1/patients/:ref/reports": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "GET /partner/v1/patients/:ref/reports/:id": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option)", "POST /v1/auth/dev-login": "development and simulated mode only (devLogin option)",
 };

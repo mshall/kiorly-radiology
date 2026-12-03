@@ -116,3 +116,33 @@ test("cancel is refused once the examination has started", async () => {
   const c = await call(base, "POST", "/partner/v1/bookings/kx_ib_5/cancel", token()); assert.equal(c.status, 409); assert.equal(c.body.code, "NOT_CANCELLABLE");
   assert.equal((await call(base, "GET", "/partner/v1/bookings/kx_ib_5", token())).body.status, "IN_PROGRESS");
 });
+
+test("1.36.0 relay: Kiorex relays a referral into the centre's inbox with radiology.partner.inbox; duplicates are ignored; unknown or disconnected organisations are 404; then the referral can be booked", async () => {
+  const ev = { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: "rr-relay", occurredAt: "2027-01-10T08:00:00.000Z",
+    data: { referralId: "rr-relay", clinicId: "clinic-x", patientRef: "clinic-pt", version: 1, modality: "US", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: digest, trustLevel: "PLATFORM_ATTESTED", consentToken: "ct-rr-relay" } };
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.read" }), { organizationId: S.orgId, source: "kiorex", event: ev })).body.code, "FORBIDDEN_SCOPE");
+  const r = await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox radiology.partner.book" }), { organizationId: S.orgId, source: "kiorex", event: ev });
+  assert.equal(r.status, 202); assert.deepEqual(r.body, { outcome: "APPLIED", eventId: ev.eventId });
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: S.orgId, source: "kiorex", event: ev })).body.outcome, "DUPLICATE_IGNORED");
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: "no-such-org", source: "kiorex", event: ev })).status, 404);
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: S.orgId, source: "clinic", event: ev })).body.code, "INVALID_INPUT");
+  const b = await call(base, "POST", "/partner/v1/bookings", token(), bookBody("kx_relay_1", "rr-relay", "2027-01-12T09:00:00.000Z")); assert.equal(b.status, 201, JSON.stringify(b.body));
+});
+
+test("1.36.0 read-through: released reports of the linked patient only, no name or date of birth, imagesAvailable false; unknown reference answers []; another patient's or an unreleased report is 404", async () => {
+  const rd = token({ scope: "radiology.partner.reports" }); const path = (p: string) => `${p}?facilityId=${S.branchId}`;
+  assert.deepEqual((await call(base, "GET", path("/partner/v1/patients/kxp-nobody/reports"), rd)).body, [], "unknown reference: empty, never 404");
+  assert.equal((await call(base, "GET", path("/partner/v1/patients/kxp-partner-1/reports"), token({ scope: "radiology.partner.read" }))).body.code, "FORBIDDEN_SCOPE");
+  const { fullFlow } = await import("./helpers.ts");
+  const f = await fullFlow(w, S, { hh: "13" }); // signed, not released yet
+  assert.deepEqual((await call(base, "GET", path("/partner/v1/patients/kxp-partner-1/reports"), rd)).body, [], "a signed but unreleased report is not listed");
+  assert.equal((await call(base, "GET", path(`/partner/v1/patients/kxp-partner-1/reports/${f.reportId}`), rd)).status, 404);
+  await w.app.releaseReport(f.rad, f.reportId);
+  const list = (await call(base, "GET", path("/partner/v1/patients/kxp-partner-1/reports"), rd)).body;
+  assert.equal(list.length, 1); assert.deepEqual([list[0].reportId, list[0].state, list[0].facilityId], [f.reportId, "RELEASED", S.branchId]);
+  const one = await call(base, "GET", path(`/partner/v1/patients/kxp-partner-1/reports/${f.reportId}`), rd);
+  assert.equal(one.status, 200); assert.equal(one.body.imagesAvailable, false); assert.equal(one.body.document.state, "RELEASED"); assert.match(one.body.document.contentHash, /^[a-f0-9]{64}$/);
+  assert.ok(!("patientName" in one.body.document) && !("patientDob" in one.body.document) && !JSON.stringify(one.body).includes("Synthetic Patient"), "no name or date of birth");
+  await w.db.system((c) => c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,kiorex_passport_ref) values('pt-other',$1,'pk-other','Other Synthetic','1980-01-01','h','kxp-other')", [S.orgId]));
+  assert.equal((await call(base, "GET", path(`/partner/v1/patients/kxp-other/reports/${f.reportId}`), rd)).status, 404, "another patient's reference cannot read it");
+});

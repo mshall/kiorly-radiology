@@ -228,6 +228,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   add("POST", "/partner/v1/bookings", partner(({ auth, body }) => app.partnerBook(auth, body)), false);
   add("GET", "/partner/v1/bookings/:id", partner(({ auth, params }) => app.partnerBookingStatus(auth, params[0]!)), false);
   add("POST", "/partner/v1/bookings/:id/cancel", partner(({ auth, params }) => app.partnerCancel(auth, params[0]!)), false);
+  add("POST", "/partner/v1/inbound/events", partner(({ auth, body }) => app.partnerRelayEvent(auth, body)), false);
+  add("GET", "/partner/v1/patients/:ref/reports", partner(({ auth, params, query }) => app.partnerPatientReports(auth, params[0]!, query.get("facilityId"))), false);
+  add("GET", "/partner/v1/patients/:ref/reports/:id", partner(({ auth, params, query }) => app.partnerPatientReport(auth, params[0]!, params[1]!, query.get("facilityId"))), false);
   add("GET", "/healthz", async () => ({ ok: true }), false);
   add("GET", "/readyz", async () => { await app.ready(); return { ok: true }; }, false);
   add("GET", "/metrics", async ({ headers }) => {
