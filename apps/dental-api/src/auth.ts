@@ -1,11 +1,13 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { DomainError } from "@kiorly/vertical-framework";
 
-export type Role = "STAFF" | "SERVICE" | "KIORLY_ADMIN";
+export type Role = "STAFF" | "SERVICE" | "PATIENT" | "KIORLY_ADMIN";
 export interface Principal {
   userId: string; orgId: string; role: Role; permissions: string[];
   /** Identity claims come from the identity engine (Kiorex Passport), never from request bodies. */
   credentialStatus?: "VERIFIED" | "UNVERIFIED" | "EXPIRED" | "SUSPENDED";
+  /** PATIENT tokens only: the practice's patient reference this token speaks for (set by the identity engine, never by a request body). A patient token reaches only /v1/me/ routes. */
+  patientRef?: string;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 

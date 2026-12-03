@@ -22,7 +22,7 @@ export class GateError extends DomainError {
 export interface Ctx { c: Tx; p: Principal; orgId: string; now: string; key: string; org: Rec; flags: Set<string>; ents: Set<string>; mode: ResolvedMode; cfg(): Promise<DentalConfig> }
 export interface OpSpec<I> {
   name: string;
-  /** Any of these permission keys; "@KIORLY_ADMIN" means the platform-admin role. */
+  /** Any of these permission keys; "@KIORLY_ADMIN" means the platform-admin role; "@PATIENT" means a patient token that names its patient (patientRef). */
   perm: string[];
   write?: boolean;
   /** Sub-feature flag that gates only this operation's writes (the master flag `dental.enabled` gates every write). */
@@ -100,7 +100,7 @@ const PERMS = new Set(dentalManifest.permissions.map((p) => p.key));
  */
 export function makeOp(d: Deps) {
   return function op<I, R>(spec: OpSpec<I>, fn: (x: Ctx, i: I) => Promise<R>): (p: Principal, i: I, key?: string) => Promise<R> {
-    for (const q of spec.perm) if (q !== "@KIORLY_ADMIN" && !PERMS.has(q)) throw new Error(`operation ${spec.name} uses a permission outside the manifest: ${q}`);
+    for (const q of spec.perm) if (q !== "@KIORLY_ADMIN" && q !== "@PATIENT" && !PERMS.has(q)) throw new Error(`operation ${spec.name} uses a permission outside the manifest: ${q}`);
     return async (p, i, key = "") => {
       const orgId = spec.org ? spec.org(i) : p.orgId;
       if (orgId !== p.orgId && p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "another organisation");
@@ -124,7 +124,7 @@ export function makeOp(d: Deps) {
           if (spec.entitlement && !entSet.has(spec.entitlement)) throw new GateError("FEATURE_DISABLED", `${spec.entitlement} is not part of this organisation's plan`, { key: spec.entitlement, scope: "entitlement" });
           if (spec.flag && !flags.has(spec.flag)) throw new GateError("FEATURE_DISABLED", `${spec.flag} is off for this organisation`, { key: spec.flag, scope: "org" });
         }
-        if (!spec.perm.some((q) => (q === "@KIORLY_ADMIN" ? p.role === "KIORLY_ADMIN" : p.permissions.includes(q)))) throw new DomainError("FORBIDDEN", `missing ${spec.perm.join(" or ")}`);
+        if (!spec.perm.some((q) => (q === "@KIORLY_ADMIN" ? p.role === "KIORLY_ADMIN" : q === "@PATIENT" ? p.role === "PATIENT" && typeof p.patientRef === "string" && p.patientRef.length > 0 : p.role !== "PATIENT" && p.permissions.includes(q)))) throw new DomainError("FORBIDDEN", `missing ${spec.perm.join(" or ")}`);
         const hash = sha(spec.name + canonicalJson(i ?? null));
         if (spec.write) {
           const prev = await c.query("select req_hash, result from commands where org_id=$1 and key=$2", [orgId, key]);

@@ -9,7 +9,7 @@ import type { Principal, TokenService } from "./auth.ts";
 import { GateError } from "./core.ts";
 import { requestStats } from "@kiorex/engines";
 
-const STATUS: Record<string, number> = { PAY_NOT_CONFIGURED: 503, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, USE_KIORLY_PAY: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409,
+const STATUS: Record<string, number> = { PAY_NOT_CONFIGURED: 503, METHOD_NOT_ALLOWED: 400, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, USE_KIORLY_PAY: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409,
   BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
   VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, BASE_NOT_SIGNED: 409, CANNOT_START: 409,
   DISINFECTION_REQUIRED: 409, PACK_NOT_RELEASED: 409, PACK_EXPIRED: 409, PACK_ALREADY_USED: 409, PACK_RECALLED: 409, CYCLE_MISMATCH: 409, NO_POLICY_CONFIGURED: 409, BI_ALREADY_RECORDED: 409,
@@ -67,6 +67,13 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
   w("/v1/invoices/:id/online-payments", ({ p, params, body, key }) => app.kpStart(p, { ...body, invoiceId: params[0] }, key));
   r("/v1/invoices/:id/online-payments", ({ p, params }) => app.kpList(p, { invoiceId: params[0] }));
   w("/v1/invoices/:id/online-payments/:intentId/refunds", ({ p, params, body, key }) => app.kpRefund(p, { ...body, invoiceId: params[0], intentId: params[1] }, key));
+  // WS5 patient side (Kiorex patient app, patient token scoped by patientRef, flag dental.kiorly_pay): own open invoices and instalments, start a payment
+  // (the Kiorly Pay CheckoutAction), payment and refund status. Payment and refund status stay readable with the flag off (payments already made stay serviceable).
+  r("/v1/me/invoices", ({ p }) => app.kpPatientInvoices(p, {}));
+  w("/v1/me/invoices/:id/payments", ({ p, params, body, key }) => app.kpPatientStart(p, { ...body, invoiceId: params[0] }, key));
+  r("/v1/me/payments", ({ p }) => app.kpPatientPayments(p, {}));
+  r("/v1/me/payments/:intentId", ({ p, params }) => app.kpPatientPayment(p, { intentId: params[0] }));
+  r("/v1/me/refunds", ({ p }) => app.kpPatientRefunds(p, {}));
   w("/v1/platform/orgs/:id/kiorly-pay", ({ p, params, body, key }) => app.kpSetMerchants(p, { ...body, orgId: params[0] }, key), "PUT");
   r("/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body ?? {}), "POST"); // idempotent on the event id, so no Idempotency-Key
   r("/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
@@ -260,6 +267,7 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
       // 1. authentication, before anything else (including the body)
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
       who = p ? `${p.orgId}` : "-";
+      if (p?.role === "PATIENT" && !route.path.startsWith("/v1/me/")) throw new DomainError("FORBIDDEN", "a patient token reaches only the patient's own /v1/me/ routes");
       if (route.path === "/v1/pay/callbacks") { // WS5: the signature covers the raw bytes
         const chunks: Buffer[] = []; let size = 0; for await (const ch of req) { size += (ch as Buffer).length; if (size > 1_000_000) throw new DomainError("BAD_REQUEST", "body too large"); chunks.push(ch as Buffer); }
         return send(res, 200, await app.kpCallback(Buffer.concat(chunks).toString(), req.headers));

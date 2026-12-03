@@ -1,6 +1,8 @@
 import { DomainError, FINAL_INTENT, linkIntentId, merchantFor, receivePayCallback, recordIntent } from "@kiorly/vertical-framework";
 import type { OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
-import { balance } from "@kiorly/dental-domain";
+import { balance, invoiceTotal, paidNet } from "@kiorly/dental-domain";
+import { validateCheckoutAction } from "@kiorex/pay-contract/client";
+import { createHash } from "node:crypto";
 import type { Invoice } from "@kiorly/dental-domain";
 import { audit } from "./db.ts";
 import { ident } from "./core.ts";
@@ -20,6 +22,7 @@ import { applyReceipt } from "./money.ts";
 export const KIORLY_PAY_FLAG = "dental.kiorly_pay";
 export const PRODUCT_CODE = "DENTAL";
 const BILL = ["dental.billing.manage"];
+const sha8 = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 24);
 const fail = (code: string, message: string) => new DomainError(code, message);
 const payError = (e: unknown): never => {
   const s = (e as { status?: number; body?: { code?: string } }); if (typeof s?.status === "number" && s.status < 500 && s.body?.code) throw new DomainError(`PAY_${s.body.code}`, `Kiorly Pay refused the request (${s.body.code})`);
@@ -47,9 +50,11 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
   /** Model for an invoice: STANDALONE today (see the module note); MARKETPLACE only for an invoice that came from a Kiorex booking. */
   const modelFor = (inv: Invoice & { source?: string }): OperatingModel => (inv.source === "KIOREX" ? "MARKETPLACE" : "STANDALONE");
 
-  const plan = op({ name: "kiorly-pay-plan", perm: BILL }, async (x, i: Rec) => {
+  /** What one online payment on an invoice would be (amount, model, merchant, purpose); `patientRef` limits it to that patient's own invoices. */
+  async function planCore(x: Ctx, i: Rec, patientRef?: string) {
     gate(x);
-    const id = ident(i.invoiceId, "invoiceId"); const r = (await x.c.query("select * from invoices where org_id=$1 and id=$2", [x.orgId, id])).rows[0]; if (!r) throw new DomainError("NOT_FOUND", "invoice");
+    const id = ident(i.invoiceId, "invoiceId"); const r = (await x.c.query("select * from invoices where org_id=$1 and id=$2", [x.orgId, id])).rows[0];
+    if (!r || (patientRef !== undefined && r.patient_ref !== patientRef)) throw new DomainError("NOT_FOUND", "invoice"); // another patient's invoice does not exist for this patient
     const inv = r.invoice as Invoice & { source?: string }; if (r.status !== "ISSUED" && inv.status !== "ISSUED") throw new DomainError("INVALID_TRANSITION", "only an issued invoice is paid online");
     const open = Number((await x.c.query("select coalesce(sum(amount_minor - captured_minor),0)::bigint s from online_payments where org_id=$1 and subject_type='dental_invoice' and subject_id=$2 and status <> all($3)", [x.orgId, id, FINAL_INTENT])).rows[0].s);
     const left = balance(inv) - open;
@@ -60,7 +65,8 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
     const model = modelFor(inv); const cfg = await settings(x);
     const n = Number((await x.c.query("select count(*)::int n from online_payments where org_id=$1 and subject_type='dental_invoice' and subject_id=$2", [x.orgId, id])).rows[0].n) + 1;
     return { invoiceId: id, amount, model, merchantId: merchantFor(cfg, model, fail), currency: inv.currency, country: cfg.country ?? "EG", n, purpose: amount === balance(inv) && open === 0 ? "FULL" : "PARTIAL" };
-  });
+  }
+  const plan = op({ name: "kiorly-pay-plan", perm: BILL }, (x, i: Rec) => planCore(x, i));
   const record = op({ name: "kiorly-pay-record", perm: BILL, write: true, entity: "invoice" }, async (x, i: Rec) => {
     await recordIntent(x.c, { orgId: x.orgId, intentId: String(i.intentId), subjectType: "dental_invoice", subjectId: String(i.invoiceId), purpose: String(i.purpose), model: i.model as OperatingModel, merchantId: String(i.merchantId), amountMinor: Number(i.amount), currency: String(i.currency), status: String(i.status), checkoutUrl: (i.checkoutUrl as string | null) ?? null, by: x.p.userId, now: x.now });
     return view((await x.c.query("select * from online_payments where org_id=$1 and intent_id=$2", [x.orgId, i.intentId])).rows[0]);
@@ -123,5 +129,66 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
       },
     } }, { body: raw, headers });
   }
-  return { kpSetMerchants: setMerchants, kpStart: start, kpList: list, kpRefund: refund, kpCallback: callback };
+  // ───────────── patient side (Kiorex patient app): a PATIENT token scoped by its patientRef; only that patient's own invoices, payments and refunds ─────────────
+  const PAT = ["@PATIENT"];
+  const me = (x: Ctx) => String(x.p.patientRef);
+  const withRefunds = async (x: Ctx, rows: Rec[]) => {
+    const refunds = rows.length ? (await x.c.query("select refund_id, intent_id, amount_minor, status, created_at from online_refunds where org_id=$1 and intent_id = any($2) order by created_at", [x.orgId, rows.map((r) => r.intent_id)])).rows : [];
+    return rows.map((r) => ({ invoiceId: r.subject_id, ...view(r), createdAt: new Date(r.created_at).toISOString(), refunds: refunds.filter((f: Rec) => f.intent_id === r.intent_id).map((f: Rec) => ({ refundId: f.refund_id, amountMinor: Number(f.amount_minor), status: f.status, createdAt: new Date(f.created_at).toISOString() })) }));
+  };
+  const myPayments = (x: Ctx, intentId?: string) => x.c.query(
+    `select o.* from online_payments o join invoices v on v.org_id=o.org_id and v.id=o.subject_id where o.org_id=$1 and o.subject_type='dental_invoice' and v.patient_ref=$2 ${intentId ? "and o.intent_id=$3" : ""} order by o.created_at desc limit 200`,
+    intentId ? [x.orgId, me(x), intentId] : [x.orgId, me(x)]).then((q) => q.rows as Rec[]);
+
+  /** The patient's open invoices (issued, something left to pay), each with its plan and the instalments already started or paid online. */
+  const patientInvoices = op({ name: "kiorly-pay-patient-invoices", perm: PAT }, async (x) => {
+    gate(x);
+    const rows = (await x.c.query("select id, plan_id, invoice from invoices where org_id=$1 and patient_ref=$2 and status='ISSUED' order by created_at desc limit 100", [x.orgId, me(x)])).rows;
+    const out = [];
+    for (const r of rows) {
+      const inv = r.invoice as Invoice; const left = balance(inv); if (left <= 0) continue;
+      const pays = await withRefunds(x, (await x.c.query("select * from online_payments where org_id=$1 and subject_type='dental_invoice' and subject_id=$2 order by created_at", [x.orgId, r.id])).rows);
+      const started = pays.filter((q) => !FINAL_INTENT.includes(q.status)).reduce((a, q) => a + (q.amountMinor - q.capturedMinor), 0);
+      out.push({ invoiceId: r.id, number: inv.number, planId: r.plan_id ?? null, currency: inv.currency, issuedAt: inv.issuedAt ?? null, totalMinor: invoiceTotal(inv), paidMinor: paidNet(inv), balanceMinor: left, startedMinor: started, payableMinor: Math.max(0, left - started), instalments: pays });
+    }
+    return { invoices: out };
+  });
+  const patientPlan = op({ name: "kiorly-pay-patient-plan", perm: PAT }, (x, i: Rec) => planCore(x, i, me(x)));
+  const patientRecord = op({ name: "kiorly-pay-patient-record", perm: PAT, write: true, entity: "invoice" }, async (x, i: Rec) => {
+    await recordIntent(x.c, { orgId: x.orgId, intentId: String(i.intentId), subjectType: "dental_invoice", subjectId: String(i.invoiceId), purpose: String(i.purpose), model: i.model as OperatingModel, merchantId: String(i.merchantId), amountMinor: Number(i.amount), currency: String(i.currency), status: String(i.status), checkoutUrl: (i.checkoutUrl as string | null) ?? null, by: `patient:${x.p.userId}`.slice(0, 120), now: x.now });
+    return { intentId: i.intentId, invoiceId: i.invoiceId, purpose: i.purpose, amountMinor: Number(i.amount), currency: i.currency, status: i.status, nextAction: i.nextAction ?? null };
+  });
+  const patientReplay = op({ name: "kiorly-pay-patient-replay", perm: PAT }, async (x, i: Rec) => (await x.c.query("select result from commands where org_id=$1 and key=$2", [x.orgId, i.key])).rows[0]?.result ?? null);
+  const METHODS = ["card", "wallet", "cash_reference", "bank_transfer", "qr", "bnpl"]; // the served families a payer can choose (pos is the front desk's)
+  /**
+   * The patient starts a payment on one of their invoices: the whole payable balance, or `amountMinor` for an instalment. The intent is created with the
+   * chosen method family, so Kiorly Pay confirms it at once and answers with the standard CheckoutAction the app renders. The invoice moves only on the
+   * platform's signed callback, as for the desk. Retrying with the same Idempotency-Key returns the first answer (and the same Kiorly Pay intent).
+   */
+  async function patientStart(p: Parameters<typeof plan>[0], i: Rec, key: string) {
+    if (!key) throw new DomainError("IDEMPOTENCY_KEY_REQUIRED", "writes need an Idempotency-Key");
+    const k = `pat:${p.userId}:${key}`.slice(0, 200);
+    const prior = await patientReplay(p, { key: `${k}:rec` }); if (prior) return prior;
+    if (!METHODS.includes(String(i.method))) throw new DomainError("METHOD_NOT_ALLOWED", `method is one of ${METHODS.join(", ")}`);
+    const channel = i.channel === undefined ? "web" : String(i.channel); if (!["web", "ios", "android"].includes(channel)) throw new DomainError("BAD_REQUEST", "channel is web, ios or android");
+    if (i.returnUrl !== undefined && (typeof i.returnUrl !== "string" || i.returnUrl.length > 500 || !/^https:\/\//.test(i.returnUrl))) throw new DomainError("BAD_REQUEST", "returnUrl is an https URL of at most 500 characters");
+    const pl = await patientPlan(p, i);
+    let it: Awaited<ReturnType<PayClientPort["createIntent"]>>;
+    try {
+      it = await client().createIntent({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, captureMode: "AUTO", method: String(i.method), country: pl.country, channel: channel as "web", ...(i.returnUrl ? { returnUrl: i.returnUrl } : {}), metadata: { purpose: pl.purpose } }, { idempotencyKey: `den.pat.${sha8(k)}.${pl.invoiceId}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
+    } catch (e) { return payError(e); }
+    if (typeof it?.id !== "string" || !it.id) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without a payment id; nothing was recorded");
+    const action = it.nextAction && validateCheckoutAction(it.nextAction).length === 0 ? it.nextAction : null; // an action the app cannot render is not passed on: the app polls the status instead
+    const url = action?.type === "redirect" ? (action as { url: string }).url : null;
+    return patientRecord(p, { invoiceId: pl.invoiceId, intentId: it.id, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: String(it.status ?? "REQUIRES_ACTION"), checkoutUrl: url, nextAction: action }, `${k}:rec`);
+  }
+  const patientPayments = op({ name: "kiorly-pay-patient-payments", perm: PAT }, async (x) => ({ payments: await withRefunds(x, await myPayments(x)) }));
+  const patientPayment = op({ name: "kiorly-pay-patient-payment", perm: PAT }, async (x, i: Rec) => {
+    const rows = await myPayments(x, ident(i.intentId, "intentId")); if (!rows.length) throw new DomainError("NOT_FOUND", "payment");
+    return (await withRefunds(x, rows))[0];
+  });
+  const patientRefunds = op({ name: "kiorly-pay-patient-refunds", perm: PAT }, async (x) => ({ refunds: (await withRefunds(x, await myPayments(x))).flatMap((q) => q.refunds.map((f) => ({ ...f, intentId: q.intentId, invoiceId: q.invoiceId, currency: q.currency }))) }));
+
+  return { kpSetMerchants: setMerchants, kpStart: start, kpList: list, kpRefund: refund, kpCallback: callback,
+    kpPatientInvoices: patientInvoices, kpPatientStart: patientStart, kpPatientPayments: patientPayments, kpPatientPayment: patientPayment, kpPatientRefunds: patientRefunds };
 }
