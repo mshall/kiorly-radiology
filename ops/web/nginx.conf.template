@@ -23,7 +23,7 @@ server {
     proxy_pass http://${API_UPSTREAM};
     proxy_http_version 1.1;
     proxy_set_header host $host;
-    proxy_set_header x-forwarded-for $proxy_add_x_forwarded_for;
+    proxy_set_header x-forwarded-for $http_x_forwarded_for; # Caddy already reduced it to the CDN-validated viewer address; pass it through unchanged
     proxy_set_header x-forwarded-proto $http_x_forwarded_proto;
     proxy_request_buffering off;
     proxy_read_timeout 120s;
