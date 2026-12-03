@@ -48,7 +48,7 @@ async function open(opts: { lang: "en" | "ar"; scheme: "light" | "dark"; w: numb
 }
 const axe = async (page: any, label: string) => {
   await page.evaluate(readFileSync(AXE!, "utf8")); // evaluated through the debugger protocol, so the page keeps its strict CSP
-  const r = await page.evaluate(async () => (await (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } })).violations.map((v: any) => ({ id: v.id, n: v.nodes.length, impact: v.impact, sample: v.nodes[0]?.html?.slice(0, 160) })));
+  const r = await page.evaluate(async () => (await (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"] } })).violations.map((v: any) => ({ id: v.id, n: v.nodes.length, impact: v.impact, sample: v.nodes[0]?.html?.slice(0, 160) })));
   return r.map((v: any) => ({ ...v, where: label }));
 };
 const go = async (page: any, hash: string, wait = "main h1, main h2, main .empty") => { await page.goto(`${base}/app/#${hash}`); try { await page.waitForSelector(wait, { timeout: 6000 }); } catch (e) { throw new Error(`${hash}: "${wait}" not found; page shows: ${(await page.locator("main").innerText()).slice(0, 300)}`); } await page.waitForTimeout(250); };
@@ -75,13 +75,14 @@ test("odontogram workflow in the browser: chart a tooth, surfaces from the chart
 });
 
 for (const lang of ["en", "ar"] as const) for (const scheme of ["light", "dark"] as const) for (const [name, vw, vh] of [["desktop", 1280, 900], ["phone", 375, 780]] as const) {
-  test(`axe (WCAG 2.1 A/AA + best practice), strict CSP and no horizontal scroll: ${lang} ${scheme} ${name}`, async (ctx) => {
+  test(`axe (WCAG 2.2 A/AA + best practice), strict CSP and no horizontal scroll: ${lang} ${scheme} ${name}`, async (ctx) => {
     if (!ready) return ctx.skip("browser tooling not available");
     const { page, problems, ctx: bc } = await open({ lang, scheme, w: vw, h: vh }); const found: any[] = [];
-    for (const [hash, sel] of [["/today", "main .stat"], ["/patients", "main table, main .empty"], ["/patients/p-ui", "main .card"], ["/patients/p-ui/chart", ".odo-svg"], ["/patients/p-ui/perio", "main .banner, main .empty, .perio"], ["/patients/p-ui/plans", ".phase"], ["/patients/p-ui/notes", "main .empty, main .card"], ["/patients/p-ui/consents", "table"], ["/patients/p-ui/rx", "main .banner"], ["/patients/p-ui/billing", "main table"], ["/schedule", ".sched"], ["/recalls", "main table, main .empty"], ["/billing", "main table, main .empty"], ["/lab", "main .empty, main table"], ["/sterilization", "main .empty, main table"], ["/reports", ".stat"], ["/settings/readiness", "ol"], ["/settings/general", ".form"], ["/settings/fees", "table"], ["/settings/forms", "main .empty, main table"], ["/settings/integrations", ".stat"], ["/settings/audit", "main table, main .banner"]] as const) {
+    for (const [hash, sel] of [["/today", "main .stat"], ["/patients", "main table, main .empty"], ["/patients/p-ui", "main .card"], ["/patients/p-ui/chart", ".odo-svg"], ["/patients/p-ui/perio", "main .banner, main .empty, .perio"], ["/patients/p-ui/plans", ".phase"], ["/patients/p-ui/notes", "main .empty, main .card"], ["/patients/p-ui/files", "main table, main .empty, main .banner"], ["/patients/p-ui/consents", "table"], ["/patients/p-ui/rx", "main .banner"], ["/patients/p-ui/billing", "main table"], ["/schedule", ".sched"], ["/recalls", "main table, main .empty"], ["/billing", "main table, main .empty"], ["/lab", "main .empty, main table"], ["/sterilization", "main .empty, main table"], ["/reports", ".stat"], ["/settings/readiness", "ol"], ["/settings/general", ".form"], ["/settings/fees", "table"], ["/settings/forms", "main .empty, main table"], ["/settings/integrations", ".stat"], ["/settings/audit", "main table, main .banner"]] as const) {
       await go(page, hash, sel);
       assert.equal(await page.evaluate(() => document.documentElement.dir), lang === "ar" ? "rtl" : "ltr"); assert.equal(await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth + 1), true, `${hash}: horizontal scroll at ${vw}px`);
       found.push(...(await axe(page, `${hash}`)));
+      if (process.env.KX_UI_SHOTS) await page.screenshot({ path: `${process.env.KX_UI_SHOTS}/${lang}-${scheme}-${name}${hash.replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true });
     }
     assert.deepEqual(found, [], `axe violations (${lang} ${scheme} ${name}): ${JSON.stringify(found)}`);
     assert.deepEqual(problems, [], "no console error and no CSP violation"); await bc.close();

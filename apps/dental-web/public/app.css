@@ -103,3 +103,7 @@ table{inline-size:100%;border-collapse:collapse;font-size:.92rem} caption{text-a
 .sr-only{position:absolute;inline-size:1px;block-size:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 hr{border:0;border-block-start:1px solid var(--line);margin-block:1rem}
 @media (max-width:480px){ .top{padding:0 .4rem;gap:.1rem} .top .btn{padding:.3rem .5rem;font-size:.82rem;min-inline-size:44px} .brand{gap:.35rem} .brand .mark{inline-size:28px;block-size:28px} .brand-text{font-size:.9rem} }
+
+/* UX audit (3 Dec 2026): date stepper stays together; arrows mirror in right-to-left */
+.datestep{display:flex;align-items:center;gap:.4rem;flex:1 1 16rem;min-inline-size:0}.datestep input{flex:1;min-inline-size:0}
+[dir=rtl] .dirflip{display:inline-block;transform:scaleX(-1)}

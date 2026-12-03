@@ -53,7 +53,7 @@ async function showLogin() {
   $("#root").hidden = true; const box = clear($("#login")); box.hidden = false;
   let orgs = []; let dev = true; try { orgs = (await api("GET", "/v1/auth/dev-orgs")).orgs; } catch { dev = false; }
   const org = select(orgs.map((o) => [o.slug, o.name]), orgs[0]?.slug); const role = select([["dentist", t("role.dentist")], ["hygienist", t("role.hygienist")], ["assistant", t("role.assistant")], ["admin", t("role.admin")], ["frontdesk", t("role.frontdesk")], ["billing", t("role.billing")]]);
-  const card = h("div", { class: "card stack" }, h("div", { class: "brand" }, h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))), h("h1", {}, t("login.title")));
+  const card = h("div", { class: "card stack" }, h("div", { class: "brand" }, h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))), h("h1", { id: "login-h" }, t("login.title")));
   card.append(h("button", { class: "btn", disabled: true, "aria-describedby": "passport-note" }, t("login.passport")), h("p", { class: "hint", id: "passport-note" }, t("login.passportNote")));
   if (dev) card.append(h("hr"), h("p", { class: "banner warn", role: "note" }, t("login.devOnly")), field(t("login.org"), org), field(t("login.role"), role),
     h("button", { class: "btn ocean", onClick: async () => { try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: org.value, role: role.value }); session.set(r.token); location.reload(); } catch (e) { toast(e.friendly, "bad"); } } }, t("login.signIn")));

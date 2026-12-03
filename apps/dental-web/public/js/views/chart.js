@@ -28,7 +28,7 @@ export async function chartTab({ ref, reload }) {
     try { exam = await put(`/v1/exams/${exam.id}/teeth/${fdi}`, { findings, expectedRev: exam.rev }); toast(t("saved"), "ok"); sync(); } catch (e) { toast(e.code === "VERSION_CONFLICT" ? t("err.VERSION_CONFLICT") : e.friendly, "bad"); if (e.code === "VERSION_CONFLICT") reload(); }
   }
   function panel() {
-    if (!selected) return [h("h2", {}, t("chart.pick")), h("p", { class: "muted" }, t("chart.pickHint")), legend(cat)];
+    if (!selected) return [h("h2", {}, t("chart.pick")), h("p", { class: "muted" }, t("chart.pickHint"))];
     const info = cat.byFdi[selected]; const fs = exam.findings[String(selected)] ?? [];
     const cond = select([...cat.surfaceConditions, ...cat.toothConditions].map((c) => [c, cat.conditions[c][lang()]]), "CARIES"); const mat = select(cat.materials.map((m) => [m, t(`mat.${m}`)]), "COMPOSITE"); const note = input({ maxlength: "500", placeholder: t("chart.notePlaceholder") });
     const surfBox = h("div", { class: "chips", role: "group", "aria-label": t("chart.surfaces") }, info.surfaces.map((s) => h("button", { class: "chip", "aria-pressed": String(surfaces.has(s)), disabled: !canEdit, onClick: () => { surfaces.has(s) ? surfaces.delete(s) : surfaces.add(s); sync(); } }, `${s} · ${cat.surfaces[s][lang()]}`)));

@@ -15,7 +15,8 @@
     "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain && npm run typecheck -w @kiorly/dental-domain && npm run typecheck -w @kiorly/edge-gateway && npm run typecheck -w @kiorly/interop-fhir && npm run typecheck -w @kiorly/radiology-adapters && npm run typecheck -w @kiorly/radiology-api && npm run typecheck -w @kiorly/dental-api",
     "scaffold": "node packages/vertical-framework/scripts/scaffold.ts",
     "test:arch": "node --test \"test/*.test.ts\"",
-    "e2e:stack": "node scripts/e2e-private-stack.ts"
+    "e2e:stack": "node scripts/e2e-private-stack.ts",
+    "lighthouse": "node scripts/lighthouse-budget.ts"
   },
   "devDependencies": {
     "@kiorex/engines": "file:vendor/kiorex-engines-0.10.0.tgz"
