@@ -36,7 +36,12 @@ export interface PacsConnectionConfig {
   worklist?: { calledAet: string; callingAet: string; host: string; port: number };
 }
 
-export interface PacsPolicy { allowInsecureLoopback: boolean; maxTimeoutMs: number; allowedHosts?: string[] }
+/**
+ * `managedArchives`: archives this DEPLOYMENT runs on its private network (for example the compose service `orthanc`), each bound to exactly one organisation
+ * (host name -> organisation id). Plain HTTP is accepted for such a host only from its own organisation (traffic never leaves the host's container network);
+ * every other organisation is refused that host whatever the scheme, so a shared archive can never be read across tenants. Set by the operator, never by a tenant.
+ */
+export interface PacsPolicy { allowInsecureLoopback: boolean; maxTimeoutMs: number; allowedHosts?: string[]; managedArchives?: Record<string, string> }
 export const DEFAULT_POLICY: PacsPolicy = { allowInsecureLoopback: false, maxTimeoutMs: 120_000 };
 
 const isLoopback = (h: string) => h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1" || h.endsWith(".localhost");
@@ -48,14 +53,16 @@ export function isForbiddenAddress(ip: string): boolean {
   return false;
 }
 
-export function validatePacsConfig(cfg: PacsConnectionConfig, policy: PacsPolicy = DEFAULT_POLICY): PacsConnectionConfig {
+export function validatePacsConfig(cfg: PacsConnectionConfig, policy: PacsPolicy = DEFAULT_POLICY, orgId?: string): PacsConnectionConfig {
   let u: URL;
   try { u = new URL(cfg.baseUrl); } catch { throw new DomainError("PACS_CONFIG", "baseUrl is not a valid URL"); }
   if (u.username || u.password) throw new DomainError("PACS_CONFIG", "credentials must not be placed in the URL");
   if (u.search || u.hash) throw new DomainError("PACS_CONFIG", "baseUrl must not carry a query or fragment");
   const host = u.hostname;
   const loop = isLoopback(host);
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && loop && policy.allowInsecureLoopback)) throw new DomainError("PACS_CONFIG", "HTTPS is required (plain HTTP only for loopback in development)");
+  const managedOrg = policy.managedArchives?.[host];
+  if (managedOrg !== undefined && managedOrg !== orgId) throw new DomainError("PACS_CONFIG", "this archive belongs to another organisation");
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && ((loop && policy.allowInsecureLoopback) || managedOrg !== undefined))) throw new DomainError("PACS_CONFIG", "HTTPS is required (plain HTTP only for loopback in development or the deployment's own managed archive)");
   if (net.isIP(host.replace(/^\[|\]$/g, "")) && isForbiddenAddress(host.replace(/^\[|\]$/g, ""))) throw new DomainError("PACS_CONFIG", "this address range is not allowed");
   if (policy.allowedHosts?.length && !policy.allowedHosts.includes(host)) throw new DomainError("PACS_CONFIG", "host is not on the deployment allow-list");
   const a = cfg.auth as { type?: string };
@@ -80,7 +87,7 @@ export interface ResolvedPacs {
 }
 /** Resolves every reference at call time (never cached on the config row). */
 export async function resolvePacsConnection(orgId: string, cfg: PacsConnectionConfig, secrets: SecretStore, policy: PacsPolicy = DEFAULT_POLICY): Promise<ResolvedPacs> {
-  validatePacsConfig(cfg, policy);
+  validatePacsConfig(cfg, policy, orgId);
   const r: ResolvedPacs = { baseUrl: cfg.baseUrl.replace(/\/$/, ""), timeoutMs: cfg.timeoutMs ?? 15_000, maxResponseBytes: cfg.maxResponseBytes ?? 512 * 1024 * 1024, servername: cfg.tls?.servername };
   if (cfg.auth.type === "basic") r.authorization = "Basic " + Buffer.from(`${await secrets.resolve(orgId, cfg.auth.usernameRef)}:${await secrets.resolve(orgId, cfg.auth.passwordRef)}`).toString("base64");
   else if (cfg.auth.type === "bearer") r.authorization = "Bearer " + (await secrets.resolve(orgId, cfg.auth.tokenRef));

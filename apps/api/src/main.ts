@@ -29,7 +29,9 @@ const publicBaseUrl = (env.RM_PUBLIC_BASE_URL ?? `http://localhost:${env.PORT ??
 // PACS and Drive integrations. Both are off per organisation until a feature flag is enabled with gate evidence; Drive is also off per deployment unless RM_DRIVE_MODE is mock or real.
 const secrets = env.RM_SECRETS_KEY ? pgSecretStore(db, env.RM_SECRETS_KEY) : undefined;
 const pacsLogger: PacsLogger = { event: (name, f) => console.log(JSON.stringify({ name, ...f })) }; // closed field set: op, status, code, ms. No PHI is representable.
-const pacsPolicy = { ...DEFAULT_POLICY, allowInsecureLoopback: env.RM_PACS_ALLOW_LOOPBACK_HTTP === "true", allowedHosts: env.RM_PACS_ALLOWED_HOSTS ? env.RM_PACS_ALLOWED_HOSTS.split(",").map((x) => x.trim()).filter(Boolean) : undefined };
+const pacsPolicy = { ...DEFAULT_POLICY, allowInsecureLoopback: env.RM_PACS_ALLOW_LOOPBACK_HTTP === "true", allowedHosts: env.RM_PACS_ALLOWED_HOSTS ? env.RM_PACS_ALLOWED_HOSTS.split(",").map((x) => x.trim()).filter(Boolean) : undefined,
+  // RM_PACS_MANAGED_ARCHIVES=orthanc=<orgId>[,host2=<orgId2>]: the deployment's own archive containers, each bound to one organisation (plain HTTP inside the container network only)
+  managedArchives: env.RM_PACS_MANAGED_ARCHIVES ? Object.fromEntries(env.RM_PACS_MANAGED_ARCHIVES.split(",").map((x) => x.trim().split("=") as [string, string]).filter(([h, o]) => h && o)) : undefined };
 let drive: DriveRuntime | undefined;
 const driveMode = env.RM_DRIVE_MODE ?? "off";
 if (driveMode === "mock") {
@@ -61,7 +63,7 @@ if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_
   setInterval(() => { dispatcher.tick().catch((e) => console.error(`worker comms failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 5_000).unref();
 }
 // Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
-if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
+if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["pacs-index", () => app.pacsIndexTick().then(() => undefined)], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 // E48: scheduled audit-chain seal, off unless RM_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.
 if (env.RM_AUDIT_SEAL_MINUTES && Number(env.RM_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_AUDIT_SEAL_MINUTES) * 60_000).unref();
 // E46: background retry of failed inbound events, off unless RM_INBOX_TICK=on (the inbox itself is behind the launch-locked flag radiology.inbound_inbox).

@@ -185,6 +185,17 @@ test("config validation and SSRF guard (no Orthanc needed)", async () => {
   await assert.rejects(c.ping(), (e: any) => e.code === "PACS_UNAVAILABLE" || e.code === "PACS_CONFIG");
 });
 
+test("managed archive: plain HTTP only for the deployment's own archive host and only from the organisation it is bound to; any other organisation is refused it", () => {
+  const pol = { ...DEFAULT_POLICY, managedArchives: { orthanc: "org-a" } };
+  const c = { baseUrl: "http://orthanc:8042/dicom-web", auth: { type: "basic" as const, usernameRef: "env:KX_SECRET_ORTHANC_USER", passwordRef: "env:KX_SECRET_ORTHANC_PASS" } };
+  assert.doesNotThrow(() => validatePacsConfig(c, pol, "org-a"));
+  assert.throws(() => validatePacsConfig(c, pol, "org-b"), /another organisation/);
+  assert.throws(() => validatePacsConfig({ ...c, baseUrl: "https://orthanc/dicom-web" }, pol, "org-b"), /another organisation/, "the scheme does not matter: the host is bound");
+  assert.throws(() => validatePacsConfig(c, pol), /another organisation/, "no organisation, no managed archive");
+  assert.throws(() => validatePacsConfig({ ...c, baseUrl: "http://pacs.example/dicom-web" }, pol, "org-a"), /HTTPS/, "plain HTTP stays refused for any other host");
+  assert.throws(() => validatePacsConfig(c, DEFAULT_POLICY, "org-a"), /HTTPS/, "without the operator's binding the internal host is just a plain-HTTP host");
+});
+
 test("secret store: tenant-scoped, encrypted at rest, tamper-evident, env references limited to the KX_SECRET_ prefix", async () => {
   const mem = new MemoryBlobStorage(); const s = new EncryptedBlobSecretStore(Buffer.alloc(32, 1).toString("base64"), mem, { KX_SECRET_A: "va", RM_TOKEN_SECRET: "super-secret" });
   const ref = await s.put("orgA", "pacs-pass", "p@ss"); assert.equal(ref, "secret://pacs-pass");

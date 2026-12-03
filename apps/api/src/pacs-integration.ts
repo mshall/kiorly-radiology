@@ -67,7 +67,7 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
   // ---------- configuration ----------
   async function setConnection(p: Principal, i: { config: PacsConnectionConfig; settings?: { autoAttachReports?: boolean }; enabled: boolean }) {
     requirePermission(p, "radiology.admin");
-    validatePacsConfig(i.config, policy);
+    validatePacsConfig(i.config, policy, p.orgId);
     if (i.enabled) {
       // refuse to enable what cannot work: every reference must resolve now
       await resolvePacsConnection(p.orgId, i.config, secretsOf(d), policy);
@@ -133,20 +133,28 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
   /** Pull path: the modality sent the images to the archive over DICOM; Kiorly finds the study by accession, reconciles patient and accession, and links it to the exam. */
   async function syncStudy(p: Principal, examId: string) {
     requirePermission(p, "radiology.acquire");
-    const now = d.now();
     const ex = await db.tenant(p.orgId, async (c) => { if (!(await flagOn(c, p.orgId, FLAG_PACS))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PACS} is off`); return loadExam(c, p, examId, "radiology.acquire"); });
+    return syncCore(p, examId, ex, true);
+  }
+  /**
+   * Shared by the staff action and the background index (`pacsIndexTick`). `markOutage`: a staff sync records an archive outage on the exam (TRANSFER_FAILED);
+   * the background poll never changes clinical state on an outage, it only counts it and tries again next round.
+   */
+  async function syncCore(p: Principal, examId: string, ex: Row, markOutage: boolean) {
+    const now = d.now();
+    const load = (c: Tx) => p.role === "SERVICE" ? c.query("select * from exams where id=$1", [examId]).then((r) => r.rows[0] as Row) : loadExam(c, p, examId, "radiology.acquire");
     const pacs = await pacsFor(p.orgId);
     let found;
     try { found = await pacs.findStudiesByAccession(ex.accession); }
     catch (e) {
-      if (["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) await db.tenant(p.orgId, async (c) => { await transitionRow(c, "exams", examMachine, examId, "transfer_failed", { key: `tf:${examId}:${ex.state_version}`, actor: p.userId, at: now }).catch(() => undefined); await audit(c, p.orgId, p.userId, "TRANSFER_FAILED", "exam", examId, { code: (e as DomainError).code }); });
+      if (markOutage && ["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) await db.tenant(p.orgId, async (c) => { await transitionRow(c, "exams", examMachine, examId, "transfer_failed", { key: `tf:${examId}:${ex.state_version}`, actor: p.userId, at: now }).catch(() => undefined); await audit(c, p.orgId, p.userId, "TRANSFER_FAILED", "exam", examId, { code: (e as DomainError).code }); });
       throw e;
     }
     if (!found.length) return { outcome: "NO_STUDY_YET", state: ex.state };
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? ex.patient_key : s.patientKey })));
     const chosen = found[0]!;
     return db.tenant(p.orgId, async (c) => {
-      const cur = await loadExam(c, p, examId, "radiology.acquire");
+      const cur = await load(c);
       await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, chosen.studyInstanceUid, ex.accession, chosen.instanceCount, outcome]);
       if (outcome !== "MATCHED") {
         if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${outcome}`, actor: p.userId, at: now });
@@ -158,6 +166,28 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
       await audit(c, p.orgId, p.userId, "STUDY_LINKED_FROM_PACS", "exam", examId, { instances: chosen.instanceCount });
       return { outcome, state, instanceCount: chosen.instanceCount };
     });
+  }
+
+  /**
+   * Background index (ADR-105): modalities C-STORE into the archive on their own; this finds those studies by accession (QIDO-RS) for examinations that are
+   * ACQUIRED and not yet linked, reconciles patient and accession exactly like the staff action, and links them. Only organisations with the flag on and an
+   * enabled connection; at most `limit` exams per round; an archive outage is counted, never written onto the exam.
+   */
+  async function pacsIndexTick(limit = 50): Promise<{ checked: number; linked: number; held: number; waiting: number; errors: number }> {
+    const out = { checked: 0, linked: 0, held: 0, waiting: 0, errors: 0 };
+    const orgs = (await db.system((c) => c.query("select org_id from pacs_connections where enabled"))).rows.map((r) => r.org_id as string);
+    for (const orgId of orgs) {
+      const exams = await db.tenant(orgId, async (c) => (await flagOn(c, orgId, FLAG_PACS)) ? (await c.query("select e.* from exams e where e.state='ACQUIRED' and not exists (select 1 from study_refs s where s.exam_id=e.id) order by e.id limit $1", [limit])).rows : []);
+      const sys: Principal = { userId: "system:pacs-index", orgId, role: "SERVICE", permissions: ["radiology.acquire"], departmentIds: "*" } as Principal;
+      for (const ex of exams) {
+        out.checked++;
+        try {
+          const r = await syncCore(sys, ex.id as string, ex, false) as { outcome: string };
+          if (r.outcome === "MATCHED") out.linked++; else if (r.outcome === "NO_STUDY_YET") out.waiting++; else out.held++;
+        } catch (e) { out.errors++; d.pacsLogger?.event("pacs.error", { op: "index", code: e instanceof DomainError ? e.code : "ERROR", ms: 0 }); }
+      }
+    }
+    return out;
   }
 
   async function viewerLaunch(p: Principal, examId: string) {
@@ -188,6 +218,11 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
     const m = PROXY_PATH.exec(path); if (!m || m[1] !== t.studyUid || !isDicomUid(m[1]!)) throw new DomainError("FORBIDDEN", "this token does not cover that study");
     const row = await db.tenant(t.orgId, async (c) => (await flagOn(c, t.orgId, FLAG_PACS)) ? loadConn(c, t.orgId) : undefined);
     if (!row?.enabled) throw new DomainError("FEATURE_DISABLED", "PACS integration is off");
+    // every viewing session is audited once: the first request made with this token writes IMAGE_VIEWED (hashes only), later frames of the same session do not
+    await db.tenant(t.orgId, async (c) => {
+      const ins = await c.query("insert into image_views(org_id, token_hash, user_id, study_hash, first_at) values($1,$2,$3,$4,$5) on conflict do nothing", [t.orgId, sha256(token!), t.userId, sha256(t.studyUid).slice(0, 16), d.now()]);
+      if (ins.rowCount) await audit(c, t.orgId, t.userId, "IMAGE_VIEWED", "study", sha256(t.studyUid).slice(0, 16), { via: "dicomweb-proxy" });
+    });
     const resolved = await resolvePacsConnection(t.orgId, row.config, secretsOf(d), policy);
     const client = new DicomWebClient(resolved, d.pacsLogger);
     const allowed = new Set(["limit", "offset", "includefield", "viewport", "quality", "SOPInstanceUID", "SeriesInstanceUID", "Modality"]);
@@ -287,6 +322,6 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
     await audit(c, p.orgId, p.userId, "PACS_ATTACH_QUEUED", "report", r.reportId, { versionNo: r.versionNo });
   }
 
-  return { pacsFor, onReportReleased, putSecret, deleteSecret, listSecrets, setPacsConnection: setConnection, disablePacsConnection: disableConnection, getPacsConnection: getConnection, testPacsConnection: testConnection,
+  return { pacsFor, pacsIndexTick, onReportReleased, putSecret, deleteSecret, listSecrets, setPacsConnection: setConnection, disablePacsConnection: disableConnection, getPacsConnection: getConnection, testPacsConnection: testConnection,
     studyLink, syncStudy, viewerLaunch, proxyDicomweb, attachReportToPacs: attachReport, retryPacsAttachment: retryAttachment, listPacsAttachments: listAttachments, pacsTick };
 }

@@ -1,3 +1,4 @@
+import { decodePart10, str, tag, isDicomUid } from "@kiorly/radiology-adapters";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
   DomainError, MODALITIES, applyEvent, bookingMachine, examMachine, paymentMachine, checkSlot, canStartExamination, canReleaseReport,
@@ -411,6 +412,17 @@ export function clinicalApi(d: Deps) {
     { name: "JPEG", test: (b) => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
     { name: "PNG", test: (b) => b[0] === 0x89 && Buffer.from(b.subarray(1, 4)).toString("latin1") === "PNG" },
   ];
+  const pacsKind = (a: { name?: string }) => a.name ?? "fixture";
+  /** Study, Series and SOP Instance UIDs (and Patient ID) from a DICOM Part 10 file; null when it is not decodable or a UID is not a valid DICOM UID. */
+  function dicomIds(bytes: Uint8Array): { study: string; series: string; sop: string; patientId?: string } | null {
+    try {
+      const { meta, data } = decodePart10(bytes);
+      const study = str(data, tag(0x20, 0x0d)), series = str(data, tag(0x20, 0x0e)), sop = str(data, tag(0x08, 0x18)) ?? str(meta, tag(0x02, 0x03));
+      if (!study || !series || !sop || ![study, series, sop].every(isDicomUid)) return null;
+      const patientId = str(data, tag(0x10, 0x20))?.trim();
+      return { study, series, sop, ...(patientId ? { patientId } : {}) };
+    } catch { return null; }
+  }
   async function manualUpload(p: Principal, examId: string, file: { bytes: Uint8Array; declaredSha256: string }) {
     requirePermission(p, "radiology.acquire");
     if (file.bytes.byteLength === 0 || file.bytes.byteLength > 512 * 1024 * 1024) throw new DomainError("UPLOAD_SIZE", "empty or over the size limit");
@@ -420,8 +432,12 @@ export function clinicalApi(d: Deps) {
     await d.providerWiring?.scanUpload(p.orgId, examId, `exam-${examId}`, file.bytes); // E47: with radiology.upload_scan ON only a verified-clean file is stored (fail closed); OFF = unchanged
     const uid = `manual.${ex.accession}`; const sop = `${uid}.${integrity(file.bytes).slice(0, 16)}`;
     if (kind === "DICOM") {
+      // A real archive (DICOMweb) stores the file under ITS OWN UIDs, so they are read from the file (Part 10); a file that cannot be read is refused there.
+      // The in-process fixture archive keeps the earlier synthetic identifiers for files that are DICOM-shaped but not decodable (test data).
+      const ids = dicomIds(file.bytes);
+      if (!ids && pacsKind(await pacsOf(p.orgId)) === "dicomweb") throw new DomainError("UPLOAD_TYPE_REJECTED", "not a readable DICOM Part 10 file (Study, Series and SOP Instance UIDs are required)");
       // PACS outage fallback: the image reaches the examination exactly like a PACS-delivered study (reconciled, linked, IMAGES_RECEIVED, event), never a side store
-      const r = await ingestStudy(p, examId, { studyInstanceUid: uid, seriesInstanceUid: `${uid}.s`, instances: [{ sopInstanceUid: sop, bytes: file.bytes, declaredSha256: file.declaredSha256 }] });
+      const r = await ingestStudy(p, examId, { studyInstanceUid: ids?.study ?? uid, seriesInstanceUid: ids?.series ?? `${uid}.s`, ...(ids?.patientId ? { patientKeyInStudy: ids.patientId } : {}), instances: [{ sopInstanceUid: ids?.sop ?? sop, bytes: file.bytes, declaredSha256: file.declaredSha256 }] });
       const duplicate = r.results.every((x) => x.duplicate);
       await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "MANUAL_UPLOAD", "exam", examId, { kind, duplicate, outcome: r.outcome }));
       return { kind, duplicate, outcome: r.outcome, state: r.state };
@@ -702,7 +718,8 @@ export function clinicalApi(d: Deps) {
       const ex = await loadExam(c, p, examId, "radiology.images.view");
       const st = (await c.query("select study_instance_uid from study_refs where exam_id=$1 and reconciliation='MATCHED'", [examId])).rows[0];
       if (!st) throw new DomainError("NO_STUDY", "no reconciled study for this examination");
-      const body = Buffer.from(JSON.stringify({ o: p.orgId, u: p.userId, s: st.study_instance_uid, exp: Date.parse(d.now()) + 300_000 })).toString("base64url");
+      // n: a per-issue nonce, so every launch is its own viewing session (two launches in the same millisecond used to yield the same token, and so one view audit)
+      const body = Buffer.from(JSON.stringify({ o: p.orgId, u: p.userId, s: st.study_instance_uid, exp: Date.parse(d.now()) + 300_000, n: randomUUID() })).toString("base64url");
       await audit(c, p.orgId, p.userId, "IMAGE_ACCESS_ISSUED", "exam", ex.id);
       return { token: `${body}.${createHmac("sha256", d.imageSecret).update(body).digest("base64url")}`, expiresInSeconds: 300 };
     });
