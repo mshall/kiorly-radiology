@@ -36,6 +36,8 @@ export interface Deps {
   /** Public base URL of this API as seen by the viewer (for the DICOMweb proxy root returned at viewer launch). */
   publicBaseUrl?: string;
   /** Provider layer (E45 E47 E34 E38): environment, injected transports (tests use recorded exchanges) and the secret source for "env:NAME" references. */
+  /** RM_MODE=production: no simulated provider fixture may run (a family with no sandbox or live adapter fails closed). */
+  productionMode?: boolean;
   providerEnvironment?: "dev" | "test" | "staging" | "prod"; providerHttp?: import("@kiorex/engines").providers.HttpTransport; providerStream?: import("@kiorex/engines").providers.StreamTransport; providerSecrets?: Record<string, string | undefined>;
   /** Internal wiring (set by buildApp): provider wiring used by uploads and critical-finding delivery. */
   providerWiring?: import("./providers.ts").ProviderWiring;

@@ -14,13 +14,13 @@ import { signedWebhookSender } from "@kiorly/vertical-framework";
 import { dispatchOutbox } from "./outbox.ts";
 import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
 import { commsClient } from "@kiorex/engines";
+import { loadRadiologyConfig } from "./config.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
 const env = process.env;
-const mode = env.RM_MODE;
-if (mode !== "simulated" && mode !== "production") throw new Error("RM_MODE must be simulated (local development, in-process simulators) or production (no simulators; unconfigured dependencies fail closed).");
-if (mode === "production") for (const k of ["DATABASE_URL", "RM_TOKEN_SECRET", "RM_ATTESTATION_SECRET", "RM_IMAGE_SECRET", "RM_SECRETS_KEY", "RM_PUBLIC_BASE_URL"]) if (!env[k]) throw new Error(`${k} is required when RM_MODE=production`);
+// every problem is listed at once (src/config.ts); simulated mode is refused on pilot and prod
+const { mode } = loadRadiologyConfig(env);
 const db = new Db(env.DATABASE_URL ?? "");
 await db.migrate();
 const tokens = new TokenService(env.RM_TOKEN_SECRET);
@@ -45,7 +45,7 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env),
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
   // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
@@ -78,9 +78,10 @@ const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
 buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
 
-/** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default) or real. Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
-function passportDeps(e: NodeJS.ProcessEnv) {
-  if (passportMode(e) !== "real") return { client: new MockKiorexPassportClient(), conn: () => null };
+/** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
+function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {
+  // production never runs the mock: without partner credentials the real client answers 503 PASSPORT_NOT_CONNECTED (fail closed)
+  if (passportMode(e) !== "real" && !production) return { client: new MockKiorexPassportClient(), conn: () => null };
   const baseUrl = e.KIOREX_BASE_URL, clientKey = e.KIOREX_PARTNER_CLIENT_KEY, clientSecret = e.KIOREX_PARTNER_CLIENT_SECRET;
   return { client: new RealKiorexPassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
 }

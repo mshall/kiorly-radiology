@@ -29,7 +29,10 @@ export function providerWiring(d: Deps) {
     resolveConfig: async (orgId, family): Promise<providers.ProviderConfig | null> => db.tenant(orgId, async (c) => {
       const flag = FAMILY_FLAG[family]; if (!flag || !(await flagOn(c, orgId, flag))) return null;
       const r = (await c.query("select mode, adapter, settings from provider_settings where org_id=$1 and family=$2", [orgId, family])).rows[0];
-      return { enabled: true, mode: (r?.mode ?? "simulated") as providers.Mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
+      const mode = (r?.mode ?? "simulated") as providers.Mode;
+      // production (parity with Dental): a flag that is on without a sandbox or live adapter fails closed instead of silently running the engine fixture
+      if (d.productionMode && mode === "simulated") throw new DomainError("PROVIDER_NOT_CONFIGURED", `${family}: production needs a sandbox or live adapter (the simulated fixture is refused)`);
+      return { enabled: true, mode, adapter: (r?.adapter ?? "") as string, settings: (r?.settings ?? {}) as Record<string, string> };
     }),
   });
   const ctxOf = (p: Principal) => ({ orgId: p.orgId, actor: p.userId });
@@ -47,6 +50,7 @@ export function providerWiring(d: Deps) {
   async function setProviderSettings(p: Principal, family: string, i: { mode?: unknown; adapter?: unknown; settings?: unknown }) {
     requirePermission(p, "radiology.admin");
     const doc = { [family]: { mode: i.mode, adapter: i.adapter ?? "", settings: i.settings ?? {} } }; const problems = providers.validateProviderDocument(doc, FAMILIES);
+    if (d.productionMode && i.mode === "simulated") problems.push(`${family}.mode simulated is refused in production`);
     if (problems.length) throw new DomainError("INVALID_INPUT", problems.join("; "));
     return db.tenant(p.orgId, async (c) => {
       await c.query("insert into provider_settings(org_id,family,mode,adapter,settings,updated_by) values($1,$2,$3,$4,$5,$6) on conflict (org_id,family) do update set mode=$3, adapter=$4, settings=$5, updated_by=$6, updated_at=now()", [p.orgId, family, i.mode, i.adapter ?? "", JSON.stringify(i.settings ?? {}), p.userId]);
