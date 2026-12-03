@@ -65,6 +65,7 @@ test("Bookings calendar: drag a booking to another time, keyboard move, actions,
   // new booking dialog
   await page.click("#bknew"); await page.waitForSelector("#bkdialog[open]"); await page.fill('#bkform [name=patientKey]', s.patientKey); await page.fill('#bkform [name=start]', "2027-01-11T09:00");
   await page.selectOption('#bkform [name=serviceId]', s.usService); await page.selectOption('#bkform [name=equipmentId]', s.us); await page.click('#bkform button[type=submit]'); await page.waitForFunction(() => !document.querySelector("#bkdialog")?.hasAttribute("open"), null, { timeout: 5000 }).catch(async () => { throw new Error(`form error: ${await page.textContent("#bkformerr")}`); });
+  await page.waitForSelector('.slot[data-time="09:00"] .bk'); // the dialog closes before the calendar has redrawn: under load the count was read too early (flaky)
   assert.equal(await page.locator('.slot[data-time="09:00"] .bk').count(), 1);
   assert.deepEqual(problems.filter((x) => !/409/.test(x)), [], "only the deliberate 409 for the conflicting drop is logged"); assert.equal(problems.length, 1); await context.close();
 });

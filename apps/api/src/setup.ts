@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -70,7 +70,8 @@ export function setupApi(d: Deps) {
   async function setConfig(p: Principal, key: ConfigKey, value: unknown, reason: string) {
     if (!CONFIG_KEYS.includes(key)) throw new DomainError("UNKNOWN_CONFIG_KEY", key);
     if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "configuration changes need a reason");
-    if (key === "entitlements" || key === "walk_in_modalities") requireRole(p, "KIORLY_ADMIN"); else requirePermission(p, "radiology.admin");
+    // which platform merchant receives the money (model A and model B) is set by a Kiorly administrator, never by the centre itself
+    if (key === "entitlements" || key === "walk_in_modalities" || key === "kiorly_pay") requireRole(p, "KIORLY_ADMIN"); else requirePermission(p, "radiology.admin");
     validateConfig(key, value, p);
     return db.tenant(p.orgId, async (c) => {
       const cur = await c.query("select coalesce(max(version),0) v from config_versions where org_id=$1 and key=$2", [p.orgId, key]);
@@ -101,6 +102,12 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "kiorly_pay") {
+      const id = (x: unknown) => x === undefined || (typeof x === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(x));
+      if (!v || typeof v !== "object" || !id(v.standaloneMerchantId) || !id(v.marketplaceMerchantId)) throw new DomainError("INVALID_CONFIG", "merchant ids are 1 to 120 safe characters");
+      if (v.standaloneMerchantId && v.standaloneMerchantId === v.marketplaceMerchantId) throw new DomainError("INVALID_CONFIG", "model A and model B use different merchants");
+      if (v.currency !== undefined && !/^[A-Z]{3}$/.test(String(v.currency))) throw new DomainError("INVALID_CONFIG", "currency is an ISO 4217 code");
+      if (v.country !== undefined && !/^[A-Z]{2}$/.test(String(v.country))) throw new DomainError("INVALID_CONFIG", "country is an ISO 3166-1 alpha-2 code");
     } else if (key === "comms_hub") {
       // ADR-101 per-organisation mode under radiology.comms_via_hub: shadow (legacy sends, hub gets dryRun) or primary (hub sends, legacy skipped)
       if (!["shadow", "primary"].includes(String(v?.mode))) throw new DomainError("INVALID_CONFIG", "mode is shadow or primary");

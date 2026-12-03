@@ -1,3 +1,4 @@
+import { flagOn } from "./pacs-integration.ts";
 import { decodePart10, str, tag, isDicomUid } from "@kiorly/radiology-adapters";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
@@ -653,6 +654,7 @@ export function clinicalApi(d: Deps) {
     const now = d.now();
     return db.tenant(p.orgId, async (c) => {
       const pay = nf((await c.query("select * from payments where booking_id=$1 for update", [bookingId])).rows[0], "payment");
+      if (how === "ONLINE" && (await flagOn(c, p.orgId, "radiology.kiorly_pay"))) throw new DomainError("USE_KIORLY_PAY", "online payments go through Kiorly Pay (start an online payment for this booking)");
       if (how === "ONLINE") {
         try { const ch = await d.pay.createCharge({ idempotencyKey: `pay:${key}`, organizationId: p.orgId, bookingId, amountMinor: Number(pay.amount_minor), currency: "EGP" }); await c.query("update payments set charge_ref=$2 where id=$1", [pay.id, ch.chargeId]); }
         catch { const r = await transitionRow(c, "payments", paymentMachine, pay.id, "payment_failed", { key: `pf:${key}`, actor: p.userId, at: now }); await audit(c, p.orgId, p.userId, "PAYMENT_FAILED", "payment", pay.id); return { state: r.tracked.state }; }
@@ -687,7 +689,7 @@ export function clinicalApi(d: Deps) {
         for (const x of posted) if (x.kind === "REFUND" && x.mirrors_key && left.has(x.mirrors_key)) left.set(x.mirrors_key, left.get(x.mirrors_key)! - Number(x.amount_minor));
         let due = amountMinor; let part = 0;
         for (const x of [...posted].reverse()) {
-          if (x.kind !== "PAYMENT" || due <= 0) continue; const take = Math.min(due, left.get(x.posting_key) ?? 0); if (take <= 0) continue;
+          if (x.kind !== "PAYMENT" || due <= 0 || String(x.debit_account).startsWith("PSP:")) continue; /* online money is refunded through Kiorly Pay only */ const take = Math.min(due, left.get(x.posting_key) ?? 0); if (take <= 0) continue;
           await postLedger(c, p.orgId, { postingKey: `refund:${pay.id}:${key}:${part++}`, kind: "REFUND", debit: "PATIENT_DEPOSITS", credit: x.debit_account, amountMinor: take, currency: "EGP", sourceType: "booking", sourceId: bookingId, mirrorsKey: x.posting_key });
           due -= take;
         }

@@ -10,9 +10,10 @@
     "seed": "node scripts/seed-demo.ts"
   },
   "dependencies": {
-    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.44.0.tgz",
+    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.50.0.tgz",
     "@kiorex/engines": "file:../../vendor/kiorex-engines-0.10.0.tgz",
     "@kiorex/erx-core": "file:../../vendor/kiorex-erx-core-0.4.0.tgz",
+    "@kiorex/pay-contract": "file:../../vendor/kiorex-pay-contract-1.2.0.tgz",
     "@kiorly/dental-domain": "*",
     "@kiorly/vertical-framework": "*",
     "pg": "^8.23.1"

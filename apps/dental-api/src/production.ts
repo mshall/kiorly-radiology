@@ -20,6 +20,8 @@ export interface DentalRuntimeConfig {
   mode: DentalMode; databaseUrl: string; tokenSecret: string; port: number; kxEnv: string;
   metricsToken?: string; corsOrigins: string[]; auditSealMinutes?: number; inboxTick: boolean; commsPurge: boolean;
   comms?: { url: string; productKey: string; secret: string };
+  /** WS5 Kiorly Pay: the product API and the callback secrets (current, previous). */
+  pay?: { url: string; productKey: string; productSecret: string; callbackSecrets: string[] };
 }
 
 /** Pure validation of the process environment. Returns the config, or throws with EVERY problem listed (so an operator fixes them in one round). */
@@ -40,6 +42,10 @@ export function loadDentalConfig(env: NodeJS.ProcessEnv): DentalRuntimeConfig {
   const comms = env.KIOREX_COMMS_URL || env.KIOREX_COMMS_PRODUCT_KEY || env.KX_SECRET_COMMS_PRODUCT ? { url: env.KIOREX_COMMS_URL ?? "", productKey: env.KIOREX_COMMS_PRODUCT_KEY ?? "", secret: env.KX_SECRET_COMMS_PRODUCT ?? "" } : undefined;
   if (comms && (!comms.url || !comms.productKey || !comms.secret)) problems.push("the comms hub needs all of KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and KX_SECRET_COMMS_PRODUCT (or none)");
   if (comms?.url && mode === "production" && !/^https:\/\//.test(comms.url)) problems.push("KIOREX_COMMS_URL must be https in production");
+  const payVars = ["KIOREX_PAY_URL", "KIOREX_PAY_PRODUCT_KEY", "KX_SECRET_PAY_PRODUCT"].filter((k) => !!env[k]);
+  if (payVars.length && payVars.length < 3) problems.push("Kiorly Pay needs all of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY and KX_SECRET_PAY_PRODUCT (or none)");
+  if (mode === "production" && env.KIOREX_PAY_URL && !/^https:\/\//.test(env.KIOREX_PAY_URL)) problems.push("KIOREX_PAY_URL must be https in production");
+  if (payVars.length === 3 && (!env.KX_SECRET_PAY_CALLBACK || env.KX_SECRET_PAY_CALLBACK.length < 32)) problems.push("Kiorly Pay needs KX_SECRET_PAY_CALLBACK (32 characters or more) to verify the gateway's callbacks");
   const port = Number(env.PORT ?? 4700);
   if (!Number.isInteger(port) || port < 1 || port > 65535) problems.push("PORT must be 1 to 65535");
   const seal = env.KD_AUDIT_SEAL_MINUTES ? Number(env.KD_AUDIT_SEAL_MINUTES) : undefined;
@@ -49,6 +55,7 @@ export function loadDentalConfig(env: NodeJS.ProcessEnv): DentalRuntimeConfig {
     mode: mode as DentalMode, databaseUrl, tokenSecret: env.KD_TOKEN_SECRET ?? "", port, kxEnv,
     ...(env.KD_METRICS_TOKEN ? { metricsToken: env.KD_METRICS_TOKEN } : {}), corsOrigins: (env.KD_CORS_ORIGINS ?? "").split(",").map((x) => x.trim()).filter(Boolean),
     ...(seal ? { auditSealMinutes: seal } : {}), inboxTick: env.KD_INBOX_TICK === "on", commsPurge: env.KD_COMMS_PURGE !== "off", ...(comms ? { comms } : {}),
+    ...(payVars.length === 3 ? { pay: { url: env.KIOREX_PAY_URL!, productKey: env.KIOREX_PAY_PRODUCT_KEY!, productSecret: env.KX_SECRET_PAY_PRODUCT!, callbackSecrets: [env.KX_SECRET_PAY_CALLBACK, env.KX_SECRET_PAY_CALLBACK_PREVIOUS].filter((x): x is string => !!x) } } : {}),
   };
 }
 

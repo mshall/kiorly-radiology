@@ -27,6 +27,11 @@ export function loadRadiologyConfig(env: NodeJS.ProcessEnv): RadiologyConfig {
   }
   if (env.RM_DRIVE_MODE && !["off", "mock", "real"].includes(env.RM_DRIVE_MODE)) problems.push("RM_DRIVE_MODE must be off, mock or real");
   if (env.RM_PACS_MANAGED_ARCHIVES && !env.RM_PACS_MANAGED_ARCHIVES.split(",").every((x) => /^[A-Za-z0-9.-]+=[A-Za-z0-9_.:-]+$/.test(x.trim()))) problems.push("RM_PACS_MANAGED_ARCHIVES must be host=<organisation id>[,host=<organisation id>]");
+  const payVars = ["KIOREX_PAY_URL", "KIOREX_PAY_PRODUCT_KEY", "KX_SECRET_PAY_PRODUCT"].filter((k) => !!env[k]);
+  if (payVars.length && payVars.length < 3) problems.push("Kiorly Pay needs all of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY and KX_SECRET_PAY_PRODUCT (or none)");
+  if (mode === "production" && env.KIOREX_PAY_URL && !/^https:\/\//.test(env.KIOREX_PAY_URL)) problems.push("KIOREX_PAY_URL must be https in production");
+  if (payVars.length === 3 && !env.KX_SECRET_PAY_CALLBACK) problems.push("Kiorly Pay needs KX_SECRET_PAY_CALLBACK to verify the gateway's callbacks (status comes only from them)");
+  if (env.KX_SECRET_PAY_CALLBACK && env.KX_SECRET_PAY_CALLBACK.length < 32) problems.push("KX_SECRET_PAY_CALLBACK must be at least 32 characters");
   if (env.RM_PASSPORT_ISSUER && !env.RM_PARTNER_CLIENT_IDS) problems.push("RM_PASSPORT_ISSUER needs RM_PARTNER_CLIENT_IDS (or neither: the partner API then answers 503)");
   if (problems.length) throw new Error(`Kiorly Radiology refuses to start:\n - ${problems.join("\n - ")}`);
   return { mode: mode as RadiologyMode, kxEnv };

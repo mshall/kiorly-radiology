@@ -31,6 +31,10 @@ export const STRINGS = {
     licExpired: "Expired", licExpiring: "Expires within 60 days", licMissing: "Not recorded", noBranches: "No branches yet.",
     showLog: "Technical log", loading: "Loading…", stepDraft: "Draft", stepSigned: "Signed", stepReleased: "Released", reportProgress: "Report progress",
     openCritical: "Open critical results", booked: "Booked",
+    kpTitle: "Online payment (Kiorly Pay)", kpHint: "The patient pays on the link; the booking is marked paid only when the payment is confirmed by the gateway.", kpDeposit: "Deposit link", kpFull: "Full payment link", kpLink: "Payment link",
+    kpRefund: "Refund", kpNone: "No online payment yet.", cfKpRefund: "Refund this online payment?", cfKpRefundBody: "The refund goes back to the patient's payment method through Kiorly Pay. The booking shows it once the gateway confirms it.",
+    kps_REQUIRES_METHOD: "Waiting for the patient", kps_REQUIRES_ACTION: "Waiting for the patient", kps_PROCESSING: "Processing", kps_AUTHORIZED: "Authorised", kps_SUCCEEDED: "Paid", kps_PARTIALLY_REFUNDED: "Partly refunded", kps_REFUNDED: "Refunded", kps_CANCELED: "Cancelled", kps_FAILED: "Failed", kps_UNKNOWN: "Being checked",
+    kp_DEPOSIT: "Deposit", kp_FULL: "Full payment", kpRefundAsked: "Refund requested",
   },
   ar: {
     signOut: "تسجيل الخروج", saveSettings: "حفظ", keepIt: "تراجع", confirmTitle: "هل أنت متأكد؟", reasonRequired: "السبب (مطلوب)", reasonShort: "اكتب سببًا من 3 أحرف على الأقل.",
@@ -59,6 +63,10 @@ export const STRINGS = {
     licExpired: "منتهي", licExpiring: "ينتهي خلال 60 يومًا", licMissing: "غير مسجَّل", noBranches: "لا توجد فروع بعد.",
     showLog: "السجل التقني", loading: "جارٍ التحميل…", stepDraft: "مسودة", stepSigned: "موقَّع", stepReleased: "صادر", reportProgress: "مراحل التقرير",
     openCritical: "فتح النتائج الحرجة", booked: "الموعد",
+    kpTitle: "الدفع الإلكتروني (كيورلي باي)", kpHint: "يدفع المريض عبر الرابط؛ ولا يُعدّ الحجز مدفوعًا إلا بعد تأكيد بوابة الدفع.", kpDeposit: "رابط العربون", kpFull: "رابط الدفع الكامل", kpLink: "رابط الدفع",
+    kpRefund: "استرداد", kpNone: "لا يوجد دفع إلكتروني بعد.", cfKpRefund: "استرداد هذا الدفع الإلكتروني؟", cfKpRefundBody: "يُعاد المبلغ إلى وسيلة دفع المريض عبر كيورلي باي، ويظهر في الحجز بعد تأكيد البوابة.",
+    kps_REQUIRES_METHOD: "بانتظار المريض", kps_REQUIRES_ACTION: "بانتظار المريض", kps_PROCESSING: "قيد المعالجة", kps_AUTHORIZED: "مُفوَّض", kps_SUCCEEDED: "مدفوع", kps_PARTIALLY_REFUNDED: "مسترد جزئيًا", kps_REFUNDED: "مسترد", kps_CANCELED: "ملغى", kps_FAILED: "فشل", kps_UNKNOWN: "قيد التحقق",
+    kp_DEPOSIT: "عربون", kp_FULL: "دفع كامل", kpRefundAsked: "طُلب الاسترداد",
   },
 };
 

@@ -14,6 +14,8 @@ import { signedWebhookSender } from "@kiorly/vertical-framework";
 import { dispatchOutbox } from "./outbox.ts";
 import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
 import { commsClient } from "@kiorex/engines";
+import { createPayClient } from "@kiorex/pay-contract/client";
+import { signControlPlaneRequest, verifyWebhook } from "@kiorex/contracts";
 import { loadRadiologyConfig } from "./config.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
@@ -51,6 +53,9 @@ const app = buildApp({
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
   commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
+  // WS5 Kiorly Pay: the signed product client and the callback secrets; all three of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY, KX_SECRET_PAY_PRODUCT or none (src/config.ts)
+  payClient: env.KIOREX_PAY_URL && env.KIOREX_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT ? createPayClient({ baseUrl: env.KIOREX_PAY_URL, productKey: env.KIOREX_PAY_PRODUCT_KEY, productSecret: env.KX_SECRET_PAY_PRODUCT, signer: signControlPlaneRequest as never }) as never : null,
+  payCallbackSecrets: [env.KX_SECRET_PAY_CALLBACK, env.KX_SECRET_PAY_CALLBACK_PREVIOUS].filter((x): x is string => !!x), payVerify: verifyWebhook,
   // G-XP-01: the partner API trusts only this Passport (client-credentials tokens). Without RM_PASSPORT_ISSUER and RM_PARTNER_CLIENT_IDS it answers 503 (fail closed).
   partnerTrust: env.RM_PASSPORT_ISSUER && env.RM_PARTNER_CLIENT_IDS ? { issuer: env.RM_PASSPORT_ISSUER, audience: env.RM_PASSPORT_AUDIENCE ?? "kiorly-radiology", jwksUrl: env.RM_PASSPORT_JWKS_URL ?? `${env.RM_PASSPORT_ISSUER.replace(/\/$/, "")}/jwks`, allowedClients: env.RM_PARTNER_CLIENT_IDS.split(",").map((x) => x.trim()).filter(Boolean) } : null,
 });

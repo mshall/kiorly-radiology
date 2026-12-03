@@ -13,6 +13,33 @@ const invView = (r: Rec) => { const i = r.invoice as Invoice; return { id: r.id,
 const clView = (r: Rec) => ({ id: r.id, rev: r.rv, claim: r.claim as Claim });
 const csvCell = (v: unknown) => { let s = String(v ?? ""); if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 
+async function syncItems(x: Ctx, inv: Invoice, ev: PaymentEvent, suffix: string) {
+  if (!inv.planId) return;
+  const pr = (await x.c.query("select * from plans where org_id=$1 and id=$2 for update", [x.orgId, inv.planId])).rows[0] as Rec | undefined; if (!pr) return;
+  let plan = pr.plan as TreatmentPlan;
+  for (const l of inv.lines) if (l.itemId) { const it = plan.items.find((n) => n.id === l.itemId); if (!it) continue; try { plan = itemPaymentEvent(plan, it.id, ev, { key: `${inv.id}:${l.itemId}:${suffix}`, actor: x.p.userId, at: x.now }); } catch { /* an item already in a later payment state keeps it */ } }
+  await x.c.query("update plans set plan=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, inv.planId, JSON.stringify(plan)]);
+}
+
+/** A receipt (payment or refund) on an issued invoice: the invoice, the plan items it bills, the ledger and the event, in the caller's transaction.
+ *  Shared by the billing desk (cash, card, transfer) and the Kiorly Pay callback (WS5, ledger account PSP:<model>). Idempotent per x.key. */
+export async function applyReceipt(x: Ctx, id: string, r: { kind: "PAYMENT" | "REFUND"; amountMinor: number; method: (typeof PAYMENT_METHODS)[number]; reference?: string; ledgerAccount: string; mirrorsKey?: string; expectedRev?: unknown }) {
+  const row0 = await row(x.c, "invoices", x.orgId, id, true); if (r.expectedRev !== undefined) checkRev(row0, r.expectedRev);
+  const rid = `rc-${x.key}`.slice(0, 80);
+  const inv = recordReceipt(row0.invoice, { id: rid, kind: r.kind, amountMinor: r.amountMinor, method: r.method, ...(r.reference ? { reference: r.reference } : {}), at: x.now, by: x.p.userId, key: x.key });
+  await x.c.query("update invoices set invoice=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(inv)]);
+  const st = invoiceState(inv); await syncItems(x, inv, st === "PAID" ? "pay_full" : r.kind === "REFUND" ? "refund" : "pay_part", `${r.kind}:${x.key}`);
+  { // E31 Gate D: a payment moves the receivable into the method's cash (or PSP) account; a refund mirrors it back (accounts swapped) and names the payment it returns
+    if (r.kind === "PAYMENT") await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "PAYMENT", debit: r.ledgerAccount, credit: "RECEIVABLE", amountMinor: r.amountMinor, currency: inv.currency, sourceType: "invoice", sourceId: id });
+    else {
+      const last = r.mirrorsKey ?? (await x.c.query("select posting_key from ledger_entries where org_id=$1 and source_type='invoice' and source_id=$2 and kind='PAYMENT' and debit_account=$3 order by id desc limit 1", [x.orgId, id, r.ledgerAccount])).rows[0]?.posting_key as string | undefined;
+      await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "REFUND", debit: "RECEIVABLE", credit: r.ledgerAccount, amountMinor: r.amountMinor, currency: inv.currency, sourceType: "invoice", sourceId: id, ...(last ? { mirrorsKey: last } : {}) });
+    }
+  }
+  await emit(x.c, x.orgId, "DentalPaymentRecorded", { invoiceId: id, receiptId: rid, kind: r.kind, amountMinor: r.amountMinor, currency: inv.currency, at: x.now }, `DentalPaymentRecorded:${id}:${x.key}`, x.now);
+  return invView(await row(x.c, "invoices", x.orgId, id));
+}
+
 export function moneyApi(op: Op) {
   // ---------------------------------------------------------------------------- fee schedule and the procedure catalogue
   async function currentFees(x: Ctx): Promise<FeeSchedule & { version: number }> {
@@ -34,13 +61,7 @@ export function moneyApi(op: Op) {
 
   // ---------------------------------------------------------------------------- invoices
   /** Applies the invoice's effect on the per-item payment machines (clinical status is never touched). */
-  async function syncItems(x: Ctx, inv: Invoice, ev: PaymentEvent, suffix: string) {
-    if (!inv.planId) return;
-    const pr = (await x.c.query("select * from plans where org_id=$1 and id=$2 for update", [x.orgId, inv.planId])).rows[0] as Rec | undefined; if (!pr) return;
-    let plan = pr.plan as TreatmentPlan;
-    for (const l of inv.lines) if (l.itemId) { const it = plan.items.find((n) => n.id === l.itemId); if (!it) continue; try { plan = itemPaymentEvent(plan, it.id, ev, { key: `${inv.id}:${l.itemId}:${suffix}`, actor: x.p.userId, at: x.now }); } catch { /* an item already in a later payment state keeps it */ } }
-    await x.c.query("update plans set plan=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, inv.planId, JSON.stringify(plan)]);
-  }
+
   const invDraft = op({ name: "draft-invoice", perm: BILL, write: true, entity: "invoice" }, async (x, i: Rec) => {
     const id = ident(i.invoiceId, "invoiceId"); const patientRef = ident(i.patientRef, "patientRef"); await row(x.c, "patients", x.orgId, patientRef);
     const fees = await currentFees(x); let lines: InvoiceLine[] = []; let planId: string | undefined;
@@ -69,21 +90,10 @@ export function moneyApi(op: Op) {
     return invView(await row(x.c, "invoices", x.orgId, id));
   });
   const receipt = (name: string, kind: "PAYMENT" | "REFUND") => op({ name, perm: BILL, write: true, entity: "invoice" }, async (x, i: Rec) => {
-    const id = ident(i.invoiceId, "invoiceId"); const r = await row(x.c, "invoices", x.orgId, id, true); checkRev(r, i.expectedRev);
-    const rid = `rc-${x.key}`.slice(0, 80);
-    const inv = recordReceipt(r.invoice, { id: rid, kind, amountMinor: num(i.amountMinor, "amountMinor"), method: oneOf(i.method, "method", PAYMENT_METHODS), ...(i.reference ? { reference: str(i.reference, "reference", 80) } : {}), at: x.now, by: x.p.userId, key: x.key });
-    await x.c.query("update invoices set invoice=$3, rv=rv+1 where org_id=$1 and id=$2", [x.orgId, id, JSON.stringify(inv)]);
-    const st = invoiceState(inv); await syncItems(x, inv, st === "PAID" ? "pay_full" : kind === "REFUND" ? "refund" : "pay_part", `${kind}:${x.key}`);
-    { // E31 Gate D: a payment moves the receivable into the method's cash account; a refund mirrors it back (accounts swapped) and names the payment it returns
-      const amount = Number(i.amountMinor); const cash = `CASH:${String(i.method)}`;
-      if (kind === "PAYMENT") await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "PAYMENT", debit: cash, credit: "RECEIVABLE", amountMinor: amount, currency: inv.currency, sourceType: "invoice", sourceId: id });
-      else {
-        const last = (await x.c.query("select posting_key from ledger_entries where org_id=$1 and source_type='invoice' and source_id=$2 and kind='PAYMENT' order by id desc limit 1", [x.orgId, id])).rows[0]?.posting_key as string | undefined;
-        await postLedger(x.c, x.orgId, { postingKey: `receipt:${id}:${rid}`, kind: "REFUND", debit: "RECEIVABLE", credit: cash, amountMinor: amount, currency: inv.currency, sourceType: "invoice", sourceId: id, ...(last ? { mirrorsKey: last } : {}) });
-      }
-    }
-    await emit(x.c, x.orgId, "DentalPaymentRecorded", { invoiceId: id, receiptId: rid, kind, amountMinor: Number(i.amountMinor), currency: inv.currency, at: x.now }, `DentalPaymentRecorded:${id}:${x.key}`, x.now);
-    return invView(await row(x.c, "invoices", x.orgId, id));
+    const method = oneOf(i.method, "method", PAYMENT_METHODS);
+    // WS5: with Kiorly Pay on, online money is recorded only from the gateway's signed callback (never typed in at the desk)
+    if (method === "KIORLY_PAY" && x.flags.has("dental.kiorly_pay")) throw new DomainError("USE_KIORLY_PAY", "online payments and their refunds go through Kiorly Pay");
+    return applyReceipt(x, ident(i.invoiceId, "invoiceId"), { kind, amountMinor: num(i.amountMinor, "amountMinor"), method, ...(i.reference ? { reference: str(i.reference, "reference", 80) } : {}), ledgerAccount: `CASH:${String(i.method)}`, expectedRev: i.expectedRev });
   });
   const invVoid = op({ name: "void-invoice", perm: BILL, write: true, entity: "invoice" }, async (x, i: Rec) => {
     const id = ident(i.invoiceId, "invoiceId"); const r = await row(x.c, "invoices", x.orgId, id, true); checkRev(r, i.expectedRev);

@@ -16,3 +16,4 @@ export * from "./inbox-store.ts";
 export * from "./comms-outbox-store.ts";
 export * from "./ledger.ts";
 export * from "./sql-outbox.ts";
+export * from "./online-pay.ts";

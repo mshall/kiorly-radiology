@@ -125,7 +125,23 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       const tm = el("select"); tm.setAttribute("aria-label", tr("start")); for (const t of slotTimes()) { const o = el("option", t); o.value = t; tm.append(o); } tm.value = partsIn(r.starts_at, tz);
       const go = btn("move", guard(() => move(r, eq.value, tm.value)), "primary"); f.append(eq, tm, go); d.append(f);
     }
+    if (me?.kiorlyPay && !["CANCELLED", "NO_SHOW"].includes(r.state)) { const box = el("section", undefined, "stack kp"); box.setAttribute("aria-labelledby", `kph-${r.id}`); d.append(box); void onlinePay(box, r); }
     d.append(btn("close", closeDetail, "ghost"));
+  }
+  /** WS5 Kiorly Pay on a booking: deposit or full payment link, the gateway-confirmed status, refunds. The page never decides that money moved. */
+  async function onlinePay(box, r) {
+    const h = el("h4", tr("kpTitle")); h.id = `kph-${r.id}`; box.replaceChildren(h, el("p", tr("kpHint"), "hint"));
+    let rows = []; try { rows = await api("GET", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments`); } catch (e) { box.append(el("p", errText(e), "err")); return; }
+    if (!rows.length) box.append(el("p", tr("kpNone"), "hint"));
+    for (const x of rows) {
+      const li = el("div", undefined, "item"); const m = el("div", undefined, "meta"); m.append(el("strong", tr("kp_" + x.purpose)), el("span", money(x.amountMinor), "mono"), el("span", tr("kps_" + x.status), `tag ${["SUCCEEDED", "PARTIALLY_REFUNDED"].includes(x.status) ? "ok" : ["FAILED", "CANCELED"].includes(x.status) ? "bad" : "warn"}`)); li.append(m);
+      if (x.payUrl && ["REQUIRES_METHOD", "REQUIRES_ACTION"].includes(x.status)) { const inp = el("input"); inp.readOnly = true; inp.value = x.payUrl; inp.dir = "ltr"; inp.setAttribute("aria-label", tr("kpLink")); li.append(inp); }
+      for (const f of x.refunds ?? []) li.append(el("p", `${tr("kpRefundAsked")}: ${money(f.amountMinor)} · ${tr("kps_" + (f.status === "SUCCEEDED" ? "REFUNDED" : f.status === "FAILED" ? "FAILED" : "PROCESSING"))}`, "hint"));
+      const refundable = x.capturedMinor - x.refundedMinor - (x.refunds ?? []).filter((f) => f.status === "REQUESTED").reduce((a, f) => a + f.amountMinor, 0);
+      if (refundable > 0 && can("radiology.finance.view")) li.append(btn("kpRefund", guard(async () => { const why = await ask({ title: "cfKpRefund", body: "cfKpRefundBody", confirmKey: "kpRefund", reason: true }); if (!why) return; await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments/${encodeURIComponent(x.intentId)}/refunds`, { amountMinor: refundable, reason: why }); toast(tr("kpRefundAsked")); await onlinePay(box, r); }), "danger"));
+      box.append(li);
+    }
+    if (["REQUESTED", "CONFIRMED", "CHECKED_IN"].includes(r.state)) { const row = el("div", undefined, "row"); for (const [k, purpose] of [["kpDeposit", "DEPOSIT"], ["kpFull", "FULL"]]) row.append(btn(k, guard(async () => { await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments`, { purpose }); await onlinePay(box, r); }), purpose === "FULL" ? "primary" : "ghost")); box.append(row); }
   }
   $("#bkdate").addEventListener("change", (e) => { if (e.target.value) { bk.date = e.target.value; closeDetail(); void calendar(); } });
   const shiftDay = (n) => { const d = new Date(`${bk.date}T12:00:00`); d.setDate(d.getDate() + n); bk.date = ymd(d); closeDetail(); void calendar(); };

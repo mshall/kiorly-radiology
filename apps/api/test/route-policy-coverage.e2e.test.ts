@@ -17,6 +17,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
 };
 /** Routes that are public by design (rate limited or opaque tokens). */
 const PUBLIC: Record<string, string> = {
+  "POST /v1/pay/callbacks": "WS5 Kiorly Pay product callback: authenticated by the signWebhook signature over the raw body (current or previous secret), not a session",
   "GET /healthz": "liveness", "GET /readyz": "readiness", "GET /metrics": "bearer metrics token", "POST /v1/public/verify": "uniform answer, rate limited", "POST /v1/public/report-verify": "uniform answer, rate limited",
   "POST /v1/public/shares/open": "opaque share token, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
   "GET /partner/v1/facilities": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",

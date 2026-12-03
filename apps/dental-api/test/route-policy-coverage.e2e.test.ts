@@ -15,6 +15,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {};
 /** Routes that are public by design. */
 const PUBLIC: Record<string, string> = {
   "GET /healthz": "liveness", "GET /readyz": "readiness",
+  "POST /v1/pay/callbacks": "WS5 Kiorly Pay product callback: signWebhook signature over the raw body (current or previous secret), each event applied once",
   "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option), not mounted in production", "POST /v1/auth/dev-login": "development and simulated mode only, not mounted in production",
 };

@@ -1,3 +1,4 @@
+import { flagOn } from "./pacs-integration.ts";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { DomainError, MODALITIES, applyEvent, reportMachine, verifySeal } from "@kiorly/radiology-domain";
 import type { ReportVersion } from "@kiorly/radiology-domain";
@@ -497,8 +498,8 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     }));
   }
   async function whoami(p: Principal) {
-    const org = await db.tenant(p.orgId, async (c) => (await c.query("select name, timezone from organizations where id=$1", [p.orgId])).rows[0]);
-    return { userId: p.userId, role: p.role, clinicalRole: p.clinicalRole ?? null, permissions: p.permissions, org: { id: p.orgId, name: org?.name ?? p.orgId, timezone: org?.timezone ?? "UTC" } };
+    const { org, kiorlyPay } = await db.tenant(p.orgId, async (c) => ({ org: (await c.query("select name, timezone from organizations where id=$1", [p.orgId])).rows[0], kiorlyPay: await flagOn(c, p.orgId, "radiology.kiorly_pay") }));
+    return { userId: p.userId, role: p.role, clinicalRole: p.clinicalRole ?? null, permissions: p.permissions, org: { id: p.orgId, name: org?.name ?? p.orgId, timezone: org?.timezone ?? "UTC" }, kiorlyPay };
   }
   async function ready() { await db.system((c) => c.query("select 1")); }
   /** Aggregated, tenant-free operational gauges for monitoring. No identifiers, no PHI. */
