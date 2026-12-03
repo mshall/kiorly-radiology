@@ -10,6 +10,8 @@ import { auditChainApi } from "./audit-chain.ts";
 import { inboxApi } from "./inbox.ts";
 import { outboxApi } from "./outbox.ts";
 import { commsApi } from "./comms.ts";
+import { partnerApi } from "./partner.ts";
+import { passportVerifier } from "./passport-token.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
@@ -34,9 +36,12 @@ export function buildApp(d0: Deps) {
   issueImageAccess = clinical.issueImageAccess;
   const { onReportReleased: _o, ...pacsPublic } = pacsInt; void _o;
   const { driveOnReportReleased: _d, ...drivePublic } = driveInt; void _d;
+  const inbox = inboxApi(d);
+  // G-XP-01: the partner API for Kiorex, authenticated only by a Passport client-credentials token (fails closed when d.partnerTrust is absent)
+  const partner = partnerApi(d, { createBooking: clinical.createBooking, bookingEvent: clinical.bookingEvent as never, acceptReferralIntake: inbox.acceptReferralIntake as never }, d.partnerVerify ?? passportVerifier(d.partnerTrust ?? null));
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inboxApi(d), ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
+  return { ...setup, ...clinical, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

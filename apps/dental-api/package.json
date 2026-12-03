@@ -10,7 +10,7 @@
     "seed": "node scripts/seed-demo.ts"
   },
   "dependencies": {
-    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.33.0.tgz",
+    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.35.0.tgz",
     "@kiorex/engines": "file:../../vendor/kiorex-engines-0.9.0.tgz",
     "@kiorex/erx-core": "file:../../vendor/kiorex-erx-core-0.4.0.tgz",
     "@kiorly/dental-domain": "*",

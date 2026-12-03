@@ -19,6 +19,12 @@ const SIGNED_IN_ONLY: Record<string, string> = {
 const PUBLIC: Record<string, string> = {
   "GET /healthz": "liveness", "GET /readyz": "readiness", "GET /metrics": "bearer metrics token", "POST /v1/public/verify": "uniform answer, rate limited", "POST /v1/public/report-verify": "uniform answer, rate limited",
   "POST /v1/public/shares/open": "opaque share token, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
+  "GET /partner/v1/facilities": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "GET /partner/v1/facilities/:id/services": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "GET /partner/v1/facilities/:id/slots": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "POST /partner/v1/bookings": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "GET /partner/v1/bookings/:id": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "POST /partner/v1/bookings/:id/cancel": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option)", "POST /v1/auth/dev-login": "development and simulated mode only (devLogin option)",
 };

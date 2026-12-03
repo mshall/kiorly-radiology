@@ -213,6 +213,21 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   }, false);
   // ADR-101 hub status callback: authenticated by the hub's signature over the raw body (no user token), de-duplicated on the event id
   add("POST", "/api/v1/webhooks/kiorex/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
+  // G-XP-01 partner API for Kiorex (contracts 1.35.0): no user token; each handler verifies the Passport client-credentials token itself. Errors use the contract shape {code, message}.
+  const PARTNER_STATUS: Record<string, number> = { UNAUTHENTICATED: 401, FORBIDDEN_SCOPE: 403, FEATURE_DISABLED: 403, PARTNER_API_NOT_CONFIGURED: 503, NOT_FOUND: 404, SLOT_UNAVAILABLE: 409, REFERRAL_REQUIRED: 403, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PATIENT_NOT_LINKED: 409, MARKETPLACE_CLOSED: 409, NOT_CANCELLABLE: 409, INVALID_INPUT: 400 };
+  const partner = (fn: (ctx: { body: any; params: string[]; query: URLSearchParams; auth: string | undefined }) => Promise<unknown>) => async ({ body, params, query, headers }: any) => {
+    const json = (status: number, v: unknown) => new RawResponse(status, { "content-type": "application/json" }, Buffer.from(JSON.stringify(v)));
+    try { const out = await fn({ body, params, query, auth: typeof headers.authorization === "string" ? headers.authorization : undefined }); return out && typeof out === "object" && "status" in out && "body" in out ? json((out as any).status, (out as any).body) : json(200, out); }
+    catch (e) { const code = e instanceof DomainError && PARTNER_STATUS[e.code] ? e.code : e instanceof DomainError && e.code === "INVALID_TRANSITION" ? "NOT_CANCELLABLE" : e instanceof DomainError && ["INVALID_INPUT", "REFERRAL_NOT_VALID", "REFERRAL_WITHDRAWN", "MARKETPLACE_CLOSED", "SLOT_UNAVAILABLE"].includes(e.code) ? e.code : null;
+      if (!code) { console.error(e); return json(500, { code: "INTERNAL", message: "unexpected error" }); }
+      return json(PARTNER_STATUS[code] ?? 409, { code, message: (e as Error).message }); }
+  };
+  add("GET", "/partner/v1/facilities", partner(({ auth }) => app.partnerListFacilities(auth)), false);
+  add("GET", "/partner/v1/facilities/:id/services", partner(({ auth, params }) => app.partnerListServices(auth, params[0]!)), false);
+  add("GET", "/partner/v1/facilities/:id/slots", partner(({ auth, params, query }) => app.partnerListSlots(auth, params[0]!, { serviceId: query.get("serviceId"), from: query.get("from"), to: query.get("to") })), false);
+  add("POST", "/partner/v1/bookings", partner(({ auth, body }) => app.partnerBook(auth, body)), false);
+  add("GET", "/partner/v1/bookings/:id", partner(({ auth, params }) => app.partnerBookingStatus(auth, params[0]!)), false);
+  add("POST", "/partner/v1/bookings/:id/cancel", partner(({ auth, params }) => app.partnerCancel(auth, params[0]!)), false);
   add("GET", "/healthz", async () => ({ ok: true }), false);
   add("GET", "/readyz", async () => { await app.ready(); return { ok: true }; }, false);
   add("GET", "/metrics", async ({ headers }) => {

@@ -49,6 +49,8 @@ const app = buildApp({
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
   commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
+  // G-XP-01: the partner API trusts only this Passport (client-credentials tokens). Without RM_PASSPORT_ISSUER and RM_PARTNER_CLIENT_IDS it answers 503 (fail closed).
+  partnerTrust: env.RM_PASSPORT_ISSUER && env.RM_PARTNER_CLIENT_IDS ? { issuer: env.RM_PASSPORT_ISSUER, audience: env.RM_PASSPORT_AUDIENCE ?? "kiorly-radiology", jwksUrl: env.RM_PASSPORT_JWKS_URL ?? `${env.RM_PASSPORT_ISSUER.replace(/\/$/, "")}/jwks`, allowedClients: env.RM_PARTNER_CLIENT_IDS.split(",").map((x) => x.trim()).filter(Boolean) } : null,
 });
 // ADR-101: the comms_outbox dispatcher to the Kiorex MessagingHub. Off unless KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and the secret KX_SECRET_COMMS_PRODUCT are all set;
 // rows queued while it is off (organisations with radiology.comms_via_hub on) wait durably. Every 5 s, breaker-aware, never inside a request.

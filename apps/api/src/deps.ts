@@ -18,6 +18,10 @@ export interface Deps {
   tokens: TokenService; imageSecret: string; now: () => string;
   /** ADR-101: hub callback secrets (current, previous), by value from secret references in main.ts. Absent = the callback answers COMMS_NOT_CONFIGURED. */
   commsCallbackSecrets?: string[];
+  /** G-XP-01: the Passport the partner API trusts (issuer, audience, JWKS URL, allow-listed clients). Absent = every partner call answers 503 PARTNER_API_NOT_CONFIGURED. */
+  partnerTrust?: import("./passport-token.ts").PassportTrust | null;
+  /** Tests only: an injected verifier (the real one is built from partnerTrust). */
+  partnerVerify?: (authorization: string | undefined, scope: string) => Promise<import("./passport-token.ts").ServiceCaller>;
   /** ADR-101: per-organisation hub mode (set by buildApp). In "primary" the hub carries push, so the ProviderHost push path is skipped. */
   commsMode?: (orgId: string) => Promise<"off" | "shadow" | "primary">;
   /** HMAC key for the National ID blind index (RM_IDENTITY_KEY, 16+ characters). Optional: without it a National ID is refused with NATIONAL_ID_NOT_CONFIGURED. */

@@ -1,7 +1,7 @@
 import { EVENT_SCHEMAS, signWebhook, validateEvent } from "@kiorex/contracts";
 import type { AggregateMap, ContractPort } from "@kiorly/vertical-framework";
 
-/** @kiorex/contracts (pinned 1.33.0, vendored) behind the vertical framework's ContractPort. */
+/** @kiorex/contracts (pinned 1.35.0, vendored) behind the vertical framework's ContractPort. */
 export const contractPort: ContractPort = {
   dataFields: (t) => { const s = (EVENT_SCHEMAS as Record<string, { properties?: { data?: { properties?: Record<string, unknown> } } }>)[t]; return s ? Object.keys(s.properties?.data?.properties ?? {}) : null; },
   validate: (t, e) => { const r = validateEvent(t, e) as { valid: boolean; errors?: string[] }; return r.valid ? { valid: true } : { valid: false, errors: r.errors ?? [] }; },

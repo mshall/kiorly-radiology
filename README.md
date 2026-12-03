@@ -42,7 +42,7 @@ Built here in Radiology and Dental, one commit each, all **OFF or permission-gat
 | E02 parity | policy-engine parity, route-policy coverage | same | tests only |
 | E46 inbox and E18 consumer | inbound inbox, retry, dead letter, audited replay (shared `SqlInboxStore`); Clinic referral consumer (008) with accept by consent token and cancel/supersede/consent-revocation races (013); `PatientConsentRevoked` | same engine (007): `PatientConsentRevoked` revokes the patient-app link | flags `radiology.inbound_inbox` / `dental.marketplace`, permissions `*.inbox.*`, `RM_INBOX_TICK=on` / `KD_INBOX_TICK=on` |
 | E46 outbound | signed (Kiorly webhook HMAC), contract-validated delivery of the two event types Kiorex accepts; leased dispatch; `GET /v1/outbound/events`, audited replay | events stay local (no Kiorex receiver) | `RM_KIOREX_WEBHOOK_URL`, `RM_KIOREX_CLIENT_KEY`, `KX_SECRET_RADIOLOGY_WEBHOOK` (all three, else off) |
-| Contracts | pinned `@kiorex/contracts` 1.33.0; the tests set `KX_CONTRACT_STRICT=1` so every emitted event is validated at its emission site | same | tests only |
+| Contracts | pinned `@kiorex/contracts` 1.35.0; the tests set `KX_CONTRACT_STRICT=1` so every emitted event is validated at its emission site | same | tests only |
 | E2E | `npm run e2e:stack` (E2E_ADMIN_URL = a private Postgres): both APIs as real processes, signature-verifying Kiorex stand-in, 29 checks | included | synthetic only |
 | E22 rule approval | screening rules need a second credentialed clinician (009) | not built | flag `radiology.safety.rule_approval` |
 | E14 queue | waiting-room queue with aging (010) | same (004) | flags `radiology.queue`, `dental.queue` |
