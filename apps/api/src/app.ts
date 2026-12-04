@@ -31,6 +31,8 @@ import { inventoryApi } from "./inventory.ts";
 import { prepApi } from "./prep.ts";
 import { selfCheckinApi } from "./self-checkin.ts";
 import { engagementApi } from "./engagement.ts";
+import { protocolsApi } from "./protocols.ts";
+import { doseApi } from "./dose.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
 export function buildApp(d0: Deps) {
@@ -69,7 +71,7 @@ export function buildApp(d0: Deps) {
   // contracts 1.57.0 /vertical/v1 (KVF router): Kiorex's patient-side reads and holds, forms and insurance status
   const vertical = verticalApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, getBookingHold: holds.getBookingHold as never, createBooking: clinical.createBooking as never,
     bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never });
-  return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
+  return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
     ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d), ...holds, ...analyticsApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };

@@ -1,4 +1,6 @@
 import { checkPrepConfig } from "./prep.ts";
+import { checkProtocolConfig } from "./protocols.ts";
+import { checkReferenceLevels } from "./dose.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest } from "@kiorly/radiology-domain";
 import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
@@ -11,7 +13,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -105,6 +107,10 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "protocols") {
+      checkProtocolConfig(value); // R04: modalities needing a protocol and the centre's protocol library
+    } else if (key === "dose_reference_levels") {
+      checkReferenceLevels(value); // R03: set by the centre's physicist, with basis
     } else if (key === "prep_instructions") {
       checkPrepConfig(value); // R11: the centre's own AR/EN preparation text per service or modality
     } else if (key === "inventory_kits") {

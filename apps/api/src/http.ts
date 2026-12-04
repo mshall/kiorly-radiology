@@ -168,6 +168,14 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/bookings/:id/feedback", ({ p, params, body }) => app.staffFeedback(p, params[0]!, body ?? {}));
   add("POST", "/v1/me/bookings/:id/feedback", ({ p, params, body }) => app.myFeedback(p, params[0]!, body ?? {}));
   add("POST", "/v1/complaints/:id/move", ({ p, params, body }) => app.moveComplaint(p, params[0]!, body ?? {}));
+  // R04 protocolling, R03 dose
+  add("GET", "/v1/protocols/worklist", ({ p }) => app.protocolWorklist(p));
+  add("GET", "/v1/exams/:id/protocol", ({ p, params }) => app.examProtocol(p, params[0]!));
+  add("PUT", "/v1/exams/:id/protocol", ({ p, params, body }) => app.setProtocol(p, params[0]!, body ?? {}));
+  add("POST", "/v1/exams/:id/dose", ({ p, params, body }) => app.recordDose(p, params[0]!, body ?? {}));
+  add("GET", "/v1/dose/alerts", ({ p, query }) => app.doseAlerts(p, { state: query.get("state") ?? undefined }));
+  add("POST", "/v1/dose/alerts/:id/review", ({ p, params, body }) => app.reviewDoseAlert(p, params[0]!, body ?? {}));
+  add("GET", "/v1/patients/:key/dose", ({ p, params, query }) => app.patientDose(p, params[0]!, query.get("months") ? Number(query.get("months")) : undefined));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
   add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });

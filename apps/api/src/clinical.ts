@@ -1,3 +1,4 @@
+import { protocolBlocker } from "./protocols.ts";
 import { featureOn, flagOn, requireFeature } from "./pacs-integration.ts";
 import { credentialStanding } from "./credentials.ts";
 import { consumeHold, sweepHolds } from "./holds.ts";
@@ -338,7 +339,8 @@ export function clinicalApi(d: Deps) {
       const decision = ex.screening?.decision?.decision ?? null;
       const pay = (await c.query("select state from payments where booking_id=$1", [ex.booking_id])).rows[0];
       const g = canStartExamination({ referral: ref, walkInAllowedForModality: selfBookingAllowed(ex.modality, allow), booking: b.state, exam: ex.state, patientIdentityConfirmed: ex.identity_confirmed, screeningDecision: decision, equipmentBlockers, payment: pay?.state });
-      if (!g.allowed) throw Object.assign(new DomainError("CANNOT_START", g.blockers.join(",")), { blockers: g.blockers });
+      const pb = await protocolBlocker(c, p.orgId, { id: ex.id as string, modality: ex.modality as string }); // R04: an MR or CT the centre protocols needs an approved protocol first
+      if (!g.allowed || pb) { const blockers = [...g.blockers, ...(pb ? [pb] : [])]; throw Object.assign(new DomainError("CANNOT_START", blockers.join(",")), { blockers }); }
       const r = await transitionRow(c, "exams", examMachine, examId, "start", { key: `start:${examId}`, actor: p.userId, at: now });
       if (!r.replayed) { await audit(c, p.orgId, p.userId, "EXAM_STARTED", "exam", examId); await emit(c, p.orgId, "RadiologyExaminationStarted", { examId, equipmentId: ex.equipment_id, modality: ex.modality }, `RadiologyExaminationStarted:${examId}`, now); }
       return { state: r.tracked.state };
