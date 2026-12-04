@@ -1,5 +1,5 @@
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
-import { linkIntentId, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT } from "@kiorly/vertical-framework";
+import { linkIntentId, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT, payRedirectAllowed } from "@kiorly/vertical-framework";
 import type { CallbackVerifier, OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -63,6 +63,8 @@ export function onlinePaymentsApi(d: PayDeps) {
     const linkIntent = linkIntentId(link);
     if (!linkIntent) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
     const intent = { id: linkIntent, status: "REQUIRES_METHOD" }; const checkoutUrl = link.url;
+    // Kiorly Pay threat 5: a payer is only sent to a trusted checkout host (PAY_REDIRECT_HOSTS or the Kiorly Pay host; strict in production)
+    if (!payRedirectAllowed(checkoutUrl)) throw new DomainError("CHECKOUT_HOST_NOT_ALLOWED", "Kiorly Pay returned a checkout on a host that is not allowed; set PAY_REDIRECT_HOSTS");
     return db.tenant(p.orgId, async (c) => {
       await recordIntent(c, { orgId: p.orgId, intentId: intent.id, subjectType: "radiology_booking", subjectId: bookingId, purpose, model: plan.model, merchantId: plan.merchantId, amountMinor: plan.due, currency: plan.currency, status: intent.status, checkoutUrl, by: p.userId, now: d.now() });
       await audit(c, p.orgId, p.userId, "ONLINE_PAYMENT_STARTED", "booking", bookingId, { intentId: intent.id, purpose, model: plan.model, amountMinor: plan.due });

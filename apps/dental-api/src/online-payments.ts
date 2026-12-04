@@ -1,4 +1,4 @@
-import { DomainError, FINAL_INTENT, linkIntentId, merchantFor, receivePayCallback, recordIntent } from "@kiorly/vertical-framework";
+import { DomainError, FINAL_INTENT, linkIntentId, merchantFor, receivePayCallback, recordIntent, payRedirectAllowed } from "@kiorly/vertical-framework";
 import type { OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { balance, invoiceTotal, paidNet } from "@kiorly/dental-domain";
 import { validateCheckoutAction } from "@kiorex/pay-contract/client";
@@ -83,6 +83,8 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
     } catch (e) { return payError(e); }
     const linkIntent = linkIntentId(link);
     if (!linkIntent) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
+    // Kiorly Pay threat 5: a payer is only sent to a trusted checkout host (PAY_REDIRECT_HOSTS or the Kiorly Pay host; strict in production)
+    if (!payRedirectAllowed(link.url)) throw new DomainError("CHECKOUT_HOST_NOT_ALLOWED", "Kiorly Pay returned a checkout on a host that is not allowed; set PAY_REDIRECT_HOSTS");
     const out = await record(p, { invoiceId: pl.invoiceId, intentId: linkIntent, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: "REQUIRES_METHOD", checkoutUrl: link.url }, `${key}:rec`);
     return out;
   }
@@ -188,8 +190,8 @@ export function onlinePaymentsApi(d: Deps & { payClient?: PayClientPort | null; 
       it = await client().createIntent({ merchantRef: { orgId: p.orgId, merchantId: pl.merchantId }, subject: { type: "dental_invoice", id: pl.invoiceId }, amount: { amountMinor: pl.amount, currency: pl.currency }, captureMode: "AUTO", method: String(i.method), country: pl.country, channel: channel as "web", ...(i.returnUrl ? { returnUrl: i.returnUrl } : {}), metadata: { purpose: pl.purpose } }, { idempotencyKey: `den.pat.${sha8(k)}.${pl.invoiceId}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120) });
     } catch (e) { return payError(e); }
     if (typeof it?.id !== "string" || !it.id) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without a payment id; nothing was recorded");
-    const action = it.nextAction && validateCheckoutAction(it.nextAction).length === 0 ? it.nextAction : null; // an action the app cannot render is not passed on: the app polls the status instead
-    const url = action?.type === "redirect" ? (action as { url: string }).url : null;
+    const action = it.nextAction && validateCheckoutAction(it.nextAction).length === 0 && (it.nextAction.type !== "redirect" || payRedirectAllowed((it.nextAction as { url: string }).url)) ? it.nextAction : null; // an action the app cannot render is not passed on: the app polls the status instead
+    const url = action?.type === "redirect" && payRedirectAllowed((action as { url: string }).url) ? (action as { url: string }).url : null; // threat 5: never a redirect to an untrusted host
     return patientRecord(p, { invoiceId: pl.invoiceId, intentId: it.id, purpose: pl.purpose, model: pl.model, merchantId: pl.merchantId, amount: pl.amount, currency: pl.currency, status: String(it.status ?? "REQUIRES_ACTION"), checkoutUrl: url, nextAction: action, ...(p.role === "PATIENT" ? {} : { kiorexUserRef: i.kiorexUserRef }) }, `${k}:rec`);
   }
   const patientPayments = op({ name: "kiorly-pay-patient-payments", perm: PAT }, async (x, i: Rec) => ({ payments: await withRefunds(x, await myPayments(x, await me(x, i))) }));
