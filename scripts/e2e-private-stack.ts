@@ -77,7 +77,7 @@ async function radiologySite(label: string, connected: boolean) {
   await must(R(adm, "POST", "/v1/services", { id: s.ctService, departmentId: s.deptId, modality: "CT", code: "CT-HEAD", nameEn: "CT head", priceMinor: 120000 }), "service");
   await must(R(adm, "POST", "/v1/equipment", { id: s.ct, branchId: s.branchId, name: "CT 1", modalities: ["CT"], requiredQualification: "CT_OPERATOR", turnaroundMinutes: 10 }), "equipment");
   await must(R(A, "PUT", "/v1/config/entitlements", { value: ["radiology.access", "radiology.marketplace"], reason: "synthetic plan" }), "entitlements");
-  await must(R(adm, "PUT", "/v1/config/flags", { value: { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "E2E", "radiology.marketplace": "E2E", "radiology.inbound_inbox": "E2E" } }, reason: "private e2e" }), "flags");
+  await must(R(A, "PUT", "/v1/config/flags", { value: { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "E2E", "radiology.marketplace": "E2E", "radiology.inbound_inbox": "E2E" } }, reason: "private e2e" }), "flags");
   await must(R(adm, "PUT", "/v1/config/release_policy", { value: { releaseRequiresPayment: false, peerReviewRequired: false }, reason: "defaults" }), "policy");
   if (connected) for (const [level, lid] of [["organization", id], ["branch", s.branchId], ["department", s.deptId], ["service", s.ctService]]) await must(R(adm, "PUT", `/v1/marketplace/${level}/${lid}`, { enabled: true, reason: "connect" }), "switch");
   // S12: the radiologist's licence and syndicate registration, entered by one admin and verified by another (signing reads the register, not the token)
