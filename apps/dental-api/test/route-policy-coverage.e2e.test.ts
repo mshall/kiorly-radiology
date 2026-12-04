@@ -17,6 +17,8 @@ const PUBLIC: Record<string, string> = {
   "GET /healthz": "liveness", "GET /readyz": "readiness",
   "POST /v1/pay/callbacks": "WS5 Kiorly Pay product callback: signWebhook signature over the raw body (current or previous secret), each event applied once",
   "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
+  "GET /v1/auth/config": "what the sign-in page offers (Passport availability, test sign-in on or off); no personal data",
+  "POST /v1/auth/passport": "the Passport code exchange (mounted only when Passport sign-in is wired): the ID token is verified server-side and only invited staff get a session",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option), not mounted in production", "POST /v1/auth/dev-login": "development and simulated mode only, not mounted in production",
 };
 const fill = (path: string) => path.replace(/:[a-zA-Z]+/g, "x");
@@ -30,7 +32,7 @@ test("every route that needs a signed-in user refuses a request without a token;
     if (res.status !== 401) unexpected.push(`${key} answered ${res.status} without a token`);
   }
   assert.deepEqual(unexpected, []);
-  for (const k of Object.keys(PUBLIC)) if (!/dev-/.test(k)) assert.ok(routes().some((r) => `${r.method} ${r.path}` === k), `pinned public route ${k} no longer exists`);
+  for (const k of Object.keys(PUBLIC)) if (!/dev-|auth\/passport/.test(k)) assert.ok(routes().some((r) => `${r.method} ${r.path}` === k), `pinned public route ${k} no longer exists`);
 });
 
 test("a signed-in staff member with no permission gets 403 (or a request error), never data, on every route except the pinned signed-in-only ones", async () => {

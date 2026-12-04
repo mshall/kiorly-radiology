@@ -9,7 +9,7 @@ import { RawResponse } from "./pacs-integration.ts";
 import { requestStats } from "@kiorex/engines";
 
 const STATUS: Record<string, number> = {
-  UNAUTHENTICATED: 401, FORBIDDEN: 403, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
+  UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
@@ -33,7 +33,7 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; raw: string; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+export function buildServer(app: App, tokens: TokenService, opts: { staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const stats = opts.stats ?? new requestStats.ApiStats(); const AVAILABILITY = { name: "api-availability", target: 0.999 };
   const sloReport = () => ({ ...requestStats.availabilityReport(stats, AVAILABILITY), latency: stats.summary(() => true, 60) });
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
@@ -51,6 +51,15 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
   const B = (x: any, k: string) => x?.[k];
 
+  // Staff sign-in through Kiorex Passport (staff-signin.ts): what the sign-in page offers, the code exchange, and staff links for centre admins
+  add("GET", "/v1/auth/config", async () => (opts.staff ? opts.staff.config(!!opts.devLogin) : { passport: { enabled: false, reason: "NOT_CONFIGURED" }, devLogin: !!opts.devLogin }), false);
+  if (opts.staff) {
+    const st = opts.staff;
+    add("POST", "/v1/auth/passport", ({ body }) => st.signIn(body ?? {}), false);
+    add("GET", "/v1/staff", ({ p }) => st.list(p));
+    add("POST", "/v1/staff", ({ p, body }) => st.invite(p, body ?? {}));
+    add("POST", "/v1/staff/:id/revoke", ({ p, params }) => st.revoke(p, params[0]!));
+  }
   add("POST", "/v1/admin/organizations", ({ p, body }) => app.provisionOrganization(p, body));
   add("POST", "/v1/branches", ({ p, body }) => app.addBranch(p, body));
   add("POST", "/v1/departments", ({ p, body }) => app.addDepartment(p, body));
@@ -282,7 +291,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { metricsToken
       const code = e instanceof DomainError && e.code === "RATE_LIMITED" ? 429 : status(e);
       bump(`${Math.floor(code / 100)}xx`);
       // never leak internals; domain codes are safe, everything else is opaque
-      send(res, code, e instanceof TypeError ? { error: "INVALID_INPUT", message: "the request body does not have the expected shape" } : e instanceof DomainError ? { error: e.code, message: e.message, ...((e as any).blockers ? { blockers: (e as any).blockers } : {}) } : { error: "INTERNAL" });
+      send(res, code, e instanceof TypeError ? { error: "INVALID_INPUT", message: "the request body does not have the expected shape" } : e instanceof DomainError ? { error: e.code, message: e.message, ...((e as any).blockers ? { blockers: (e as any).blockers } : {}), ...((e as any).details ? (e as any).details : {}) } : { error: "INTERNAL" });
       if (code === 500) console.error(e);
     }
   });

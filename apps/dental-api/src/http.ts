@@ -10,7 +10,7 @@ import { GateError } from "./core.ts";
 import { requestStats } from "@kiorex/engines";
 
 const STATUS: Record<string, number> = { PAY_NOT_CONFIGURED: 503, METHOD_NOT_ALLOWED: 400, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, USE_KIORLY_PAY: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, NOT_READY: 503, AUDIT_CHAIN_BROKEN: 409, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409,
-  BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
+  BAD_REQUEST: 400, DEV_ROLE_UNKNOWN: 400, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, IDEMPOTENCY_KEY_REQUIRED: 400, UNAUTHENTICATED: 401, FORBIDDEN: 403, FEATURE_DISABLED: 403, CREDENTIAL_REQUIRED: 403, NOT_FOUND: 404,
   VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, BASE_NOT_SIGNED: 409, CANNOT_START: 409,
   DISINFECTION_REQUIRED: 409, PACK_NOT_RELEASED: 409, PACK_EXPIRED: 409, PACK_ALREADY_USED: 409, PACK_RECALLED: 409, CYCLE_MISMATCH: 409, NO_POLICY_CONFIGURED: 409, BI_ALREADY_RECORDED: 409,
   MARKETPLACE_CLOSED: 409, CONSENT_REQUIRED: 409, TEMPLATE_NOT_APPROVED: 409, LEGAL_REVIEW_REQUIRED: 409, ALLERGY_CHECK_REQUIRED: 409, CONTROLLED_NOT_PERMITTED: 422, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, OVERPAYMENT: 409, REFUND_TOO_LARGE: 409, HAS_RECEIPTS: 409, PRICE_MISSING: 409, COVERAGE_REQUIRED: 409, COVERAGE_EXPIRED: 409, NOT_LINKED: 403, LINK_CODE_INVALID: 400, ATTACHMENT_TOO_LARGE: 413, INTEGRATION_NOT_CONFIGURED: 501, GUARDIAN_REQUIRED: 409, CHAIR_UNAVAILABLE: 409, IDEMPOTENCY_KEY_REUSED: 409, NOT_A_BI_FAILURE: 409, ITEM_DONE: 409,
@@ -23,7 +23,7 @@ export interface RawReply { __raw: true; status?: number; headers: Record<string
 type Rec = Record<string, any>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; needsKey: boolean; big: boolean; h: (r: Req) => Promise<unknown> }
 
-export interface ServerOptions { devLogin?: boolean; webRoot?: string; corsOrigins?: string[]; metricsToken?: string; log?: (line: string) => void; metrics?: Metrics; ready?: () => Promise<boolean>; scrapeGauges?: () => Promise<Record<string, number>> }
+export interface ServerOptions { devLogin?: boolean; staff?: import("./staff-signin.ts").StaffSignIn; webRoot?: string; corsOrigins?: string[]; metricsToken?: string; log?: (line: string) => void; metrics?: Metrics; ready?: () => Promise<boolean>; scrapeGauges?: () => Promise<Record<string, number>> }
 /** The linked patient a service-plane call speaks for (nothing else from the body reaches the read operations). */
 const svcWho = (b: Rec | undefined) => ({ patientRef: b?.patientRef, kiorexUserRef: b?.kiorexUserRef });
 export function buildServer(app: App, tokens: TokenService, opts: ServerOptions = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
@@ -36,6 +36,15 @@ export function buildServer(app: App, tokens: TokenService, opts: ServerOptions 
 
   r("/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
   r("/v1/mobile/work-orders", ({ p }) => app.mobileWorkOrders(p));
+  // Staff sign-in through Kiorex Passport (staff-signin.ts): the sign-in page reads what is available; the code exchange answers a product session; admins manage staff links
+  add("GET", "/v1/auth/config", async () => (opts.staff ? opts.staff.config(!!opts.devLogin) : { passport: { enabled: false, reason: "NOT_CONFIGURED" }, devLogin: !!opts.devLogin }), { auth: false, read: true });
+  if (opts.staff) {
+    const st = opts.staff;
+    add("POST", "/v1/auth/passport", ({ body }) => st.signIn(body ?? {}), { auth: false, read: true });
+    r("/v1/staff", ({ p }) => st.list(p));
+    w("/v1/staff", ({ p, body }) => st.invite(p, body ?? {}));
+    w("/v1/staff/:id/revoke", ({ p, params }) => st.revoke(p, params[0]!));
+  }
   if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
     add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), { auth: false, read: true });
     add("POST", "/v1/auth/dev-login", ({ body }) => app.mobileDevLogin(String(body?.orgSlug ?? ""), String(body?.role ?? "")), { auth: false, read: true });

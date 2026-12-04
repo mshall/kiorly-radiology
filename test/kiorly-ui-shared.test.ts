@@ -6,8 +6,8 @@ import { readFileSync, existsSync } from "node:fs";
 
 const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url), den = (f: string) => new URL(`../apps/dental-web/public/${f}`, import.meta.url);
 
-test("kiorly-ui.css and theme.js are identical in both apps", () => {
-  for (const f of ["kiorly-ui.css", "theme.js"]) assert.equal(readFileSync(rad(f), "utf8"), readFileSync(den(f), "utf8"), `${f} differs between Radiology and Dental`);
+test("kiorly-ui.css, theme.js and passport-pkce.js are identical in both apps", () => {
+  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js"]) assert.equal(readFileSync(rad(f), "utf8"), readFileSync(den(f), "utf8"), `${f} differs between Radiology and Dental`);
 });
 
 test("light theme by default: the pages start light, theme.js applies dark only when it was chosen, no CSS follows the operating system", () => {
@@ -32,4 +32,11 @@ test("the dark theme is a neutral grey, not blue", () => {
 test("brand fonts are served locally with their licence", () => {
   for (const u of [rad, den]) for (const f of ["plus-jakarta-sans-400", "plus-jakarta-sans-600", "ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
   for (const u of [rad, den]) assert.ok(existsSync(u("fonts/OFL.txt")));
+});
+
+test("Passport sign-in in the browser: PKCE S256 with state and nonce; the code is only handed to the product API, never exchanged in the page", () => {
+  const js = readFileSync(rad("passport-pkce.js"), "utf8");
+  assert.match(js, /code_challenge_method: "S256"/); assert.match(js, /saved\.state !== p\.get\("state"\)/); assert.match(js, /nonce: nonce/);
+  assert.doesNotMatch(js, /token_endpoint|client_secret|localStorage/); // no exchange and nothing long-lived in the browser
+  for (const u of [rad, den]) assert.match(readFileSync(u("index.html"), "utf8"), /<script src="passport-pkce\.js"><\/script>/);
 });

@@ -19,6 +19,10 @@ test("configuration: every problem is listed at once, not only the first", () =>
   const m = problems({ RM_MODE: "production", KX_ENV: "prod" });
   for (const k of ["DATABASE_URL", "RM_TOKEN_SECRET", "RM_ATTESTATION_SECRET", "RM_IMAGE_SECRET", "RM_SECRETS_KEY", "RM_PUBLIC_BASE_URL", "NODE_ENV"]) assert.match(m, new RegExp(k), `lists ${k}`);
   assert.match(problems({ ...good(), RM_MODE: undefined }), /RM_MODE must be/);
+  // staff sign-in: the Passport issuer alone starts (partner API stays closed); partner clients need the issuer; production needs https
+  assert.equal(problems(good({ RM_PASSPORT_ISSUER: "https://account.kiorex.example" })), "");
+  assert.match(problems(good({ RM_PARTNER_CLIENT_IDS: "kiorex-platform-service" })), /RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER/);
+  assert.match(problems(good({ RM_PASSPORT_ISSUER: "http://account.kiorex.example" })), /must be https/);
 });
 
 test("configuration: weak or malformed production values are refused", () => {

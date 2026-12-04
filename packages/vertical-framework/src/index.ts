@@ -17,3 +17,4 @@ export * from "./comms-outbox-store.ts";
 export * from "./ledger.ts";
 export * from "./sql-outbox.ts";
 export * from "./online-pay.ts";
+export * from "./passport-signin.ts";

@@ -7,14 +7,28 @@ const FLAG_NEEDS = { "dental.enabled": "flag.enabled", "dental.imaging": "flag.i
 const reload = () => import("../main.js").then((m) => m.render());
 
 route("settings", async (main, [tab = "readiness"]) => {
-  const host = h("div", { class: "stack" }); const items = [["readiness", t("settings.readiness")], ["general", t("settings.general")], ["chairs", t("settings.chairs")], ["equipment", t("settings.equipment")], ["fees", t("settings.fees")], ["forms", t("settings.forms")], ["sterilization", t("settings.sterilization")], ["integrations", t("settings.integrations")], ["audit", t("settings.audit")]];
+  const host = h("div", { class: "stack" }); const items = [["readiness", t("settings.readiness")], ["staff", t("staff.tab")], ["general", t("settings.general")], ["chairs", t("settings.chairs")], ["equipment", t("settings.equipment")], ["fees", t("settings.fees")], ["forms", t("settings.forms")], ["sterilization", t("settings.sterilization")], ["integrations", t("settings.integrations")], ["audit", t("settings.audit")]];
   main.append(h("div", { class: "page-head" }, h("h1", {}, t("nav.settings"))), tabs(items, tab, (k) => { location.hash = `#/settings/${k}`; }), host);
-  await ({ readiness, general, chairs, equipment, fees, forms, sterilization, integrations, audit }[tab] ?? readiness)(host);
+  await ({ readiness, staff, general, chairs, equipment, fees, forms, sterilization, integrations, audit }[tab] ?? readiness)(host);
 });
 
 async function readiness(host) {
   const r = await get("/v1/onboarding"); const owners = { KIORLY: t("owner.kiorly"), ORG_ADMIN: t("owner.admin"), COUNSEL: t("owner.counsel"), FOUNDER: t("owner.founder"), INFECTION_CONTROL: t("owner.ic") };
   host.append(banner(r.ready ? t("ready.yes") : t("ready.no"), r.ready ? "ok" : "warn"), h("div", { class: "card" }, h("ol", { class: "stack" }, r.steps.map((s) => h("li", {}, h("div", { class: "row between" }, h("b", {}, t(`step.${s.key}`)), s.done ? badge(t("done"), "ok") : badge(`${t("owner")}: ${owners[s.owner]}`, "warn")), h("div", { class: "muted small" }, s.detail))))), h("p", { class: "hint" }, t("ready.hint")));
+}
+const STAFF_ROLES = ["dentist", "hygienist", "assistant", "frontdesk", "billing", "admin"];
+/** Staff sign-in through Kiorex Passport: invite by mobile number and role; the first Passport sign-in with that verified number links the person. */
+async function staff(host) {
+  const { staff: rows } = await get("/v1/staff");
+  const invite = async () => {
+    const v = await formDialog({ title: t("staff.invite"), intro: t("staff.inviteHint"), submitLabel: t("staff.invite"), fields: [{ name: "phone", label: t("staff.phone"), required: true, type: "tel", attrs: { autocomplete: "off", inputmode: "tel", dir: "ltr" } }, { name: "role", label: t("login.role"), type: "select", options: STAFF_ROLES.map((r) => [r, t(`role.${r}`)]), value: "dentist" }, { name: "displayName", label: t("staff.name") }] });
+    if (!v) return; try { await post("/v1/staff", v); toast(t("staff.invited"), "ok"); reload(); } catch (e) { toast(e.friendly, "bad"); }
+  };
+  const revoke = async (s) => { if (!(await confirmDialog({ title: t("staff.revoke"), text: t("staff.revokeText"), confirmLabel: t("staff.revoke"), tone: "bad" }))) return; try { await post(`/v1/staff/${s.id}/revoke`, {}); toast(t("staff.revoked"), "ok"); reload(); } catch (e) { toast(e.friendly, "bad"); } };
+  host.append(h("div", { class: "row between" }, h("h2", {}, t("staff.tab")), h("button", { class: "btn", onClick: invite }, t("staff.invite"))), banner(t("staff.how"), "info"),
+    table([{ label: t("staff.name"), render: (s) => s.displayName ?? "—" }, { label: t("staff.phone"), render: (s) => h("span", { dir: "ltr" }, s.phone ?? "—") }, { label: t("login.role"), render: (s) => t(`role.${s.role}`) },
+      { label: t("status"), render: (s) => badge(s.status === "ACTIVE" ? t("staff.active") : t("staff.pending"), s.status === "ACTIVE" ? "ok" : "warn") }, { label: t("staff.lastSignIn"), render: (s) => (s.lastSignInAt ? dt(s.lastSignInAt) : "—") },
+      { label: "", render: (s) => h("button", { class: "btn ghost sm", onClick: () => revoke(s) }, t("staff.revoke")) }], rows, { caption: t("staff.tab"), emptyNode: empty(t("staff.none"), t("staff.inviteHint")) }));
 }
 async function general(host) {
   const [{ config }, h1] = await Promise.all([get("/v1/config/effective"), get("/v1/config/dental/ORGANIZATION/history")]); const c = config;

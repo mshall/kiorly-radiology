@@ -32,7 +32,9 @@ export function loadRadiologyConfig(env: NodeJS.ProcessEnv): RadiologyConfig {
   if (mode === "production" && env.KIOREX_PAY_URL && !/^https:\/\//.test(env.KIOREX_PAY_URL)) problems.push("KIOREX_PAY_URL must be https in production");
   if (payVars.length === 3 && !env.KX_SECRET_PAY_CALLBACK) problems.push("Kiorly Pay needs KX_SECRET_PAY_CALLBACK to verify the gateway's callbacks (status comes only from them)");
   if (env.KX_SECRET_PAY_CALLBACK && env.KX_SECRET_PAY_CALLBACK.length < 32) problems.push("KX_SECRET_PAY_CALLBACK must be at least 32 characters");
-  if (env.RM_PASSPORT_ISSUER && !env.RM_PARTNER_CLIENT_IDS) problems.push("RM_PASSPORT_ISSUER needs RM_PARTNER_CLIENT_IDS (or neither: the partner API then answers 503)");
+  // RM_PASSPORT_ISSUER alone is valid since 4 Dec 2026: staff sign-in uses it; the partner API stays closed (503) until RM_PARTNER_CLIENT_IDS is set too
+  if (env.RM_PARTNER_CLIENT_IDS && !env.RM_PASSPORT_ISSUER) problems.push("RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER (the partner API trusts only that Passport)");
+  if (mode === "production" && env.RM_PASSPORT_ISSUER && !/^https:\/\//.test(env.RM_PASSPORT_ISSUER)) problems.push("RM_PASSPORT_ISSUER must be https in production");
   if (problems.length) throw new Error(`Kiorly Radiology refuses to start:\n - ${problems.join("\n - ")}`);
   return { mode: mode as RadiologyMode, kxEnv };
 }

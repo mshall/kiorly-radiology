@@ -162,6 +162,16 @@
     <div id="billout" class="tablewrap"></div>
   </section>
   <section id="admin" class="panel" hidden>
+    <div class="row"><h2 data-i="staffTitle">Staff</h2><span class="spacer"></span><button type="button" id="staffadd" class="btn primary" data-i="staffInvite">Invite staff member</button></div>
+    <p class="banner info" role="note" data-i="staffHow">Staff sign in with Kiorex Passport. Invite a mobile number and role here; access ends as soon as you remove it (an open session ends within one hour).</p>
+    <form id="staffform" class="card" hidden>
+      <label><span data-i="staffPhone">Mobile number</span><input name="phone" type="tel" inputmode="tel" autocomplete="off" dir="ltr" required></label>
+      <label><span data-i="loginRole">Role</span><select name="role"><option value="radiologist" data-i="roleRadiologist">Radiologist</option><option value="technician" data-i="roleTechnician">Technician</option><option value="reception" data-i="roleReception">Reception</option><option value="admin" data-i="roleAdmin">Administrator</option></select></label>
+      <label><span data-i="staffName">Name</span><input name="displayName" autocomplete="off"></label>
+      <p class="hint" data-i="staffInviteHint">Enter the mobile number the person uses for Kiorex Passport. They sign in with Passport and are linked the first time.</p>
+      <div class="row"><button type="submit" class="btn primary" data-i="staffInvite">Invite staff member</button><button type="button" id="staffcancel" class="btn ghost" data-i="cancel">Cancel</button></div>
+    </form>
+    <div id="stafflist" class="stack"></div>
     <h2 data-i="tplTitle">Report templates</h2>
     <p class="hint" data-i="tplAdminHint">Templates belong to your centre, are versioned and available in English and Arabic. They are starting points: the radiologist always edits and signs.</p>
     <div id="tpladmin" class="stack"></div>
@@ -270,6 +280,7 @@
 <dialog id="confirmdialog" aria-labelledby="cfh" aria-describedby="cfbody"><form method="dialog" class="stack"><h2 id="cfh">Are you sure?</h2><p id="cfbody"></p>
   <label id="cfreasonwrap" hidden><span id="cfreasonlabel">Reason (required)</span><textarea id="cfreason" rows="2" maxlength="300"></textarea></label><p id="cferr" class="err" role="alert"></p>
   <div class="row cf-actions"><button type="button" id="cfno" class="ghost">Keep it</button><button type="submit" id="cfok" class="danger">Confirm</button></div></form></dialog>
+<script src="passport-pkce.js"></script>
 <script src="app.js" type="module"></script>
 </body>
 </html>

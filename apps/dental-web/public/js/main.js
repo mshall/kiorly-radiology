@@ -50,21 +50,47 @@ async function showApp() {
   if (!location.hash) location.hash = "#/today"; await render();
 }
 
+function loginCard() {
+  const mark = $(".top .mark")?.cloneNode(true);
+  return h("section", { class: "login-card", "aria-labelledby": "login-h" },
+    h("div", { class: "brand" }, ...(mark ? [mark] : []), h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))),
+    h("h1", { id: "login-h" }, t("login.title")));
+}
+function loginFoot() {
+  const lb = h("button", { class: "btn ghost sm", lang: lang() === "ar" ? "en" : "ar", onClick: () => { setLang(lang() === "ar" ? "en" : "ar"); applyI18n(); showLogin(); } }, lang() === "ar" ? "English" : "العربية");
+  const tb = h("button", { class: "btn ghost sm", onClick: () => { toggleTheme(); } }, t("theme"));
+  return h("div", { class: "login-foot" }, h("span", {}, "© Kiorex"), h("div", { class: "row" }, tb, lb));
+}
+const friendly = (code) => { const k = `err.${code}`; const m = t(k); return m === k ? t("err.PASSPORT_ERROR") : m; };
+
+/** Return from Kiorex Passport: exchange the code (the API verifies the ID token); several practices: choose one with the signed ticket. */
+async function finishPassport(ret) {
+  $("#root").hidden = true; const box = clear($("#login")); box.hidden = false;
+  const card = loginCard(); const status = h("p", { class: "lead", role: "status" }, t("login.working")); card.append(status); box.append(card, loginFoot());
+  const fail = (code) => { status.replaceWith(h("p", { class: "banner bad", role: "alert" }, friendly(code)), h("button", { class: "btn block", onClick: () => showLogin() }, t("login.again"))); };
+  if (ret.error) return fail(ret.error);
+  const done = (r) => { session.set(r.token); location.replace(location.pathname + "#/today"); location.reload(); };
+  try { done(await api("POST", "/v1/auth/passport", ret.exchange)); }
+  catch (e) {
+    if (e.code !== "ORG_CHOICE_REQUIRED" || !e.body.orgs) return fail(e.code);
+    const list = h("div", { class: "stack" }, e.body.orgs.map((o) => h("button", { class: "btn secondary block", onClick: async () => { try { done(await api("POST", "/v1/auth/passport", { ticket: e.body.ticket, orgId: o.id })); } catch (er) { fail(er.code); } } }, o.name)));
+    status.replaceWith(h("p", { class: "lead" }, t("login.choose")), list);
+  }
+}
+
 async function showLogin() {
   $("#root").hidden = true; const box = clear($("#login")); box.hidden = false;
-  let orgs = []; let dev = true; try { orgs = (await api("GET", "/v1/auth/dev-orgs")).orgs; } catch { dev = false; }
+  let cfg = { passport: { enabled: false }, devLogin: false }; try { cfg = await api("GET", "/v1/auth/config"); } catch { /* API unreachable: Passport shows as unavailable */ }
+  let orgs = []; let dev = !!cfg.devLogin; if (dev) { try { orgs = (await api("GET", "/v1/auth/dev-orgs")).orgs; } catch { dev = false; } }
   const org = select(orgs.map((o) => [o.slug, o.name]), orgs[0]?.slug); const role = select([["dentist", t("role.dentist")], ["hygienist", t("role.hygienist")], ["assistant", t("role.assistant")], ["admin", t("role.admin")], ["frontdesk", t("role.frontdesk")], ["billing", t("role.billing")]]);
-  const mark = $(".top .mark")?.cloneNode(true);
-  const card = h("section", { class: "login-card", "aria-labelledby": "login-h" },
-    h("div", { class: "brand" }, ...(mark ? [mark] : []), h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))),
-    h("h1", { id: "login-h" }, t("login.title")), h("p", { class: "lead" }, t("login.lead")));
-  card.append(h("button", { class: "btn block", disabled: true, "aria-describedby": "passport-note" }, t("login.passport")), h("p", { class: "hint", id: "passport-note" }, t("login.passportNote")));
+  const card = loginCard(); card.append(h("p", { class: "lead" }, t("login.lead")));
+  const on = !!cfg.passport?.enabled;
+  const ppBtn = h("button", { class: "btn block", disabled: !on, "aria-describedby": "passport-note", onClick: async () => { ppBtn.disabled = true; try { await window.kiorlyPassport.start(cfg.passport, { lang: lang() }); } catch { ppBtn.disabled = false; toast(friendly("PASSPORT_UNAVAILABLE"), "bad"); } } }, t("login.passport"));
+  card.append(ppBtn, h("p", { class: "hint", id: "passport-note" }, on ? t("login.passportReady") : t("login.passportOff")));
   if (dev) card.append(h("div", { class: "login-divider" }, t("login.testTitle")), h("p", { class: "banner warn", role: "note" }, t("login.devOnly")),
     h("div", { class: "form" }, field(t("login.org"), org), field(t("login.role"), role),
       h("button", { class: "btn secondary block", onClick: async () => { try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: org.value, role: role.value }); session.set(r.token); location.reload(); } catch (e) { toast(e.friendly, "bad"); } } }, t("login.signIn"))));
-  const lb = h("button", { class: "btn ghost sm", lang: lang() === "ar" ? "en" : "ar", onClick: () => { setLang(lang() === "ar" ? "en" : "ar"); applyI18n(); showLogin(); } }, lang() === "ar" ? "English" : "العربية");
-  const tb = h("button", { class: "btn ghost sm", onClick: () => { toggleTheme(); } }, t("theme"));
-  box.append(card, h("div", { class: "login-foot" }, h("span", {}, "© Kiorex"), h("div", { class: "row" }, tb, lb)));
+  box.append(card, loginFoot());
 }
 
 theme(); initLang(); applyI18n();
@@ -75,4 +101,6 @@ $("#outBtn").addEventListener("click", () => { session.set(null); location.hash 
 $("#menuBtn").addEventListener("click", () => { const o = $("#nav").classList.toggle("open"); $("#menuBtn").setAttribute("aria-expanded", String(o)); });
 window.addEventListener("hashchange", () => { if (!$("#root").hidden) render(); });
 onAuthLost(() => { toast(t("sessionExpired"), "bad"); session.set(null); setTimeout(() => location.reload(), 1200); });
-if (tokenNow()) showApp().catch((e) => { clear($("#main")).append(errorState(e, () => location.reload())); $("#root").hidden = false; }); else showLogin();
+const ppReturn = window.kiorlyPassport?.pending();
+if (ppReturn) finishPassport(ppReturn);
+else if (tokenNow()) showApp().catch((e) => { clear($("#main")).append(errorState(e, () => location.reload())); $("#root").hidden = false; }); else showLogin();

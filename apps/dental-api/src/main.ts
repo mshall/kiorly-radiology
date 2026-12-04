@@ -1,5 +1,6 @@
 import type { ImagingPort } from "@kiorly/dental-domain";
 import { Db } from "./db.ts";
+import { staffSignIn } from "./staff-signin.ts";
 import { TokenService } from "./auth.ts";
 import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
@@ -40,6 +41,7 @@ if (cfg.auditSealMinutes) setInterval(() => { app.auditSealTick().then((r) => { 
 // E46: background retry of failed inbound events (consent revocations), off unless KD_INBOX_TICK=on; the inbox itself needs dental.marketplace and the service identity.
 if (cfg.inboxTick) setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 const server = buildServer(app, tokens, {
+  staff: staffSignIn(db, tokens, env),
   devLogin: env.NODE_ENV !== "production", corsOrigins: cfg.corsOrigins, ...(cfg.metricsToken ? { metricsToken: cfg.metricsToken } : {}),
   // ready = the database answers AND every migration in this image is applied
   log: (l) => console.log(l), ready: async () => (await db.readiness()).ready, scrapeGauges: gauges,

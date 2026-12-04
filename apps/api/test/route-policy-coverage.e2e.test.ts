@@ -6,9 +6,10 @@ import type { AddressInfo } from "node:net";
 import { buildSite, createWorld } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
+import { staffSignIn } from "../src/staff-signin.ts";
 
 let w: World; let srv: ReturnType<typeof buildServer>; let base: string; let S: Site;
-before(async () => { w = await createWorld(); srv = buildServer(w.app, w.tokens, { devLogin: true }); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`; S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rpc" }); });
+before(async () => { w = await createWorld(); srv = buildServer(w.app, w.tokens, { devLogin: true, staff: staffSignIn(w.db, w.tokens, {} as NodeJS.ProcessEnv) }); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", r)); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`; S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rpc" }); });
 after(async () => { await new Promise((r) => srv.close(r)); await w.close(); });
 
 /** Routes a signed-in user without any permission may call and get an answer for. Each is read-only and answers only about the caller. */
@@ -30,6 +31,8 @@ const PUBLIC: Record<string, string> = {
   "GET /partner/v1/patients/:ref/reports": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/patients/:ref/reports/:id": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /api/v1/webhooks/kiorex/communications": "ADR-101 hub status callback: HMAC signature over the raw body (current or previous secret), de-duplicated on the event id",
+  "GET /v1/auth/config": "what the sign-in page offers (Passport availability, test sign-in on or off); no personal data",
+  "POST /v1/auth/passport": "the Passport code exchange itself: the ID token is verified server-side and only invited staff get a session",
   "GET /v1/auth/dev-orgs": "development and simulated mode only (devLogin option)", "POST /v1/auth/dev-login": "development and simulated mode only (devLogin option)",
 };
 

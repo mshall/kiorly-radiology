@@ -644,6 +644,14 @@ Object.assign(T.en, {
   loginPassport: "Sign in with Kiorex Passport", loginPassportNote: "Passport sign-in is switched on when the Passport client is registered for this environment. Until then it is unavailable.",
   loginTest: "Test sign-in", loginDevOnly: "Development sign-in: shown only on test environments, never in production.", loginOrg: "Imaging centre", loginRole: "Role", loginSignIn: "Sign in (test)",
   loginToken: "Use an access token", roleRadiologist: "Radiologist", roleTechnician: "Technician", roleReception: "Reception", roleAdmin: "Administrator", loginFailed: "Sign-in failed. Try again.",
+  loginPassportOff: "Kiorex Passport is not connected on this environment yet.", loginPassportReady: "Use the Kiorex Passport account linked to your mobile number.", loginWorking: "Signing you in…",
+  loginChoose: "You work at more than one imaging centre. Choose one to continue.", loginAgain: "Try again",
+  ppNOT_STAFF: "This Kiorex Passport is not invited to any imaging centre. Ask your centre administrator to invite your mobile number.", ppCANCELLED: "Sign-in was cancelled.",
+  ppSTATE_MISMATCH: "The sign-in link expired or was opened in another tab. Please try again.", ppPASSPORT_ERROR: "Kiorex Passport could not complete the sign-in. Please try again.",
+  ppPASSPORT_UNAVAILABLE: "Kiorex Passport cannot be reached right now. Please try again shortly.", ppPASSPORT_NOT_CONFIGURED: "Kiorex Passport is not connected on this environment yet.",
+  staffTitle: "Staff", staffInvite: "Invite staff member", staffHow: "Staff sign in with Kiorex Passport. Invite a mobile number and role here; access ends as soon as you remove it (an open session ends within one hour).",
+  staffPhone: "Mobile number", staffName: "Name", staffInviteHint: "Enter the mobile number the person uses for Kiorex Passport. They sign in with Passport and are linked the first time.",
+  staffActive: "Signed in", staffPending: "Invited", staffRevoke: "Remove access", staffRevokeConfirm: "Remove this person's access to the centre?", staffNone: "No staff invited yet.", staffInvited: "Invitation saved. Ask the person to sign in with Kiorex Passport.", staffRevoked: "Access removed", cancel: "Cancel",
 });
 Object.assign(T.ar, {
   brandProduct: "للأشعة", byKiorex: "من كيوريكس", theme: "المظهر", themeDark: "التبديل إلى المظهر الداكن", themeLight: "التبديل إلى المظهر الفاتح", menu: "القائمة",
@@ -651,6 +659,14 @@ Object.assign(T.ar, {
   loginPassport: "الدخول عبر كيوريكس باسبورت", loginPassportNote: "يُفعَّل الدخول عبر الباسبورت عند تسجيل تطبيق الباسبورت لهذه البيئة. حتى ذلك الحين لا يتوفر.",
   loginTest: "دخول تجريبي", loginDevOnly: "دخول للتطوير: يظهر في بيئات الاختبار فقط، ولا يظهر في الإنتاج أبدًا.", loginOrg: "مركز الأشعة", loginRole: "الدور", loginSignIn: "دخول (تجريبي)",
   loginToken: "استخدام رمز دخول", roleRadiologist: "أخصائي أشعة", roleTechnician: "فني أشعة", roleReception: "الاستقبال", roleAdmin: "المسؤول", loginFailed: "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+  loginPassportOff: "لم يتم ربط كيوريكس باسبورت في هذه البيئة بعد.", loginPassportReady: "استخدم حساب كيوريكس باسبورت المرتبط برقم هاتفك المحمول.", loginWorking: "جارٍ تسجيل دخولك…",
+  loginChoose: "أنت تعمل في أكثر من مركز أشعة. اختر واحدًا للمتابعة.", loginAgain: "حاول مرة أخرى",
+  ppNOT_STAFF: "حساب كيوريكس باسبورت هذا غير مدعو إلى أي مركز أشعة. اطلب من مسؤول المركز دعوة رقم هاتفك.", ppCANCELLED: "تم إلغاء تسجيل الدخول.",
+  ppSTATE_MISMATCH: "انتهت صلاحية رابط الدخول أو فُتح في تبويب آخر. حاول مرة أخرى.", ppPASSPORT_ERROR: "تعذّر على كيوريكس باسبورت إتمام الدخول. حاول مرة أخرى.",
+  ppPASSPORT_UNAVAILABLE: "تعذّر الوصول إلى كيوريكس باسبورت الآن. حاول بعد قليل.", ppPASSPORT_NOT_CONFIGURED: "لم يتم ربط كيوريكس باسبورت في هذه البيئة بعد.",
+  staffTitle: "الفريق", staffInvite: "دعوة عضو في الفريق", staffHow: "يسجّل الفريق الدخول عبر كيوريكس باسبورت. ادعُ رقم الهاتف والدور هنا؛ ينتهي الوصول فور إزالته (وتنتهي الجلسة المفتوحة خلال ساعة).",
+  staffPhone: "رقم الهاتف المحمول", staffName: "الاسم", staffInviteHint: "أدخل رقم الهاتف المحمول الذي يستخدمه الشخص في كيوريكس باسبورت. يسجّل الدخول عبر باسبورت ويُربط في أول مرة.",
+  staffActive: "سجّل الدخول", staffPending: "مدعو", staffRevoke: "إزالة الوصول", staffRevokeConfirm: "إزالة وصول هذا الشخص إلى المركز؟", staffNone: "لم تتم دعوة أحد بعد.", staffInvited: "تم حفظ الدعوة. اطلب من الشخص تسجيل الدخول عبر كيوريكس باسبورت.", staffRevoked: "تمت إزالة الوصول", cancel: "إلغاء",
 });
 let lang = "en", token = "";
 try { const l = localStorage.getItem("rm_lang"); if (l === "ar" || l === "en") lang = l; } catch { /* storage may be blocked */ }
@@ -688,21 +704,67 @@ $("#themebtn").addEventListener("click", toggleTheme); $("#logintheme").addEvent
 const nav = $("#sidenav"), menuBtn = $("#menubtn");
 menuBtn.addEventListener("click", () => { const o = nav.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", String(o)); });
 // Sign-in page until there is a session; the app after
-const sessionUi = () => { $("#login").hidden = !!token; $("#app").hidden = !token; $("#signout").hidden = !token; if (!token) void loadDevLogin(); };
-async function loadDevLogin() { // test environments only: the API answers 404 in production
+let authCfg = { passport: { enabled: false }, devLogin: false };
+const sessionUi = () => { $("#login").hidden = !!token; $("#app").hidden = !token; $("#signout").hidden = !token; if (!token) void loadLogin(); };
+const keepToken = (t) => { token = t; try { sessionStorage.setItem("rm_token", token); } catch { /* optional */ } };
+async function loadLogin() { // what this environment offers: Kiorex Passport, and the test sign-in on test environments only
+  try { const r = await fetch("/v1/auth/config"); if (r.ok) authCfg = await r.json(); } catch { /* API unreachable: Passport shows as unavailable */ }
+  const on = !!authCfg.passport?.enabled; $("#ppbtn").disabled = !on; $("#ppnote").dataset.i = on ? "loginPassportReady" : "loginPassportOff"; $("#ppnote").textContent = T[lang][$("#ppnote").dataset.i];
+  $("#authbox").hidden = !authCfg.devLogin;
+  if (!authCfg.devLogin) return;
   try { const r = await fetch("/v1/auth/dev-orgs"); if (!r.ok) return; const { orgs } = await r.json(); if (!orgs?.length) return;
     $("#devorg").replaceChildren(...orgs.map((o) => Object.assign(document.createElement("option"), { value: o.slug, textContent: o.name }))); $("#devlogin").hidden = false; } catch { /* no test sign-in here */ }
 }
+$("#ppbtn").addEventListener("click", async () => { $("#ppbtn").disabled = true; try { await window.kiorlyPassport.start(authCfg.passport, { lang }); } catch { $("#ppbtn").disabled = false; note(T[lang].ppPASSPORT_UNAVAILABLE, true); } });
+const ppText = (code) => T[lang][`pp${code}`] ?? T[lang].ppPASSPORT_ERROR;
+/** Return from Kiorex Passport: the API exchanges the code and verifies the ID token; several centres: choose one with the signed ticket. */
+async function finishPassport(ret) {
+  $("#login").hidden = false; $("#app").hidden = true;
+  const card = $("#login .login-card"); for (const n of card.querySelectorAll(":scope > :not(.brand):not(h1)")) n.hidden = true;
+  const box = document.createElement("div"); box.className = "stack"; box.setAttribute("role", "status"); box.textContent = T[lang].loginWorking; card.append(box);
+  const fail = (code) => { const p = Object.assign(document.createElement("p"), { className: "banner bad", textContent: ppText(code) }); p.setAttribute("role", "alert");
+    const again = Object.assign(document.createElement("button"), { type: "button", className: "btn primary block", textContent: T[lang].loginAgain }); again.addEventListener("click", () => location.reload()); box.replaceChildren(p, again); };
+  if (ret.error) return fail(ret.error);
+  const done = (r) => { keepToken(r.token); location.reload(); };
+  try { done(await api("POST", "/v1/auth/passport", ret.exchange)); }
+  catch (e) {
+    if (e.data?.error !== "ORG_CHOICE_REQUIRED" || !e.data.orgs) return fail(e.data?.error ?? "PASSPORT_ERROR");
+    const lead = Object.assign(document.createElement("p"), { className: "lead", textContent: T[lang].loginChoose });
+    box.replaceChildren(lead, ...e.data.orgs.map((o) => { const b = Object.assign(document.createElement("button"), { type: "button", className: "btn secondary block", textContent: o.name });
+      b.addEventListener("click", async () => { try { done(await api("POST", "/v1/auth/passport", { ticket: e.data.ticket, orgId: o.id })); } catch (er) { fail(er.data?.error ?? "PASSPORT_ERROR"); } }); return b; }));
+  }
+}
 $("#devgo").addEventListener("click", async () => {
-  try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: $("#devorg").value, role: $("#devrole").value }); token = r.token; try { sessionStorage.setItem("rm_token", token); } catch { /* optional */ } sessionUi(); void ris?.refresh.overview(); }
+  try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: $("#devorg").value, role: $("#devrole").value }); keepToken(r.token); sessionUi(); void ris?.refresh.overview(); }
   catch { note(T[lang].loginFailed, true); }
 });
+// Staff (centre administrators): invite by mobile number and role, list, remove access
+async function loadStaff() {
+  const list = $("#stafflist"); let rows = [];
+  try { rows = (await api("GET", "/v1/staff")).staff; } catch (e) { list.textContent = errText(e); return; }
+  if (!rows.length) { list.replaceChildren(Object.assign(document.createElement("p"), { className: "hint", textContent: T[lang].staffNone })); return; }
+  list.replaceChildren(...rows.map((s) => {
+    const row = document.createElement("div"); row.className = "item cand";
+    const who = document.createElement("strong"); who.textContent = s.displayName ?? "—";
+    const ph = Object.assign(document.createElement("span"), { className: "mono", textContent: s.phone ?? "" }); ph.dir = "ltr";
+    const role = Object.assign(document.createElement("span"), { textContent: T[lang][`role${s.role[0].toUpperCase()}${s.role.slice(1)}`] ?? s.role });
+    const st = Object.assign(document.createElement("span"), { className: `badge ${s.status === "ACTIVE" ? "ok" : "warn"}`, textContent: s.status === "ACTIVE" ? T[lang].staffActive : T[lang].staffPending });
+    const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn ghost sm go", textContent: T[lang].staffRevoke });
+    rm.addEventListener("click", async () => { if (!confirm(T[lang].staffRevokeConfirm)) return; try { await api("POST", `/v1/staff/${encodeURIComponent(s.id)}/revoke`, {}); note(T[lang].staffRevoked); void loadStaff(); } catch (e) { note(errText(e), true); } });
+    row.append(who, ph, role, st, rm); return row;
+  }));
+}
+$("#staffadd").addEventListener("click", () => { $("#staffform").hidden = false; $("#staffform [name=phone]").focus(); });
+$("#staffcancel").addEventListener("click", () => { $("#staffform").hidden = true; });
+$("#staffform").addEventListener("submit", async (ev) => { ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target));
+  try { await api("POST", "/v1/staff", { phone: f.phone, role: f.role, ...(f.displayName ? { displayName: f.displayName } : {}) }); ev.target.reset(); ev.target.hidden = true; note(T[lang].staffInvited); void loadStaff(); } catch (e) { note(errText(e), true); } });
 $("#signout").addEventListener("click", () => { token = ""; try { sessionStorage.removeItem("rm_token"); } catch {} location.hash = ""; location.reload(); });
 $("#save").addEventListener("click", () => { token = $("#token").value.trim(); try { sessionStorage.setItem("rm_token", token); } catch {} $("#token").value = ""; $("#who").textContent = token ? T[lang].ready : ""; sessionUi(); void ris?.refresh.overview(); });
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => {
   nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false");
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
   void ris?.refresh[tab.dataset.tab]?.();
+  if (tab.dataset.tab === "admin") void loadStaff();
 });
 const forms = {
   booking: (f) => api("POST", "/v1/bookings", { serviceId: f.serviceId, patientKey: f.patientKey, equipmentId: f.equipmentId, start: iso(f.start), end: iso(f.end), ...(f.referralId ? { referralId: f.referralId } : {}) }, { "idempotency-key": crypto.randomUUID() }),
@@ -804,4 +866,5 @@ ris = initRis({ api, tr, errText, el, $, getLang: () => lang, T, show, onSignedO
 initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang, confirm: (o) => confirmAction(tr, o) });
 wireTabs((t) => t.click());
 document.addEventListener("kx-lang", () => { const sel = document.querySelector("[data-tab][aria-selected=true]"); void ris?.refresh[sel?.dataset.tab]?.(); });
-applyLang(); sessionUi(); if (token) { $("#who").textContent = T[lang].ready; const sel = document.querySelector("[data-tab][aria-selected=true]"); if (sel?.dataset.tab === "overview") void ris.refresh.overview(); }
+const ppReturn = window.kiorlyPassport?.pending();
+applyLang(); if (ppReturn) void finishPassport(ppReturn); else sessionUi(); if (token && !ppReturn) { $("#who").textContent = T[lang].ready; const sel = document.querySelector("[data-tab][aria-selected=true]"); if (sel?.dataset.tab === "overview") void ris.refresh.overview(); }

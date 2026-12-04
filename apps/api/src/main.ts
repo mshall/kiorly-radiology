@@ -5,6 +5,7 @@ import { pgSecretStore } from "./secret-store.ts";
 import type { DriveRuntime } from "./deps.ts";
 import { Db } from "./db.ts";
 import { TokenService } from "./auth.ts";
+import { staffSignIn } from "./staff-signin.ts";
 import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import { identityFeatureEnabled } from "./patient-identity.ts";
@@ -81,7 +82,7 @@ if (env.RM_KIOREX_WEBHOOK_URL && env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIO
 }
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
-buildServer(app, tokens, { metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
+buildServer(app, tokens, { staff: staffSignIn(db, tokens, env), metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
 
 /** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {
