@@ -68,6 +68,12 @@
     <p id="ovstatus" class="hint" role="status"></p>
     <div id="ovcards" class="cards"></div>
     <h3 data-i="ovAttention">Needs attention</h3><ul id="ovattn" class="list"></ul>
+    <div id="anblock" class="stack" hidden>
+      <div class="row"><h3 data-i="anTitle">Management analytics</h3><span class="spacer"></span><label class="inline"><span data-i="anBy">Group by</span><select id="anby"><option value="branchRef" data-i="anByBranch">Branch</option><option value="resourceRef" data-i="anByMachine">Machine</option><option value="providerRef" data-i="anByRadiologist">Radiologist</option><option value="day" data-i="anByDay">Day</option></select></label><button type="button" id="anrun" class="btn" data-i="anRun">Show</button><button type="button" id="ancsv" class="btn ghost" data-i="anCsv">Download CSV</button></div>
+      <p class="hint" data-i="anHint">Each figure shows what it counts and out of what. Without a denominator it shows no data, not zero.</p>
+      <div id="ankpis" class="stack" aria-live="polite"></div>
+      <h3 data-i="tatTitle">Report turnaround</h3><div id="antat" class="stack" aria-live="polite"></div>
+    </div>
   </section>
   <section id="reception" class="panel" hidden>
     <div class="row"><h2 data-i="bkTitle">Bookings</h2><span class="spacer"></span>

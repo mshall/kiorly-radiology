@@ -158,6 +158,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/billing/charges/:id/void", ({ p, params, body }) => app.voidCharge(p, params[0]!, String(body?.reason ?? "")));
   add("POST", "/v1/billing/invoices", ({ p, body }) => app.issueInvoice(p, String(body?.bookingId ?? "")));
   add("GET", "/v1/billing/invoices", ({ p }) => app.listInvoices(p));
+  // S09 / R10 analytics (KVF reporting definitions; numerator and denominator on every KPI)
+  add("GET", "/v1/analytics/kpis", ({ p, query }) => app.analyticsKpis(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }));
+  add("GET", "/v1/analytics/kpis.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="kpis.csv"' }, Buffer.from(await app.analyticsCsv(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }))));
+  add("GET", "/v1/analytics/turnaround", ({ p, query }) => app.turnaround(p, { from: query.get("from") ?? "", to: query.get("to") ?? "" }));
   add("GET", "/v1/billing/export", async ({ p }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="charges.csv"' }, Buffer.from(await app.exportChargesCsv(p))));
   add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
   add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));

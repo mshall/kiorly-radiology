@@ -767,6 +767,7 @@ for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener(
   nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false");
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
   void ris?.refresh[tab.dataset.tab]?.();
+  if (tab.dataset.tab === "overview") void quality.loadAnalytics();
   if (tab.dataset.tab === "admin") { void loadStaff(); void quality.loadCredentials(); void quality.loadFollowups(); }
 });
 const forms = {
@@ -946,6 +947,74 @@ Object.assign(T.ar, {
   e_STRUCTURED_MODALITY_MISMATCH: "نظام الترميز هذا لا يُستخدم لهذا الجهاز.",
   e_CREDENTIAL_NOT_VERIFIABLE: "لا يمكن التحقق من هذا الاعتماد (منتهٍ أو خاص بك).",
 });
+Object.assign(T.en, {
+  anTitle: "Management analytics",
+  anBy: "Group by",
+  anByBranch: "Branch",
+  anByMachine: "Machine",
+  anByRadiologist: "Radiologist",
+  anByDay: "Day",
+  anRun: "Show",
+  anCsv: "Download CSV",
+  anHint: "Each figure shows what it counts and out of what. Without a denominator it shows no data, not zero.",
+  anKpi: "Measure",
+  anGroup: "Group",
+  anValue: "Value",
+  anOf: "Count / out of",
+  anNoData: "No data",
+  anNoCapacity: "Utilisation needs your centre's opening minutes per machine and day (Advanced configuration: capacity).",
+  tatTitle: "Report turnaround",
+  anPriority: "Priority",
+  anSigned: "Signed",
+  anMedian: "Median minutes",
+  anTarget: "Target minutes",
+  anOver: "Over target",
+  anLate: "{n} open examinations are past their turnaround target.",
+  anNoTargets: "Set your centre's turnaround targets to compare (Advanced configuration: tat_targets).",
+  kpi_utilisation: "Utilisation %",
+  kpi_no_show_rate: "No-show rate %",
+  kpi_cancellation_rate: "Cancellation rate %",
+  kpi_revenue_per_provider: "Charges per radiologist",
+  kpi_collection_rate: "Collection rate %",
+  kpi_average_wait: "Average wait (minutes)",
+  pri_STAT: "STAT",
+  pri_URGENT: "Urgent",
+  pri_ROUTINE: "Routine",
+});
+Object.assign(T.ar, {
+  anTitle: "تحليلات الإدارة",
+  anBy: "التجميع حسب",
+  anByBranch: "الفرع",
+  anByMachine: "الجهاز",
+  anByRadiologist: "أخصائي الأشعة",
+  anByDay: "اليوم",
+  anRun: "عرض",
+  anCsv: "تنزيل CSV",
+  anHint: "يوضح كل رقم ما يعدّه ومن أي إجمالي. إن لم يوجد إجمالي يظهر «لا بيانات» وليس صفرًا.",
+  anKpi: "المقياس",
+  anGroup: "المجموعة",
+  anValue: "القيمة",
+  anOf: "العدد / من إجمالي",
+  anNoData: "لا بيانات",
+  anNoCapacity: "يحتاج معدل الاستخدام إلى دقائق عمل مركزك لكل جهاز في اليوم (الإعدادات المتقدمة: capacity).",
+  tatTitle: "زمن إنجاز التقارير",
+  anPriority: "الأولوية",
+  anSigned: "موقَّعة",
+  anMedian: "الوسيط بالدقائق",
+  anTarget: "الهدف بالدقائق",
+  anOver: "تجاوزت الهدف",
+  anLate: "{n} فحوص مفتوحة تجاوزت هدف زمن الإنجاز.",
+  anNoTargets: "حدِّد أهداف زمن الإنجاز لمركزك للمقارنة (الإعدادات المتقدمة: tat_targets).",
+  kpi_utilisation: "معدل الاستخدام %",
+  kpi_no_show_rate: "نسبة عدم الحضور %",
+  kpi_cancellation_rate: "نسبة الإلغاء %",
+  kpi_revenue_per_provider: "الرسوم لكل أخصائي",
+  kpi_collection_rate: "نسبة التحصيل %",
+  kpi_average_wait: "متوسط الانتظار (دقائق)",
+  pri_STAT: "فوري",
+  pri_URGENT: "عاجل",
+  pri_ROUTINE: "اعتيادي",
+});
 const tr = (k) => T[lang][k] ?? k;
 const errText = (e) => T[lang]["e_" + (e.data?.error ?? "")] ?? `${T[lang].error}: ${e.data?.error ?? e.message}`;
 const ptForm = $("#ptform"), ppForm = $("#ppform"), ptStatus = $("#ptstatus"), ppStatus = $("#ppstatus"), ppResult = $("#ppresult"), ptMatches = $("#ptmatches");
@@ -1033,7 +1102,7 @@ if ("BarcodeDetector" in window) {
   });
 }
 initSchedule({ api, tr, errText, el, $, getLang: () => lang });
-const quality = initQuality({ api, tr, errText, el, $, toast: note });
+const quality = initQuality({ api, tr, errText, el, $, toast: note, getToken: () => token });
 ris = initRis({ api, tr, errText, el, $, getLang: () => lang, T, show, quality, onSignedOut: () => { token = ""; sessionUi(); } });
 initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang, confirm: (o) => confirmAction(tr, o) });
 wireTabs((t) => t.click());

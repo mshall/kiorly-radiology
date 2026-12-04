@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -104,6 +104,12 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "capacity") {
+      // S09: opening minutes per machine and day (utilisation denominator); without it utilisation is "no data"
+      if (!Number.isInteger(v?.minutesPerEquipmentPerDay) || (v.minutesPerEquipmentPerDay as number) < 30 || (v.minutesPerEquipmentPerDay as number) > 1440) throw new DomainError("INVALID_CONFIG", "minutesPerEquipmentPerDay must be 30 to 1440");
+    } else if (key === "tat_targets") {
+      // R10: report turnaround targets in minutes per priority (the centre's own)
+      for (const [k, m] of Object.entries(v ?? {})) if (!["STAT", "URGENT", "ROUTINE"].includes(k) || !Number.isInteger(m) || (m as number) < 5 || (m as number) > 60 * 24 * 30) throw new DomainError("INVALID_CONFIG", "targets: STAT, URGENT, ROUTINE in minutes (5 to 43200)");
     } else if (key === "booking_deposit") {
       // S01: the deposit a held online booking records as due (never charged here; live payments stay under radiology.kiorly_pay)
       const k = v?.kind;

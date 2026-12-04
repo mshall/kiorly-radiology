@@ -6,7 +6,7 @@ export const SCHEME_CATEGORIES = {
 };
 const LATERAL = new Set(["BIRADS", "TIRADS"]);
 
-export function initQuality({ api, tr, errText, el, $, toast }) {
+export function initQuality({ api, tr, errText, el, $, toast, getToken }) {
   const fail = (e) => toast(errText(e), true);
   const date = (v) => (v ? String(v).slice(0, 10) : "—");
 
@@ -103,5 +103,31 @@ export function initQuality({ api, tr, errText, el, $, toast }) {
     }));
   }
 
-  return { setStructured, structuredOf, fillCategories, loadPriors, contrastFields, loadCredentials, loadFollowups };
+  // ---------------------------------------------------------------- analytics and turnaround (overview, administrators)
+  const range = () => ({ from: $("#ovfrom")?.value, to: $("#ovto")?.value });
+  const num = (v) => (v === null || v === undefined ? tr("anNoData") : String(v));
+  async function loadAnalytics() {
+    const block = $("#anblock"); if (!block) return; const { from, to } = range(); if (!from || !to) return;
+    const by = $("#anby").value;
+    let k; try { k = await api("GET", `/v1/analytics/kpis?from=${from}&to=${to}&by=${encodeURIComponent(by)}`); block.hidden = false; } catch { block.hidden = true; return; }
+    const table = el("table"); const head = el("tr"); for (const h of ["anKpi", "anGroup", "anValue", "anOf"]) head.append(el("th", tr(h))); table.append(head);
+    for (const x of k.kpis) { const tr2 = el("tr"); tr2.append(el("td", tr(`kpi_${x.id}`)), el("td", x.group), el("td", num(x.value)), el("td", `${x.numerator} / ${x.denominator}`)); table.append(tr2); }
+    const box = $("#ankpis"); box.replaceChildren(table); if (!k.capacityConfigured) box.append(el("p", tr("anNoCapacity"), "hint"));
+    try {
+      const t = await api("GET", `/v1/analytics/turnaround?from=${from}&to=${to}`); const tt = el("table"); const th = el("tr"); for (const h of ["modality", "anPriority", "anSigned", "anMedian", "anTarget", "anOver"]) th.append(el("th", tr(h))); tt.append(th);
+      for (const g of t.byModalityPriority) { const r = el("tr"); r.append(el("td", g.modality), el("td", tr(`pri_${g.priority}`)), el("td", String(g.signed)), el("td", num(g.medianMinutes)), el("td", num(g.targetMinutes)), el("td", String(g.overTarget))); tt.append(r); }
+      const late = el("p", tr("anLate").replace("{n}", String(t.openPastTarget.length)), t.openPastTarget.length ? "banner warn" : "hint");
+      $("#antat").replaceChildren(tt, late, ...(t.targetsConfigured ? [] : [el("p", tr("anNoTargets"), "hint")]));
+    } catch (e) { $("#antat").replaceChildren(el("p", errText(e), "hint")); }
+  }
+  $("#anrun")?.addEventListener("click", () => void loadAnalytics());
+  $("#ancsv")?.addEventListener("click", async () => {
+    const { from, to } = range(); if (!from || !to) return;
+    try { const res = await fetch(`/v1/analytics/kpis.csv?from=${from}&to=${to}&by=${encodeURIComponent($("#anby").value)}`, { headers: { authorization: `Bearer ${getToken()}` } });
+      if (!res.ok) throw Object.assign(new Error(String(res.status)), { data: await res.json().catch(() => ({})) }); const csv = await res.text();
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv" })); const a = el("a"); a.href = url; a.download = `kpis-${from}-${to}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000); }
+    catch (e) { fail(e); }
+  });
+
+  return { setStructured, structuredOf, fillCategories, loadPriors, contrastFields, loadCredentials, loadFollowups, loadAnalytics };
 }
