@@ -92,6 +92,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/mode", ({ p, body }) => app.operatingMode(p, body));
   add("PUT", "/v1/branches/:id/licences", ({ p, params, body }) => app.setBranchLicences(p, params[0]!, body ?? {}));
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
+  // Mode B: Connect to Kiorex (shared ADR-040 intake; kind RADIOLOGY)
+  add("GET", "/v1/kiorex-connect", ({ p }) => app.kiorexConnectGet(p));
+  add("POST", "/v1/kiorex-connect/terms", ({ p, body }) => app.kiorexConnectAcceptTerms(p, String(body?.version ?? "")));
+  add("PUT", "/v1/kiorex-connect/payout", ({ p, body }) => app.kiorexConnectSetPayout(p, body?.label));
+  add("POST", "/v1/kiorex-connect/request", ({ p, body }) => app.kiorexConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));
   add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients/identity/passport/redeem", ({ p, body }) => app.passportRedeem(p, String(body?.token ?? ""), body?.requestedFields));
   add("GET", "/v1/patients/identity/passport/approvals/:id", ({ p, params }) => app.passportApproval(p, decodeURIComponent(params[0]!)));

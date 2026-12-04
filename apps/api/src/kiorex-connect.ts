@@ -1,0 +1,213 @@
+/**
+ * Mode B: standalone Radiology asks to join the Kiorex marketplace (ADR-040).
+ * Intake signing is `@kiorex/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
+ * State lives in config_versions key `kiorex_connect` (versioned, audited).
+ */
+import { createHash, createHmac, randomBytes } from "node:crypto";
+import { INTAKE_PATH, enrolmentIdOf, newIntakeNonce, signIntakeRequest } from "@kiorex/contracts";
+import { providerOnboarding } from "@kiorex/engines";
+import { DomainError } from "@kiorly/radiology-domain";
+import type { Principal } from "./auth.ts";
+import { requirePermission } from "./auth.ts";
+import { audit } from "./db.ts";
+import type { Deps } from "./deps.ts";
+import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorex-connect.logic.ts";
+
+function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus; termsAccepted: boolean }) {
+  const pack = providerOnboarding.EGYPT_POLICY_PACK_V1;
+  const marketplaceIntent = ["REQUESTED", "CHANGES_REQUESTED", "APPROVED", "PAUSED"].includes(input.status);
+  const operatingMode: providerOnboarding.OperatingMode = marketplaceIntent ? "KIOREX_MARKETPLACE" : "KIORLY_STANDALONE";
+  const organizationType: providerOnboarding.OrganizationType = "SINGLE_BRANCH";
+  const req = providerOnboarding.requirementsFor(pack, { verticals: ["RADIOLOGY"], organizationType, operatingMode });
+  const draft = providerOnboarding.seedRequiredTasks({
+    applicationId: "radiology-connect", countryCode: (input.market ?? "EG").toUpperCase().slice(0, 2) || "EG",
+    verticals: ["RADIOLOGY"], organizationType, operatingMode, status: "CONFIGURATION_IN_PROGRESS", verificationMode: "FIXTURE",
+    tasks: {}, riskSignals: [], agreementsSigned: input.termsAccepted, subscriptionReady: true, payReady: false,
+    workspaceProvisioned: true, marketplaceEligible: marketplaceIntent, policyVersion: pack.version,
+  }, pack);
+  const risk = providerOnboarding.assessRisk(draft, pack);
+  return {
+    policyVersion: pack.version, countryCode: pack.countryCode, vertical: "RADIOLOGY" as const, operatingMode, organizationType,
+    documents: req.documents.map((d) => ({ key: d.key, kind: d.kind, required: d.required })),
+    credentials: req.credentials.map((c) => ({ key: c.key, kind: c.kind, required: c.required, ...(c.registry ? { registry: c.registry } : {}) })),
+    activationGates: providerOnboarding.activationGates(draft, risk), risk,
+    straightThroughEligible: providerOnboarding.straightThroughEligible(draft, pack), productionVerificationRequired: true as const, governmentRegistryIntegration: "AWAITING_HUMAN_CONFIRMATION" as const,
+  };
+}
+
+const KEY = "kiorex_connect";
+const TERMS = "2026-12";
+type Doc = {
+  status: ConnectStatus;
+  terms?: { at: string; userId: string; version: string };
+  payoutLabel?: string;
+  request?: { id: string; submittedAt: string; clientKey: string };
+  intakeKeyEnc?: string;
+  kiorex?: { status: string; at: string };
+  contactEmail?: string;
+};
+
+const kek = () => process.env.INTEGRATION_KEK ?? "dev-kek-change-me-dev-kek-change-me!";
+const seal = (s: string) => {
+  const k = createHash("sha256").update(kek()).digest();
+  const iv = randomBytes(12);
+  // lightweight seal for local/dev: HMAC of value under KEK (not for high-value secrets in prod — use secret-store)
+  const tag = createHmac("sha256", k).update(s).digest("base64url");
+  return `v1.${iv.toString("base64url")}.${Buffer.from(s, "utf8").toString("base64url")}.${tag}`;
+};
+const unseal = (enc: string): string | undefined => {
+  const p = enc.split(".");
+  if (p.length !== 4 || p[0] !== "v1") return undefined;
+  const s = Buffer.from(p[2]!, "base64url").toString("utf8");
+  const k = createHash("sha256").update(kek()).digest();
+  const tag = createHmac("sha256", k).update(s).digest("base64url");
+  return tag === p[3] ? s : undefined;
+};
+const isEnrolment = (code: unknown): code is string => typeof code === "string" && !!enrolmentIdOf(code);
+const kiorexHost = () => (process.env.KIOREX_BASE_URL ?? process.env.KIOREX_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhost:${process.env.PORT ?? "3300"}`).replace(/\/+$/, "");
+const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorex-connect-status:${orgId}`).digest("base64url");
+const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
+const newSecret = () => randomBytes(32).toString("base64url");
+
+export function kiorexConnectApi(d: Deps) {
+  const { db } = d;
+
+  async function loadDoc(orgId: string): Promise<Doc> {
+    const r = await db.tenant(orgId, (c) => c.query("select value from config_versions where org_id=$1 and key=$2 order by version desc limit 1", [orgId, KEY]));
+    return (r.rows[0]?.value as Doc | undefined) ?? { status: "STANDALONE" };
+  }
+  async function saveDoc(p: Principal, next: Doc) {
+    await db.tenant(p.orgId, async (c) => {
+      const cur = await c.query("select coalesce(max(version),0) v from config_versions where org_id=$1 and key=$2", [p.orgId, KEY]);
+      const version = (cur.rows[0].v as number) + 1;
+      await c.query("insert into config_versions(org_id,key,version,value,created_by,reason) values($1,$2,$3,$4,$5,$6)", [p.orgId, KEY, version, JSON.stringify(next), p.userId, "kiorex_connect"]);
+      await audit(c, p.orgId, p.userId, "KIOREX_CONNECT_STATE", "config", KEY, { status: next.status, requestId: next.request?.id ?? null });
+    });
+  }
+
+  async function facts(orgId: string, status: ConnectStatus, doc: Doc) {
+    const rows = await db.tenant(orgId, async (c) => {
+      const branches = (await c.query("select id, licence_no, radiation_licence_no from branches where org_id=$1", [orgId])).rows;
+      const services = (await c.query("select id, price_minor from services where org_id=$1", [orgId])).rows;
+      return { branches, services };
+    });
+    return {
+      status,
+      branches: rows.branches.length,
+      services: rows.services.length,
+      pricedServices: rows.services.filter((s) => s.price_minor != null && Number(s.price_minor) > 0).length,
+      branchesMissingLicence: rows.branches.filter((b) => !String(b.licence_no ?? "").trim()).length,
+      branchesMissingRadiationLicence: rows.branches.filter((b) => !String(b.radiation_licence_no ?? "").trim()).length,
+      termsAccepted: !!doc.terms,
+      payoutLabel: !!doc.payoutLabel,
+      liveOnKiorex: status === "APPROVED",
+    };
+  }
+
+  async function get(p: Principal) {
+    requirePermission(p, "radiology.admin");
+    const doc = await loadDoc(p.orgId);
+    const org = (await db.system((c) => c.query("select kiorex, name from organizations where id=$1", [p.orgId]))).rows[0];
+    const status: ConnectStatus = org?.kiorex === "CONNECTED" && !doc.request ? "APPROVED" : doc.status;
+    const steps = computeRadiologySteps(await facts(p.orgId, status, doc));
+    const providerPolicy = radiologyProviderPolicy({ market: org?.country as string | undefined, status, termsAccepted: !!doc.terms });
+    return {
+      status,
+      progress: progressPct(steps),
+      canRequest: canRequest(steps, status),
+      steps,
+      kiorex: doc.kiorex ?? null,
+      requestId: doc.request?.id ?? null,
+      clientKey: doc.request?.clientKey ?? null,
+      enrolmentCodeRequired: !doc.intakeKeyEnc,
+      termsVersion: TERMS,
+      payoutLabel: doc.payoutLabel ?? null,
+      terms: doc.terms ? { at: doc.terms.at, version: doc.terms.version } : null,
+      kind: "RADIOLOGY" as const,
+      providerPolicy,
+    };
+  }
+
+  async function acceptTerms(p: Principal, version: string) {
+    requirePermission(p, "radiology.admin");
+    if (version !== TERMS) throw new DomainError("INVALID_INPUT", "Reload: terms version changed");
+    const doc = await loadDoc(p.orgId);
+    await saveDoc(p, { ...doc, status: doc.status === "STANDALONE" ? "CONSENTED" : doc.status, terms: { at: new Date().toISOString(), userId: p.userId, version } });
+    return get(p);
+  }
+
+  async function setPayout(p: Principal, label: unknown) {
+    requirePermission(p, "radiology.admin");
+    if (typeof label !== "string" || label.trim().length < 2 || label.trim().length > 40) throw new DomainError("INVALID_INPUT", "Enter a short payout label (2–40 characters)");
+    if (/\d{6,}/.test(label.replace(/[\s-]/g, ""))) throw new DomainError("INVALID_INPUT", "Bank account numbers are never stored here");
+    const doc = await loadDoc(p.orgId);
+    await saveDoc(p, { ...doc, payoutLabel: label.trim() });
+    return get(p);
+  }
+
+  /** Submit signed connection request to Kiorex (enrolment code first time; intake key thereafter). */
+  async function request(p: Principal, o: { enrolmentCode?: string; contactEmail?: string } = {}) {
+    requirePermission(p, "radiology.admin");
+    const state = await get(p);
+    const doc0 = await loadDoc(p.orgId);
+    if (!state.canRequest && state.status !== "REQUESTED") throw new DomainError("CONFLICT", "Finish every required Connect step first");
+    const code = o.enrolmentCode?.trim();
+    const intakeKey = doc0.intakeKeyEnc ? unseal(doc0.intakeKeyEnc) : undefined;
+    if (code && !isEnrolment(code)) throw new DomainError("INVALID_INPUT", "Enrolment code is not valid");
+    if (!code && !intakeKey) throw new DomainError("CONFLICT", "Enter the enrolment code Kiorex gave you");
+    const org = (await db.system((c) => c.query("select name, country from organizations where id=$1", [p.orgId]))).rows[0];
+    const clientKey = newClientKey();
+    const clientSecret = newSecret();
+    const webhookSecret = newSecret();
+    const body = JSON.stringify({
+      nonce: newIntakeNonce(),
+      statusToken: deriveStatusToken(p.orgId),
+      kind: "RADIOLOGY",
+      orgRef: p.orgId,
+      name: org?.name ?? p.orgId,
+      market: (org?.country as string) ?? "EG",
+      locale: "en",
+      contactEmail: o.contactEmail ?? doc0.contactEmail,
+      baseUrl: publicApiBase(),
+      clientKey,
+      clientSecret,
+      webhookSecret,
+      readiness: {
+        operatingMode: "KIOREX_MARKETPLACE",
+        counts: { facilities: state.steps.find((s) => s.key === "facility")?.detail?.branches, services: state.steps.find((s) => s.key === "catalogue")?.detail?.services },
+        documents: { licence: state.steps.find((s) => s.key === "licence")?.status === "done" },
+        termsAcceptedAt: doc0.terms?.at,
+        termsVersion: doc0.terms?.version,
+        steps: state.steps.map((s: ConnectStep) => ({ key: s.key, status: s.status })),
+      },
+    });
+    const ts = Math.floor(Date.now() / 1000);
+    const host = kiorexHost();
+    const headers = signIntakeRequest({ secret: code ?? intakeKey!, body, timestamp: ts, enrolmentCode: code });
+    let res: Response;
+    try {
+      res = await fetch(`${host}/api/v1${INTAKE_PATH}`, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
+    } catch {
+      throw new DomainError("PROVIDER_ERROR", "Kiorex could not be reached");
+    }
+    if (!res.ok) {
+      throw new DomainError(
+        res.status === 401 ? "INVALID_SIGNATURE" : "CONFLICT",
+        res.status === 401 ? "Kiorex rejected the enrolment code" : "Kiorex rejected the connection request",
+      );
+    }
+    const sent = (await res.json()) as { id: string; intakeKey?: string };
+    const next: Doc = {
+      ...doc0,
+      status: "REQUESTED",
+      request: { id: sent.id, submittedAt: new Date().toISOString(), clientKey },
+      contactEmail: o.contactEmail ?? doc0.contactEmail,
+      ...(sent.intakeKey ? { intakeKeyEnc: seal(sent.intakeKey) } : {}),
+    };
+    await saveDoc(p, next);
+    return { ...(await get(p)), credentials: { clientKey, clientSecret, webhookSecret, shownOnce: true } };
+  }
+
+  return { kiorexConnectGet: get, kiorexConnectAcceptTerms: acceptTerms, kiorexConnectSetPayout: setPayout, kiorexConnectRequest: request };
+}

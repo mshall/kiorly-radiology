@@ -16,6 +16,7 @@ import { passportVerifier } from "./passport-token.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
+import { kiorexConnectApi } from "./kiorex-connect.ts";
 import type { Deps } from "./deps.ts";
 import { staffSignIn } from "./staff-signin.ts";
 import { credentialsApi } from "./credentials.ts";
@@ -80,6 +81,7 @@ export function buildApp(d0: Deps) {
   return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...reviewsApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
     ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
+    ...kiorexConnectApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }
 export type App = ReturnType<typeof buildApp>;
