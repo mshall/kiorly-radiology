@@ -25,6 +25,8 @@ const PUBLIC: Record<string, string> = {
   "GET /partner/v1/facilities": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/facilities/:id/services": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/facilities/:id/slots": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "POST /partner/v1/holds": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
+  "POST /partner/v1/facilities/:id/holds/:hid/release": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /partner/v1/bookings": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/bookings/:id": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "POST /partner/v1/bookings/:id/cancel": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",

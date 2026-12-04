@@ -16,11 +16,13 @@ import type { ServiceCaller } from "./passport-token.ts";
 export const FLAG_PARTNER = "radiology.partner_api";
 type Verify = (authorization: string | undefined, scope: string) => Promise<ServiceCaller>;
 interface Engine {
-  createBooking: (p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX" }) => Promise<{ bookingId: string }>;
+  createBooking: (p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX"; holdId?: string }) => Promise<{ bookingId: string }>;
   bookingEvent: (p: Principal, bookingId: string, event: "confirm" | "cancel", key: string) => Promise<unknown>;
   acceptReferralIntake: (p: Principal, i: Record<string, unknown>) => Promise<{ referralId: string }>;
   deliverInbound: (p: Principal, i: { source?: unknown; event?: unknown }) => Promise<{ outcome: string; eventId: string }>;
   patientReport: (p: Principal, reportId: string) => Promise<{ document: Record<string, unknown>; imagesAvailable: boolean }>;
+  placeBookingHold: (p: Principal, i: Record<string, unknown>) => Promise<{ holdId: string; holdExpiresAt: string; startsAt: string; endsAt: string; depositRequiredMinor?: number; currency?: string }>;
+  releaseBookingHold: (p: Principal, holdId: string) => Promise<unknown>;
 }
 /** Fields of the sealed document Kiorex may show the patient (contract 1.36.0 ReportRead): never the name, date of birth or contact Radiology holds. */
 const DOC_FIELDS = ["centreName", "accession", "modality", "procedure", "language", "technique", "findings", "impression", "versionNo", "kind", "signedBy", "signedAt", "contentHash", "verificationCode", "verifyUrl", "state"];
@@ -110,19 +112,40 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     if (!intake) throw new DomainError("REFERRAL_REQUIRED", "the centre has not received this referral");
     if (intake.status !== "RECEIVED") throw new DomainError("REFERRAL_WITHDRAWN", "the referral was cancelled, replaced or its consent withdrawn");
     if (Number(intake.version) !== version || intake.digest_sha256 !== digest) throw new DomainError("REFERRAL_NOT_VALID", "the referral version or digest does not match what the centre received");
-    const slots = await freeSlots(f.org_id, f.id, serviceId, at, new Date(Date.parse(at) + SLOT_MIN * 60_000).toISOString());
-    const slot = slots.find((s) => s.startsAt === at); if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
+    // S01: booking a slot the app held first uses the hold's machine and time (the hold occupies that slot, so it is not "free" to anyone else)
+    const holdId = body?.holdId === undefined ? undefined : str(body.holdId, "holdId");
+    const held = holdId ? (await db.tenant(f.org_id, (c) => c.query("select equipment_id, starts_at, ends_at, service_id, state from booking_holds where org_id=$1 and id=$2", [f.org_id, holdId]))).rows[0] : undefined;
+    if (holdId && (!held || held.service_id !== serviceId || new Date(held.starts_at).toISOString() !== at)) throw new DomainError("HOLD_MISMATCH", "the hold is not for this service and time");
+    const slot = held ? { startsAt: new Date(held.starts_at).toISOString(), endsAt: new Date(held.ends_at).toISOString(), equipmentId: held.equipment_id as string }
+      : (await freeSlots(f.org_id, f.id, serviceId, at, new Date(Date.parse(at) + SLOT_MIN * 60_000).toISOString())).find((s) => s.startsAt === at);
+    if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
     const svc = (await db.tenant(f.org_id, (c) => c.query("select code from services where id=$1", [serviceId]))).rows[0];
     const local = await engine.acceptReferralIntake(p, { source: intake.source, referralId, patientKey, consentToken, procedureCode: svc.code, bodyRegion: "UNSPECIFIED" });
     const bookingId = `kx-${createHash("sha256").update(`${f.org_id}:${sourceRef}`).digest("hex").slice(0, 24)}`;
     try {
-      await engine.createBooking(p, { bookingId, serviceId, patientKey, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, referralId: local.referralId, referralItemId: "i1", channel: "KIOREX" });
+      await engine.createBooking(p, { bookingId, serviceId, patientKey, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, referralId: local.referralId, referralItemId: "i1", channel: "KIOREX", ...(holdId ? { holdId } : {}) });
     } catch (e) { const again = await bookingBySource(f.org_id, sourceRef); if (again) return { status: 200, body: accepted(again, sourceRef, false) }; throw e; }
     await db.tenant(f.org_id, async (c) => { await c.query("update bookings set kiorex_source_ref=$2 where id=$1", [bookingId, sourceRef]); await audit(c, f.org_id, p.userId, "PARTNER_BOOKING_CREATED", "booking", bookingId, { sourceRef }); });
     await engine.bookingEvent(p, bookingId, "confirm", `kx-confirm:${bookingId}`);
     return { status: 201, body: accepted((await bookingBySource(f.org_id, sourceRef))!, sourceRef, true) };
   }
 
+  /** S01: Kiorex holds a free slot for the patient while they finish booking in the app (radiology.online_booking, ON); 10 minutes unless asked for less. */
+  async function hold(auth: string | undefined, body: Record<string, any>) {
+    const caller = await verify(auth, "radiology.partner.book"); const f = await facility(str(body?.facilityId, "facilityId"));
+    const serviceId = str(body?.serviceId, "serviceId"); const at = iso(body?.slotStartsAt, "slotStartsAt");
+    const slot = (await freeSlots(f.org_id, f.id, serviceId, at, new Date(Date.parse(at) + SLOT_MIN * 60_000).toISOString())).find((s) => s.startsAt === at);
+    if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
+    const kxRef = body?.patient?.kiorexPatientRef === undefined ? undefined : str(body.patient.kiorexPatientRef, "patient.kiorexPatientRef");
+    const patientKey = kxRef ? (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined : undefined;
+    const r = await engine.placeBookingHold(svcPrincipal(f.org_id, caller.clientId), { serviceId, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, channel: body?.channel === "WEB_WIDGET" ? "WEB_WIDGET" : "KIOREX_APP",
+      ...(patientKey ? { patientKey } : {}), ...(body?.holdMinutes !== undefined ? { holdMinutes: body.holdMinutes } : {}) });
+    return { status: 201, body: { holdId: r.holdId, holdExpiresAt: r.holdExpiresAt, slotStartsAt: r.startsAt, slotEndsAt: r.endsAt, ...(r.depositRequiredMinor ? { depositRequiredMinor: r.depositRequiredMinor, currency: r.currency, depositCharged: false } : {}) } };
+  }
+  async function releaseHold(auth: string | undefined, facilityId: string, holdId: string) {
+    const caller = await verify(auth, "radiology.partner.book"); const f = await facility(facilityId);
+    return engine.releaseBookingHold(svcPrincipal(f.org_id, caller.clientId), str(holdId, "holdId"));
+  }
   /** Finds the organisation that holds a Kiorex booking id among the organisations open to the partner API. */
   async function orgOfSource(sourceRef: string) {
     const r = (await db.system((c) => c.query("select org_id from bookings where kiorex_source_ref=$1", [sourceRef]))).rows;
@@ -176,5 +199,5 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     if (out.document.state !== "RELEASED") throw new DomainError("NOT_FOUND", "report");
     return { document: Object.fromEntries(DOC_FIELDS.filter((k) => out.document[k] !== undefined).map((k) => [k, out.document[k]])), imagesAvailable: false };
   }
-  return { partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
+  return { partnerHold: hold, partnerReleaseHold: releaseHold, partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
 }

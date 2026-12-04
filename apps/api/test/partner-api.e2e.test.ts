@@ -170,3 +170,17 @@ test("1.39.0 licence evidence: absent until recorded; an admin records it with a
   assert.equal((await put(who.admin(S.orgId), { licenceNo: "FL-2026/0042", licenceValidUntil: "2027-06-30", reason: "radiation licence withdrawn" })).status, 200);
   const f2 = (await list())[0]!; assert.ok(!("radiationLicenceNo" in f2) && !("radiationLicenceValidUntil" in f2), "an omitted field is cleared"); assert.equal(f2.licenceNo, "FL-2026/0042");
 });
+
+test("S01 holds through the partner API: the app holds a free slot (not offered to anyone else), books it with the hold, or lets it go", async () => {
+  await announce("rr-h1"); const at = "2027-01-13T07:00:00.000Z";
+  const h = await call(base, "POST", "/partner/v1/holds", token(), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at }); assert.equal(h.status, 201, JSON.stringify(h.body));
+  assert.match(h.body.holdId, /^hold_/); assert.ok(Date.parse(h.body.holdExpiresAt) > Date.parse(w.now()));
+  const slots = (await call(base, "GET", `/partner/v1/facilities/${S.branchId}/slots?serviceId=${S.usService}&from=2027-01-13T06:00:00.000Z&to=2027-01-13T09:00:00.000Z`, token())).body;
+  assert.ok(!slots.some((x: any) => x.startsAt === at), "a held slot is not offered");
+  assert.equal((await call(base, "POST", "/partner/v1/holds", token(), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at })).body.code, "SLOT_UNAVAILABLE");
+  const b = await call(base, "POST", "/partner/v1/bookings", token(), { ...bookBody("kx_ih_1", "rr-h1", at), holdId: h.body.holdId }); assert.equal(b.status, 201, JSON.stringify(b.body)); assert.equal(b.body.status, "CONFIRMED");
+  assert.equal((await call(base, "POST", "/partner/v1/bookings", token(), { ...bookBody("kx_ih_2", "rr-h1", "2027-01-13T08:00:00.000Z"), holdId: h.body.holdId })).body.code, "HOLD_MISMATCH");
+  const h2 = await call(base, "POST", "/partner/v1/holds", token(), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: "2027-01-13T08:00:00.000Z" }); assert.equal(h2.status, 201);
+  assert.equal((await call(base, "POST", `/partner/v1/facilities/${S.branchId}/holds/${h2.body.holdId}/release`, token())).body.state, "RELEASED");
+  assert.equal((await call(base, "POST", "/partner/v1/holds", token({ scope: "radiology.partner.read" }), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at })).body.code, "FORBIDDEN_SCOPE");
+});

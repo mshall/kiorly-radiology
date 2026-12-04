@@ -1,5 +1,6 @@
 import { featureOn, flagOn, requireFeature } from "./pacs-integration.ts";
 import { credentialStanding } from "./credentials.ts";
+import { consumeHold, sweepHolds } from "./holds.ts";
 import { decodePart10, str, tag, isDicomUid } from "@kiorly/radiology-adapters";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import { checkStructured, followupFor, contrastSafety,
@@ -137,13 +138,14 @@ export function clinicalApi(d: Deps) {
     // Serialise reservations of one machine. Without this, two overlapping requests each insert a tentative row, each waits for the other inside the exclusion
     // constraint check, and PostgreSQL aborts one with a deadlock (a 500 for the user). With it the loser simply finds the winner's row and is told the slot is taken.
     await c.query("select pg_advisory_xact_lock(hashtext($1))", [`equip:${orgId}:${eq.id}`]);
+    await sweepHolds(c, orgId, d.now(), eq.id); // S01: a run-out hold stops blocking the machine before anyone books it
     const half = (eq.turnaroundMinutes * 60000) / 2;
     const lo = new Date(Date.parse(start) - half).toISOString(), hi = new Date(Date.parse(end) + half).toISOString();
     await c.query("insert into equipment_slots(id,org_id,equipment_id,booking_id,during) values($1,$2,$3,$4,tstzrange($5,$6,'[)'))", [randomUUID(), orgId, eq.id, bookingId, lo, hi]);
   }
   const releaseSlot = (c: Tx, bookingId: string) => c.query("update equipment_slots set active=false where booking_id=$1", [bookingId]);
 
-  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX" }) {
+  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX"; holdId?: string }) {
     requirePermission(p, "radiology.register");
     const id = i.bookingId ?? randomUUID(); const now = d.now(); const channel = i.channel ?? "DIRECT";
     return db.tenant(p.orgId, async (c) => {
@@ -178,6 +180,7 @@ export function clinicalApi(d: Deps) {
       if (blockers.length) throw new DomainError("SLOT_UNAVAILABLE", blockers.join(","));
       const t = newTracked(bookingMachine, id);
       await c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,referral_id,referral_item_id,channel,state,state_version,applied_keys,history,starts_at,ends_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,0,'[]','[]',$12,$13)", [id, p.orgId, svc.branch_id, svc.department_id, svc.id, svc.modality, i.patientKey, i.referralId ?? null, i.referralItemId ?? null, channel, t.state, i.start, i.end]);
+      if (i.holdId) { await c.query("select pg_advisory_xact_lock(hashtext($1))", [`equip:${p.orgId}:${eq.id}`]); await consumeHold(c, p.orgId, i.holdId, { bookingId: id, equipmentId: eq.id, start: i.start, end: i.end, patientKey: i.patientKey }, now); } // S01: the held slot becomes the booking's
       await reserveSlot(c, p.orgId, eq, id, i.start, i.end); // exclusion constraint: concurrent requests cannot both win
       await c.query("insert into payments(id,org_id,booking_id,state,state_version,amount_minor) values($1,$2,$3,'UNPAID',0,$4)", [randomUUID(), p.orgId, id, svc.price_minor]);
       await audit(c, p.orgId, p.userId, "BOOKING_CREATED", "booking", id, { channel });
