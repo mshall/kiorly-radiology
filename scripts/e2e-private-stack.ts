@@ -80,6 +80,11 @@ async function radiologySite(label: string, connected: boolean) {
   await must(R(adm, "PUT", "/v1/config/flags", { value: { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "E2E", "radiology.marketplace": "E2E", "radiology.inbound_inbox": "E2E" } }, reason: "private e2e" }), "flags");
   await must(R(adm, "PUT", "/v1/config/release_policy", { value: { releaseRequiresPayment: false, peerReviewRequired: false }, reason: "defaults" }), "policy");
   if (connected) for (const [level, lid] of [["organization", id], ["branch", s.branchId], ["department", s.deptId], ["service", s.ctService]]) await must(R(adm, "PUT", `/v1/marketplace/${level}/${lid}`, { enabled: true, reason: "connect" }), "switch");
+  // S12: the radiologist's licence and syndicate registration, entered by one admin and verified by another (signing reads the register, not the token)
+  for (const kind of ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION"]) {
+    const cr = await must(R(adm, "POST", "/v1/credentials", { staffRef: "rad-1", kind, issuer: "Synthetic issuer", number: `E2E-${kind}`, issuedOn: "2024-01-01", expiresOn: "2030-01-01" }), "credential");
+    await must(R({ ...adm, userId: "admin-2" }, "POST", `/v1/credentials/${cr.credentialId}/verify`, {}), "verify credential");
+  }
   s.patientKey = (await must(R(who.reception(id), "POST", "/v1/patients", { fullName: "Synthetic Patient", dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` }), "patient")).patientKey;
   return s;
 }

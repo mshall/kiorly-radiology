@@ -1,4 +1,5 @@
 import { makerChecker } from "@kiorex/engines";
+import { credentialStanding } from "./credentials.ts";
 import { DomainError, MODALITIES } from "@kiorly/radiology-domain";
 import type { ScreeningRule } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -63,9 +64,11 @@ export function safetyRulesApi(d: Deps) {
     if (to === "REJECTED" && !note) throw new DomainError("REASON_REQUIRED", "a rejection needs a reason");
     // the approver is a credentialed clinician: role, verified credential, unexpired licence
     if (p.clinicalRole !== "RADIOLOGIST" && p.clinicalRole !== "SCREENING_CLINICIAN") throw new DomainError("NOT_A_CLINICIAN", "screening rules are approved by a radiologist or a screening clinician");
-    if (p.credentialStatus !== "VERIFIED") throw new DomainError("CREDENTIAL_NOT_VERIFIED", "the approver's credential is not verified");
-    if (!p.licenceExpiresAt || Date.parse(p.licenceExpiresAt) <= Date.parse(d.now())) throw new DomainError("LICENCE_EXPIRED", "the approver's licence is expired or unknown");
     return db.tenant(p.orgId, async (c) => {
+      // S12: the credential register decides, never the token (ADR-029 / KA-13)
+      const cred = await credentialStanding(c, p.orgId, p.userId, "screening-rule-approval", d.now());
+      if (cred.credentialStatus !== "VERIFIED") throw new DomainError("CREDENTIAL_NOT_VERIFIED", "the approver's credential is not verified in the centre's register");
+      if (!cred.licenceExpiresAt || Date.parse(cred.licenceExpiresAt) <= Date.parse(d.now())) throw new DomainError("LICENCE_EXPIRED", "the approver's licence is expired or unknown");
       await gate(c, p.orgId); await c.query("select pg_advisory_xact_lock(hashtext($1))", [`rules:${p.orgId}:${id}`]);
       const r = (await c.query("select * from screening_rule_versions where org_id=$1 and rule_id=$2 and version=$3 for update", [p.orgId, id, version])).rows[0];
       if (!r) throw new DomainError("NOT_FOUND", "rule version");

@@ -21,6 +21,9 @@ export async function seedDemo(app: App, o: { orgId: string; orgName?: string; o
   const rad = P("dev-radiologist", ["radiology.view", "radiology.screen", "radiology.report", "radiology.sign", "radiology.release", "radiology.images.view", "radiology.acquire"], { clinicalRole: "RADIOLOGIST", credentialStatus: "VERIFIED", licenceExpiresAt: "2099-01-01T00:00:00.000Z" });
   await app.setConfig(kiorly, "walk_in_modalities", ["US", "XRAY"], "demo: walk-in for non-contrast, non-ionising work and plain X-ray");
   await app.setConfig(admin, "flags", { enabled: ["radiology.enabled"], gateEvidence: { "radiology.enabled": "DEMO-SEED" } }, "demo data: enable radiology for the demo centre");
+  // S12: the demo radiologist's credentials (synthetic numbers), entered by one admin and verified by a second: signing reads this register
+  const admin2 = { ...admin, userId: "demo-admin-2" }; const until = `${Number(o.date.slice(0, 4)) + 3}-12-31`;
+  for (const kind of ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION"]) { const cr = await app.addCredential(admin, { staffRef: rad.userId, kind, issuer: "Demo issuer (synthetic)", number: `DEMO-${kind}`, issuedOn: "2020-01-01", expiresOn: until }); await app.verifyCredential(admin2, cr.credentialId); }
   const patients: { key: string; name: string }[] = [];
   for (const [i, [name, dob]] of NAMES.entries()) { const r = await app.registerPatient(recep, { fullName: name, dob, phone: `0100000${String(1000 + i)}` }); patients.push({ key: r.patientKey, name }); }
   const usSvc = onboarded.services.find((s) => s.endsWith("_us"))!, usEq = onboarded.equipment.find((s) => s.endsWith("_us"))!;

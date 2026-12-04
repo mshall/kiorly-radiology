@@ -13,7 +13,7 @@ const STATUS: Record<string, number> = {
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
-  PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
+  PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, FOUR_EYES_REQUIRED: 403, CREDENTIAL_NOT_VERIFIABLE: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
   DRIVE_NOT_CONFIGURED: 503, DRIVE_NOT_CONNECTED: 409, CONSENT_REQUIRED: 400, OAUTH_STATE_INVALID: 400, OAUTH_STATE_EXPIRED: 410, DRIVE_CONSENT_DENIED: 403, NO_STUDY: 409, REPORT_NOT_RELEASED: 409, VIEWER_NOT_CONFIGURED: 409,
   PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, AUDIT_CHAIN_BROKEN: 409, NOT_A_CLINICIAN: 403, CREDENTIAL_NOT_VERIFIED: 403, LICENCE_EXPIRED: 403, SELF_APPROVAL_FORBIDDEN: 403, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409, REASON_REQUIRED: 400,
   BAD_REQUEST: 400, USE_KIORLY_PAY: 409, MARKETPLACE_PAYMENT_NOT_ENABLED: 409, PAY_NOT_CONFIGURED: 503, CHECKOUT_HOST_NOT_ALLOWED: 502, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, BOOKING_CLOSED: 409, REFUND_EXCEEDS_PAID: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, PAY_NOT_REFUNDABLE: 409,
@@ -61,6 +61,15 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
     add("POST", "/v1/staff", ({ p, body }) => st.invite(p, body ?? {}));
     add("POST", "/v1/staff/:id/revoke", ({ p, params }) => st.revoke(p, params[0]!));
   }
+  // S12 credential register: signing and rule approval are decided from it (never from the token)
+  add("GET", "/v1/credentials", ({ p, query }) => app.listCredentials(p, query.get("staffRef") ?? undefined));
+  add("POST", "/v1/credentials", ({ p, body }) => app.addCredential(p, body ?? {}));
+  add("POST", "/v1/credentials/:id/verify", ({ p, params }) => app.verifyCredential(p, params[0]!));
+  add("POST", "/v1/credentials/:id/suspend", ({ p, params, body }) => app.suspendCredential(p, params[0]!, body?.reason));
+  add("POST", "/v1/credentials/:id/revoke", ({ p, params, body }) => app.revokeCredential(p, params[0]!, body?.reason));
+  add("GET", "/v1/credentials/right", ({ p, query }) => app.credentialRight(p, query.get("right") ?? "report-signing", query.get("staffRef") ?? undefined));
+  add("GET", "/v1/credentials/alerts", ({ p }) => app.credentialAlerts(p));
+  add("POST", "/v1/credentials/alerts/raise", ({ p }) => app.credentialAlerts(p, { raise: true }));
   add("POST", "/v1/admin/organizations", ({ p, body }) => app.provisionOrganization(p, body));
   add("POST", "/v1/branches", ({ p, body }) => app.addBranch(p, body));
   add("POST", "/v1/departments", ({ p, body }) => app.addDepartment(p, body));

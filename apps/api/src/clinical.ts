@@ -1,4 +1,5 @@
 import { flagOn } from "./pacs-integration.ts";
+import { credentialStanding } from "./credentials.ts";
 import { decodePart10, str, tag, isDicomUid } from "@kiorly/radiology-adapters";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
 import {
@@ -512,7 +513,9 @@ export function clinicalApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const { report, version } = await loadReport(c, reportId); requireAssignee(p, report);
       const policy = await getConfig<{ peerReviewRequired?: boolean }>(c, p.orgId, "release_policy", {});
-      const signer: Signer = { userId: p.userId, role: p.clinicalRole === "RADIOLOGIST" ? "RADIOLOGIST" : p.role === "SERVICE" ? "SYSTEM" : "RADIOGRAPHER", credentialStatus: p.credentialStatus ?? "UNVERIFIED", licenceExpiresAt: p.licenceExpiresAt ?? null, automated: p.role === "SERVICE" };
+      // S12: signing rights come from the centre's credential register (licence + syndicate registration, in date, verified by another person), never the token
+      const cred = await credentialStanding(c, p.orgId, p.userId, "report-signing", now);
+      const signer: Signer = { userId: p.userId, role: p.clinicalRole === "RADIOLOGIST" ? "RADIOLOGIST" : p.role === "SERVICE" ? "SYSTEM" : "RADIOGRAPHER", credentialStatus: cred.credentialStatus, licenceExpiresAt: cred.licenceExpiresAt, automated: p.role === "SERVICE" };
       if (policy.peerReviewRequired && version.state.state === "IN_REVIEW") {
         const ok = (await c.query("select 1 from report_peer_reviews where report_id=$1 and version_no=$2 and decision='APPROVED' and reviewer<>$3 limit 1", [reportId, version.versionNo, report.assignee])).rowCount;
         if (!ok) throw new DomainError("PEER_REVIEW_REQUIRED", "an approving peer review by another radiologist is required before signing");

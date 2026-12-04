@@ -1,7 +1,7 @@
 // E22 Clinical Safety: screening rules need a second, credentialed clinician's approval and are versioned; OFF by default (the configured list keeps working until the flag is on).
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { buildSite, createWorld, rejectsCode, who, slot } from "./helpers.ts";
+import { credentialFor, buildSite, createWorld, rejectsCode, who, slot } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
 let w: World; let S: Site; let T: Site; let n = 0;
@@ -42,9 +42,13 @@ test("maker-checker: the author, a non-clinician, an unverified or expired clini
   await rejectsCode(w.app.approveScreeningRule(maker(org), ref), "FORBIDDEN");
   await rejectsCode(w.app.approveScreeningRule(checker(org, { clinicalRole: "RECEPTIONIST" }), ref), "NOT_A_CLINICIAN");
   await rejectsCode(w.app.approveScreeningRule(checker(org, { clinicalRole: "RADIOGRAPHER" }), ref), "NOT_A_CLINICIAN");
-  await rejectsCode(w.app.approveScreeningRule(checker(org, { credentialStatus: "UNVERIFIED" }), ref), "CREDENTIAL_NOT_VERIFIED");
-  await rejectsCode(w.app.approveScreeningRule(checker(org, { licenceExpiresAt: "2026-01-01T00:00:00.000Z" }), ref), "LICENCE_EXPIRED");
-  await rejectsCode(w.app.approveScreeningRule(checker(org, { licenceExpiresAt: undefined }), ref), "LICENCE_EXPIRED");
+  // S12: decided by the credential register, not the token
+  await rejectsCode(w.app.approveScreeningRule(checker(org, { userId: "no-register-entry", credentialStatus: "VERIFIED" }), ref), "CREDENTIAL_NOT_VERIFIED");
+  await credentialFor(w, org, "lapsed-1", { expiresOn: "2026-01-01" });
+  await rejectsCode(w.app.approveScreeningRule(checker(org, { userId: "lapsed-1" }), ref), "LICENCE_EXPIRED");
+  await credentialFor(w, org, "unverified-1", { status: "UNVERIFIED" });
+  await rejectsCode(w.app.approveScreeningRule(checker(org, { userId: "unverified-1" }), ref), "CREDENTIAL_NOT_VERIFIED");
+  await credentialFor(w, org, "dr-both");
   const selfMade = await w.app.draftScreeningRule({ ...maker(org), userId: "dr-both", permissions: ["radiology.admin", "radiology.safety.rule.approve"] }, { ruleId: "ct-self", rule: RULE });
   await rejectsCode(w.app.approveScreeningRule(checker(org, { userId: "dr-both" }), { ruleId: "ct-self", version: selfMade.version }), "SELF_APPROVAL_FORBIDDEN");
   await assert.rejects(w.db.system((c) => c.query("update screening_rule_versions set state='APPROVED', approver=author, approver_role='RADIOLOGIST', decided_at=now() where rule_id='ct-self'")), (e: any) => e.code === "INVALID_INPUT", "the database refuses approver = author as well");

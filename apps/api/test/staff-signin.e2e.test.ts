@@ -41,7 +41,7 @@ after(async () => { await new Promise((r) => srv.close(r)); pp.close(); await w.
 
 test("the sign-in page learns Passport is available (authorization endpoint, client id) and that test sign-in is off", async () => {
   const r = await call(null, "GET", "/v1/auth/config");
-  assert.equal(r.status, 200); assert.deepEqual(r.body, { passport: { enabled: true, issuer: ISS, clientId: "kiorly-radiology-web", authorizationEndpoint: `${ISS}/auth` }, devLogin: false });
+  assert.equal(r.status, 200); assert.deepEqual(r.body, { passport: { enabled: true, issuer: ISS, clientId: "kiorly-radiology-web", authorizationEndpoint: `${ISS}/auth` }, mobileClientId: "kiorly", devLogin: false });
 });
 
 test("not invited: 403 NOT_STAFF; invited phone signs in once (binds), then by subject; no verified credential is granted; revoked: 403; only an admin manages staff", async () => {
@@ -83,4 +83,15 @@ test("invited at two centres: the person picks one with the signed ticket (the P
   assert.equal(pick.status, 200, JSON.stringify(pick.body)); assert.equal(pick.body.orgId, org2); assert.equal(pick.body.role, "reception");
   assert.equal((await call(null, "POST", "/v1/auth/passport", { ticket: `${r.body.ticket}x`, orgId: org2 })).status, 401);
   next = {};
+});
+
+test("staff app (shared Passport client kiorly, KVF staffAccess): an invited radiologist signs in with the app's ID token and nonce; audiences never mix", async () => {
+  const adm = who.admin(orgId);
+  assert.equal((await call(tok(adm), "POST", "/v1/staff", { phone: "01000000444", role: "radiologist" })).status, 200);
+  const appNonce = "app-nonce-12345";
+  const appTok = idToken(claims({ aud: "kiorly", sub: "pp_app_rad", phone_number: "+201000000444", nonce: appNonce }));
+  const ok = await call(null, "POST", "/v1/auth/passport", { client: "mobile", idToken: appTok, nonce: appNonce }); assert.equal(ok.status, 200, JSON.stringify(ok.body)); assert.equal(ok.body.role, "radiologist");
+  const p = w.tokens.verify(ok.body.token) as any; assert.equal(p.credentialStatus, undefined, "no credential in the session: the register decides signing");
+  assert.equal((await call(null, "POST", "/v1/auth/passport", { client: "mobile", idToken: idToken(claims({ sub: "pp_app_rad", nonce: appNonce })), nonce: appNonce })).status, 401, "a web-client token on the mobile path");
+  assert.equal((await call(null, "POST", "/v1/auth/passport", { client: "mobile", idToken: appTok })).status, 400, "the nonce is required");
 });

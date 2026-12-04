@@ -1,4 +1,6 @@
 import { randomUUID } from "node:crypto";
+import { QUEUE_TRANSITIONS, RADIOLOGY_QUEUE, effectiveRank as kvfEffectiveRank, queueNext, queuePosition, rankWaiting, ticketLabel } from "@kiorly/vertical-framework";
+import type { QueueEvent, QueueState, QueueTicketCore } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -19,9 +21,12 @@ export const AGING_MINUTES = 45;
 export type Priority = "STAT" | "URGENT" | "ROUTINE";
 export const RANK: Record<Priority, number> = { STAT: 0, URGENT: 1, ROUTINE: 2 };
 /** Effective rank: a ticket that has waited AGING_MINUTES or more is served as if urgent (never above STAT). */
-export const effectiveRank = (p: Priority, waitedMs: number): number => (p === "ROUTINE" && waitedMs >= AGING_MINUTES * 60_000 ? RANK.URGENT : RANK[p]);
+/** Effective rank from the shared KVF queue core (S23/S24 merge with Kiorly Dental): routine ages to urgent after RADIOLOGY_QUEUE.agingMinutes. */
+export const effectiveRank = (p: Priority, waitedMs: number): number => kvfEffectiveRank(RADIOLOGY_QUEUE, p, waitedMs);
+/** Rows as the KVF core sees them (id, seq, priority, joinedAt, state). */
+const core = (r: Record<string, any>): Record<string, any> & QueueTicketCore<Priority> => ({ ...r, id: r.id as string, seq: Number(r.seq), priority: r.priority as Priority, joinedAt: new Date(r.joined_at).toISOString(), state: r.state as QueueState });
 const bad = (m: string) => new DomainError("INVALID_INPUT", m);
-const label = (modality: string | null, seq: number) => `${(modality ?? "X").slice(0, 1)}-${String(seq).padStart(3, "0")}`;
+const label = (modality: string | null, seq: number) => ticketLabel(modality ?? "X", seq);
 
 export function queueApi(d: Deps) {
   const { db } = d;
@@ -61,10 +66,8 @@ export function queueApi(d: Deps) {
   /** 1 = next to be called, counted in call order among the tickets waiting in the same branch. */
   async function positionOf(c: Tx, orgId: string, ticketId: string, nowIso: string): Promise<number | null> {
     const me = (await c.query("select * from queue_tickets where org_id=$1 and id=$2", [orgId, ticketId])).rows[0]; if (!me || me.state !== "WAITING") return null;
-    const rows = (await c.query("select id, priority, joined_at, seq from queue_tickets where org_id=$1 and branch_id=$2 and day=$3 and state='WAITING'", [orgId, me.branch_id, me.day])).rows;
-    const key = (r: any) => [effectiveRank(r.priority, Date.parse(nowIso) - new Date(r.joined_at).getTime()), new Date(r.joined_at).getTime(), Number(r.seq)] as const;
-    const mine = key(me);
-    return 1 + rows.filter((r) => { const k = key(r); return k[0] < mine[0] || (k[0] === mine[0] && (k[1] < mine[1] || (k[1] === mine[1] && k[2] < mine[2]))); }).length;
+    const rows = (await c.query("select id, priority, joined_at, seq, state from queue_tickets where org_id=$1 and branch_id=$2 and day=$3 and state='WAITING'", [orgId, me.branch_id, me.day])).rows;
+    return queuePosition(RADIOLOGY_QUEUE, rows.map(core), ticketId, nowIso);
   }
 
   /** The station asks for the next patient. Returns null when nobody is waiting (that is an answer, not an error). */
@@ -78,7 +81,7 @@ export function queueApi(d: Deps) {
       if ((await c.query("select 1 from queue_tickets where org_id=$1 and branch_id=$2 and station=$3 and state in ('CALLED','IN_PROGRESS')", [p.orgId, i.branchId, i.station])).rowCount) throw new DomainError("STATION_BUSY", "this station already has a patient");
       // Rank the waiting tickets without locking them, then claim in rank order with a compare-and-set (state must still be WAITING). Two stations racing for the same ticket: one wins, the other moves on to the next.
       const rows = (await c.query(`select * from queue_tickets where org_id=$1 and branch_id=$2 and day=$3 and state='WAITING' and ($4::text is null or modality=$4)`, [p.orgId, i.branchId, day, typeof i.modality === "string" ? i.modality : null])).rows;
-      const ranked = rows.map((r) => ({ r, k: [effectiveRank(r.priority as Priority, Date.parse(now) - new Date(r.joined_at).getTime()), new Date(r.joined_at).getTime(), Number(r.seq)] as const })).sort((a, b) => a.k[0] - b.k[0] || a.k[1] - b.k[1] || a.k[2] - b.k[2]);
+      const ranked = rankWaiting(RADIOLOGY_QUEUE, rows.map(core), now).map((r) => ({ r }));
       let t: Record<string, any> | undefined;
       for (const { r } of ranked) {
         const won = await c.query("update queue_tickets set state='CALLED', station=$3, called_at=$4, version=version+1 where org_id=$1 and id=$2 and state='WAITING' returning *", [p.orgId, r.id, i.station, now]);
@@ -90,16 +93,15 @@ export function queueApi(d: Deps) {
     });
   }
 
-  const NEXT: Record<string, Record<string, string>> = { start: { CALLED: "IN_PROGRESS" }, done: { IN_PROGRESS: "DONE", CALLED: "DONE" }, "no-show": { CALLED: "NO_SHOW", WAITING: "NO_SHOW" }, cancel: { WAITING: "CANCELLED", CALLED: "CANCELLED" }, release: { CALLED: "WAITING" } };
   /** start / done / no-show / cancel / release (a called patient goes back to the line, keeping their place by arrival time). Idempotent on the same event for the same version. */
   async function transition(p: Principal, ticketId: string, event: string, expectedVersion?: number) {
     requirePermission(p, event === "cancel" ? "radiology.register" : "radiology.queue.manage"); const now = d.now();
-    if (!NEXT[event]) throw bad("unknown queue event");
+    if (!(event in QUEUE_TRANSITIONS)) throw bad("unknown queue event");
     return db.tenant(p.orgId, async (c) => {
       await gate(c, p.orgId);
       const t = (await c.query("select * from queue_tickets where org_id=$1 and id=$2 for update", [p.orgId, ticketId])).rows[0]; if (!t) throw new DomainError("NOT_FOUND", "ticket");
       if (expectedVersion !== undefined && expectedVersion !== t.version) throw new DomainError("VERSION_CONFLICT", `ticket is at version ${t.version}`);
-      const to = NEXT[event]![t.state as string]; if (!to) throw new DomainError("INVALID_TRANSITION", `${event} is not possible from ${t.state}`);
+      let to: QueueState; try { to = queueNext(t.state as QueueState, event as QueueEvent); } catch { throw new DomainError("INVALID_TRANSITION", `${event} is not possible from ${t.state}`); }
       await c.query(`update queue_tickets set state=$3, version=version+1, station=case when $3='WAITING' then null else station end, started_at=case when $3='IN_PROGRESS' then $4::timestamptz else started_at end, finished_at=case when $3 in ('DONE','NO_SHOW','CANCELLED') then $4::timestamptz else finished_at end, called_at=case when $3='WAITING' then null else called_at end where org_id=$1 and id=$2`, [p.orgId, ticketId, to, now]);
       await audit(c, p.orgId, p.userId, `QUEUE_${event.toUpperCase().replace("-", "_")}`, "queue_ticket", ticketId, { from: t.state, to });
       return { ticketId, state: to, version: t.version + 1 };
@@ -114,7 +116,7 @@ export function queueApi(d: Deps) {
       const rows = (await c.query("select * from queue_tickets where org_id=$1 and branch_id=$2 and day=$3 and state in ('WAITING','CALLED','IN_PROGRESS')", [p.orgId, branchId, day])).rows;
       const dur = (await c.query("select avg(extract(epoch from (finished_at - started_at))/60)::float m from (select started_at, finished_at from queue_tickets where org_id=$1 and branch_id=$2 and state='DONE' and started_at is not null order by finished_at desc limit 20) x", [p.orgId, branchId])).rows[0]?.m as number | null;
       const avg = dur && dur > 0 ? Math.round(dur) : 15;
-      const waiting = rows.filter((r) => r.state === "WAITING"); const ranked = [...waiting].sort((a, b) => effectiveRank(a.priority, Date.parse(now) - new Date(a.joined_at).getTime()) - effectiveRank(b.priority, Date.parse(now) - new Date(b.joined_at).getTime()) || new Date(a.joined_at).getTime() - new Date(b.joined_at).getTime() || a.seq - b.seq);
+      const ranked = rankWaiting(RADIOLOGY_QUEUE, rows.map(core), now);
       return { branchId, day, averageMinutes: avg, now: rows.filter((r) => r.state !== "WAITING").map(view), waiting: ranked.map((r, n) => ({ label: label(r.modality, r.seq), position: n + 1, priority: r.priority, estimatedWaitMinutes: n * avg })) };
     });
   }

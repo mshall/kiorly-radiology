@@ -125,8 +125,16 @@ test("signing requires verified, unexpired credentials and a human", async () =>
   })();
   await w.app.amendReport(f.rad, f.reportId, "AMENDMENT", "needs correction"); // starts a draft v2 (assignee rad-1)
   await w.app.saveReportDraft(f.rad, f.reportId, { language: "en", technique: "t", findings: "f2", impression: "i2" });
-  await rejectsCode(w.app.signReport({ ...f.rad, credentialStatus: "EXPIRED" }, f.reportId), "CREDENTIAL_NOT_VERIFIED");
-  await rejectsCode(w.app.signReport({ ...f.rad, licenceExpiresAt: "2020-01-01T00:00:00.000Z" }, f.reportId), "LICENCE_EXPIRED");
+  // S12: the centre's credential register decides; a token claiming VERIFIED never overrides it
+  const setCreds = (q: string) => w.db.system((c) => c.query(`update staff_credentials set ${q} where org_id=$1 and staff_ref='rad-1'`, [s.orgId]));
+  await setCreds("status='SUSPENDED'");
+  await rejectsCode(w.app.signReport({ ...f.rad, credentialStatus: "VERIFIED", licenceExpiresAt: "2099-01-01T00:00:00.000Z" }, f.reportId), "CREDENTIAL_NOT_VERIFIED");
+  await setCreds("status='VERIFIED', expires_on='2020-01-01'");
+  await rejectsCode(w.app.signReport(f.rad, f.reportId), "LICENCE_EXPIRED");
+  await setCreds("status='VERIFIED', expires_on='2030-01-01'");
+  await w.db.system((c) => c.query("update staff_credentials set status='REVOKED' where org_id=$1 and staff_ref='rad-1' and kind='SYNDICATE_REGISTRATION'", [s.orgId]));
+  await rejectsCode(w.app.signReport(f.rad, f.reportId), "CREDENTIAL_NOT_VERIFIED"); // a lapsed syndicate registration alone blocks signing
+  await setCreds("status='VERIFIED'");
   await rejectsCode(w.app.signReport({ ...f.rad, role: "SERVICE" }, f.reportId), "AUTOMATED_SIGNING_FORBIDDEN");
   await rejectsCode(w.app.signReport({ ...f.rad, clinicalRole: "RADIOGRAPHER" }, f.reportId), "SIGNER_ROLE");
   await w.app.saveReportDraft(f.rad, f.reportId, { language: "en", technique: "t", findings: "f2", impression: "i2" }, true);

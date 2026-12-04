@@ -1,4 +1,6 @@
 import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
+const catalogue = createRequire(import.meta.url)("@kiorex/contracts/flags/catalogue.json");
 import { flagGate } from "@kiorex/engines";
 import { DomainError, reconcileStudy, examMachine, sha256, verifySeal } from "@kiorly/radiology-domain";
 import type { PacsAdapter, ReportVersion } from "@kiorly/radiology-domain";
@@ -28,6 +30,20 @@ export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean
     flags: defs.map((d) => ({ key: d.key, launchLocked: d.launchLocked, gateSatisfied: !d.launchLocked || !!evidence[d.key]?.trim(), values: { orgs: { [orgId]: enabled.includes(d.key) ? "ON" as const : "OFF" as const } } })) };
   return flagGate.isEnabled(snapshot, defs, key, { orgId });
 }
+/**
+ * Feature switch for the world-class features (contracts 1.56.0 catalogue): a flag the manifest marks defaultOn is ON unless the organisation listed it in
+ * flags.disabled; launch-locked flags keep the gate (enabled AND gate evidence, as flagOn); anything else is ON only when enabled. Never a safety control (ADR-025).
+ */
+export async function featureOn(c: Tx, orgId: string, key: string): Promise<boolean> {
+  const def = radiologyManifest.featureFlags.find((f) => f.key === key); if (!def) return false;
+  if (def.launchLocked) return flagOn(c, orgId, key);
+  const v = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId])).rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[] };
+  // the default comes from the contracts catalogue (founder defaults, 1.56.0): an unlocked catalogue flag is ON unless the organisation switched it off
+  return CATALOGUE_ON.has(key) ? !(v.disabled ?? []).includes(key) : (v.enabled ?? []).includes(key);
+}
+const CATALOGUE_ON: ReadonlySet<string> = new Set((catalogue as { flags: { key: string; product: string; launchLocked: boolean }[] }).flags.filter((f) => f.product === "kiorly-radiology" && !f.launchLocked).map((f) => f.key));
+/** Throws FEATURE_DISABLED (403) when the feature is off for the organisation. */
+export async function requireFeature(c: Tx, orgId: string, key: string): Promise<void> { if (!(await featureOn(c, orgId, key))) throw new DomainError("FEATURE_DISABLED", `${key} is off for this organisation`); }
 export const secretsOf = (d: Deps) => { if (!d.secrets) throw new DomainError("SECRETS_NOT_CONFIGURED", "no secret store is configured (RM_SECRETS_KEY)"); return d.secrets; };
 const MAX_ATTEMPTS = 8;
 const backoffMs = (attempts: number) => Math.min(30_000 * 2 ** (attempts - 1), 3_600_000);

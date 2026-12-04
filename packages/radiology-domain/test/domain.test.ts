@@ -374,7 +374,10 @@ test("radiology manifest passes the framework conformance suite across all four 
   const r = runConformance(radiologyManifest);
   assert.deepEqual(r.failures, []);
   assert.ok(r.checks > 40);
-  assert.ok(radiologyManifest.featureFlags.every((f) => !f.defaultOn && f.launchLocked));
+  // no manifest flag defaults on while the vertical is BUILD; the world-class features (contracts 1.56.0, founder defaults ON) are not launch-locked,
+  // their ON default comes from the contracts catalogue (apps/api featureOn); every other flag stays launch-locked
+  const WORLD_CLASS = new Set(["online_booking", "waitlist", "digital_forms", "insurance_claims", "followup_reminders", "feedback", "analytics", "inventory", "equipment", "credential_alerts", "data_requests", "referrer_portal", "self_checkin", "structured_reporting", "dose_tracking", "protocolling", "outside_import", "prep_instructions", "screening_programme"].map((k) => `radiology.${k}`));
+  assert.ok(radiologyManifest.featureFlags.every((f) => !f.defaultOn && (f.launchLocked || WORLD_CLASS.has(f.key))));
   assert.ok(radiologyManifest.integrations.every((i) => i.validationStatus === "NOT_VALIDATED"));
   assert.equal(new VerticalRegistry().register(radiologyManifest), undefined);
 });

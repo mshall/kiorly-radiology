@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -93,6 +93,8 @@ export function setupApi(d: Deps) {
         const def = defs.get(f); if (!def) throw new DomainError("INVALID_CONFIG", `unknown flag ${f}`);
         if (def.launchLocked && !evidence[f]?.trim()) throw new DomainError("LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE", `${f} needs gate evidence`);
       }
+      // world-class features ship ON (contracts 1.56.0); an organisation may switch one OFF here (never a launch-locked flag or a safety control)
+      for (const f of ((v?.disabled ?? []) as string[])) { const def = defs.get(f); if (!def || def.launchLocked) throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
     } else if (key === "release_policy") {
       if (typeof v?.releaseRequiresPayment !== "boolean" || typeof v?.peerReviewRequired !== "boolean") throw new DomainError("INVALID_CONFIG", "release policy needs two booleans");
     } else if (key === "retention") {
@@ -102,6 +104,16 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "credential_rules") {
+      // S12: which credential kinds a right needs (each requirement: anyOf kinds, optional scope); a centre can only add requirements on top of the defaults
+      const KINDS = ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION", "SPECIALTY_CERTIFICATE", "RADIATION_SAFETY", "CPR_BLS", "OTHER"];
+      if (!v || typeof v !== "object" || Array.isArray(v)) throw new DomainError("INVALID_CONFIG", "credential rules by right");
+      for (const [right, rule] of Object.entries(v)) {
+        const r = rule as { right?: string; requires?: { anyOf?: string[]; scope?: string }[] };
+        if (!["report-signing", "screening-rule-approval"].includes(right) || r.right !== right || !Array.isArray(r.requires) || !r.requires.length || r.requires.some((q) => !Array.isArray(q.anyOf) || !q.anyOf.length || q.anyOf.some((k) => !KINDS.includes(k))))
+          throw new DomainError("INVALID_CONFIG", `invalid credential rule for ${right}`);
+        if (!r.requires.some((q) => q.anyOf!.length === 1 && q.anyOf![0] === "PROFESSIONAL_LICENCE")) throw new DomainError("INVALID_CONFIG", "a right always needs the professional licence");
+      }
     } else if (key === "kiorly_pay") {
       const id = (x: unknown) => x === undefined || (typeof x === "string" && /^[A-Za-z0-9_.:-]{1,120}$/.test(x));
       if (!v || typeof v !== "object" || !id(v.standaloneMerchantId) || !id(v.marketplaceMerchantId)) throw new DomainError("INVALID_CONFIG", "merchant ids are 1 to 120 safe characters");
