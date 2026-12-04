@@ -34,3 +34,5 @@ export * from "./staff-access.ts";
 export * from "./audit-chain-store.ts";
 export * from "./outbox-emit.ts";
 export * from "./vertical-api.ts";
+export * from "./inbox-api.ts";
+export * from "./pay-intent.ts";
