@@ -1,4 +1,5 @@
 import { onlinePaymentsApi } from "./online-payments.ts";
+import { subscriptionApi } from "./subscription.ts";
 import { setupApi } from "./setup.ts";
 import { clinicalApi } from "./clinical.ts";
 import { identityApi } from "./patient-identity.ts";
@@ -65,6 +66,9 @@ export function buildApp(d0: Deps) {
   const inbox = inboxApi(d);
   // WS5 Kiorly Pay online payments (flag radiology.kiorly_pay, off); a cancelled, rejected or no-show booking cancels its open intents at the gateway
   const online = onlinePaymentsApi(d);
+  // E33 SaaS subscription on @kiorly/commerce-kernel; a Kiorly Pay callback for a renewal invoice goes to the kernel, never to the booking payments
+  const subscription = subscriptionApi(d);
+  const payCallback: typeof online.payCallback = async (raw, headers) => subscription.isRenewalEvent(raw) ? subscription.subscriptionRenewalCallback(raw, headers) as never : online.payCallback(raw, headers);
   let engagement: ReturnType<typeof engagementApi> | undefined;
   // S02: a cancellation offers the freed slot to the waitlist (never fails the cancellation)
   const bookingEvent: typeof clinical.bookingEvent = async (p, bookingId, event, key) => { const r = await clinical.bookingEvent(p, bookingId, event, key); if (["cancel", "reject", "mark_no_show"].includes(event)) await online.onlinePaymentCancelOpen(p.orgId, bookingId).catch(() => undefined); if (event === "cancel" && !r.replayed) await engagement?.offerFreedSlot(p.orgId, bookingId).catch(() => undefined); return r; };
@@ -80,7 +84,7 @@ export function buildApp(d0: Deps) {
   // contracts 1.57.0 /vertical/v1 (KVF router): Kiorex's patient-side reads and holds, forms and insurance status
   const vertical = verticalApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, getBookingHold: holds.getBookingHold as never, createBooking: clinical.createBooking as never,
     bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never, recordSurveyResponse: (o, s, r) => engagement!.recordSurveyResponse(o, s, r), recordProviderRating: (o, r) => engagement!.recordProviderRating(o, r) });
-  return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...reviewsApi(d), ...terminologyApi(d), ...reconciliationApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
+  return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, payCallback, ...subscription, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...reviewsApi(d), ...terminologyApi(d), ...reconciliationApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
     ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
     ...kiorexConnectApi(d),

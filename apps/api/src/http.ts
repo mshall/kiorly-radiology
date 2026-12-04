@@ -260,6 +260,14 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/billing/ledger", ({ p, query }) => app.accountantExport(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }));
   add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
   add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));
+  // E33 subscription (commerce-kernel): the centre's plan, auto-renew, payment-method token, activation; Kiorly administrators set plan prices and force auto-renew
+  add("GET", "/v1/subscription", ({ p }) => app.subscriptionView(p));
+  add("GET", "/v1/subscription/impact", ({ p, query }) => app.subscriptionImpact(p, query.get("to") ?? undefined));
+  add("POST", "/v1/subscription/auto-renew", ({ p, body }) => app.subscriptionAutoRenew(p, body ?? {}));
+  add("POST", "/v1/subscription/payment-method", ({ p, body }) => app.subscriptionPaymentMethod(p, body ?? {}));
+  add("POST", "/v1/subscription/activate", ({ p, body }) => app.subscriptionActivate(p, body ?? {}));
+  add("POST", "/v1/admin/plan-prices", ({ p, body }) => app.setPlanPrice(p, body ?? {}));
+  add("POST", "/v1/admin/organizations/:id/subscription/force-auto-renew", ({ p, params, body }) => app.subscriptionForceAutoRenew(p, params[0]!, body ?? {}));
   add("POST", "/v1/reconciliation/lines", ({ p, body }) => app.importStatementLines(p, body ?? {}));
   add("POST", "/v1/reconciliation/run", ({ p, body }) => app.reconcileRun(p, body ?? {}));
   add("GET", "/v1/reconciliation", ({ p, query }) => app.reconciliationStatus(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));

@@ -13,6 +13,7 @@
     "@kiorex/engines": "file:../../vendor/kiorex-engines-0.13.4.tgz",
     "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",
     "@kiorex/pay-contract": "file:../../vendor/kiorex-pay-contract-1.3.0.tgz",
+    "@kiorly/commerce-kernel": "file:../../vendor/kiorly-commerce-kernel-0.1.0.tgz",
     "@kiorly/radiology-adapters": "*",
     "@kiorly/radiology-domain": "*",
     "@kiorly/vertical-framework": "*",

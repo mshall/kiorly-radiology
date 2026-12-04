@@ -26,6 +26,7 @@ const NO_ORG_ID: Record<string, string> = {
   schema_migrations: "migration bookkeeping, no tenant data",
   referrals: "cross-tenant by design (issuer and claimant); RLS on issuer_org_id / claimed_org_id",
   inbox: "idempotency keys only (source, key), no payload",
+  plan_prices: "E33: the platform's plan price list (edition, market, interval), the same for every centre; no tenant data; written only by a Kiorly administrator",
 };
 
 const ownerRows = async (sql: string, args: unknown[] = []) => (await w.db.system((c) => c.query(sql, args))).rows;

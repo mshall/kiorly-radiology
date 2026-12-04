@@ -20,6 +20,8 @@ export interface Deps {
   commsCallbackSecrets?: string[];
   /** WS5 Kiorly Pay: the signed product client (@kiorex/pay-contract ./client), the product callback secrets (current, previous) and the verifier (@kiorex/contracts verifyWebhook). Absent = online payment answers PAY_NOT_CONFIGURED. */
   payClient?: import("@kiorly/vertical-framework").PayClientPort | null; payCallbackSecrets?: string[]; payVerify?: import("@kiorly/vertical-framework").CallbackVerifier;
+  /** E33 subscription (commerce-kernel): RM_BILLING_MODE ("real" = Kiorly Pay, else the kernel mock), the saved-method charge toward the Kiorly SaaS merchant, its tenant id (KIORLY_PAY_SAAS_ORG_ID), the policy JSON (RM_SUBSCRIPTION_POLICY_JSON); tests inject `billing`. */
+  billingMode?: () => string | undefined; chargeSavedMethod?: import("@kiorly/commerce-kernel").KiorlyPayChargeSavedMethod | null; saasOrgId?: string; subscriptionPolicyJson?: string; billing?: import("@kiorly/commerce-kernel").BillingChargePort;
   /** G-XP-01: the Passport the partner API trusts (issuer, audience, JWKS URL, allow-listed clients). Absent = every partner call answers 503 PARTNER_API_NOT_CONFIGURED. */
   partnerTrust?: import("./passport-token.ts").PassportTrust | null;
   /** Tests only: an injected verifier (the real one is built from partnerTrust). */
