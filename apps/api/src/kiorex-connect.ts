@@ -13,26 +13,23 @@ import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
 import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorex-connect.logic.ts";
 
-function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus; termsAccepted: boolean }) {
-  const pack = providerOnboarding.EGYPT_POLICY_PACK_V1;
+/**
+ * Provider policy advice from the shared engines helper (engines 0.14.0 providerOnboarding.adviceFor, OB-06): no local copy of the policy mapping. The
+ * applicant's own statements are the organisation type and operating mode; `verification` holds only what Kiorex records (FIXTURE here: advice is display
+ * only and never activates anything). An unknown market fails closed in the engine; the screen then shows no advice instead of a wrong one.
+ */
+function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus; termsAccepted: boolean }): providerOnboarding.ProviderPolicyAdvice | null {
   const marketplaceIntent = ["REQUESTED", "CHANGES_REQUESTED", "APPROVED", "PAUSED"].includes(input.status);
-  const operatingMode: providerOnboarding.OperatingMode = marketplaceIntent ? "KIOREX_MARKETPLACE" : "KIORLY_STANDALONE";
-  const organizationType: providerOnboarding.OrganizationType = "SINGLE_BRANCH";
-  const req = providerOnboarding.requirementsFor(pack, { verticals: ["RADIOLOGY"], organizationType, operatingMode });
-  const draft = providerOnboarding.seedRequiredTasks({
-    applicationId: "radiology-connect", countryCode: (input.market ?? "EG").toUpperCase().slice(0, 2) || "EG",
-    verticals: ["RADIOLOGY"], organizationType, operatingMode, status: "CONFIGURATION_IN_PROGRESS", verificationMode: "FIXTURE",
-    tasks: {}, riskSignals: [], agreementsSigned: input.termsAccepted, subscriptionReady: true, payReady: false,
-    workspaceProvisioned: true, marketplaceEligible: marketplaceIntent, policyVersion: pack.version,
-  }, pack);
-  const risk = providerOnboarding.assessRisk(draft, pack);
-  return {
-    policyVersion: pack.version, countryCode: pack.countryCode, vertical: "RADIOLOGY" as const, operatingMode, organizationType,
-    documents: req.documents.map((d) => ({ key: d.key, kind: d.kind, required: d.required })),
-    credentials: req.credentials.map((c) => ({ key: c.key, kind: c.kind, required: c.required, ...(c.registry ? { registry: c.registry } : {}) })),
-    activationGates: providerOnboarding.activationGates(draft, risk), risk,
-    straightThroughEligible: providerOnboarding.straightThroughEligible(draft, pack), productionVerificationRequired: true as const, governmentRegistryIntegration: "AWAITING_HUMAN_CONFIRMATION" as const,
-  };
+  try {
+    return providerOnboarding.adviceFor({
+      verticals: ["RADIOLOGY"], market: (input.market ?? "EG").toUpperCase().slice(0, 2) || "EG", organizationType: "SINGLE_BRANCH",
+      operatingMode: marketplaceIntent ? "KIOREX_MARKETPLACE" : "KIORLY_STANDALONE", status: "CONFIGURATION_IN_PROGRESS",
+      verification: { verificationMode: "FIXTURE", agreementsSigned: input.termsAccepted, subscriptionReady: true, payReady: false, workspaceProvisioned: true, marketplaceEligible: marketplaceIntent },
+    });
+  } catch (e) {
+    if ((e as { code?: string }).code === "UNKNOWN_MARKET") return null;
+    throw e;
+  }
 }
 
 const KEY = "kiorex_connect";
@@ -122,7 +119,7 @@ export function kiorexConnectApi(d: Deps) {
   async function get(p: Principal) {
     requirePermission(p, "radiology.admin");
     const doc = await loadDoc(p.orgId);
-    const org = (await db.system((c) => c.query("select kiorex, name from organizations where id=$1", [p.orgId]))).rows[0];
+    const org = (await db.system((c) => c.query("select kiorex, name, country from organizations where id=$1", [p.orgId]))).rows[0];
     const status: ConnectStatus = org?.kiorex === "CONNECTED" && !doc.request ? "APPROVED" : doc.status;
     const steps = computeRadiologySteps(await facts(p.orgId, status, doc));
     const providerPolicy = radiologyProviderPolicy({ market: org?.country as string | undefined, status, termsAccepted: !!doc.terms });
