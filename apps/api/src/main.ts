@@ -1,4 +1,8 @@
 import { HmacAttestor, SimulatedPacs } from "@kiorly/radiology-domain";
+import { readFileSync } from "node:fs";
+import { pdfDocument } from "@kiorex/engines";
+/** S17: the shaped-PDF font (a TrueType file the deployment supplies). A missing or unreadable file keeps the Latin PDF and is logged, never fatal. */
+const pdfFontFrom = (path?: string) => { if (!path) return {}; try { return { pdfFont: pdfDocument.parseTrueType(readFileSync(path), "ReportFont") }; } catch (e) { console.error(`pdf font not loaded: ${(e as Error).message}`); return {}; } };
 import { MockDrive, GOOGLE_ENDPOINTS, DEFAULT_POLICY } from "@kiorly/radiology-adapters";
 import type { PacsLogger } from "@kiorly/radiology-adapters";
 import { pgSecretStore } from "./secret-store.ts";
@@ -48,7 +52,7 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
   // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },

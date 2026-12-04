@@ -10,7 +10,7 @@ import { emit } from "./outbox.ts";
 import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import { setupApi } from "./setup.ts";
-import { sealedHtml, sealedPdf } from "./sealed-document.ts";
+import { sealedHtml, sealedPdf, sealedPdfShaped } from "./sealed-document.ts";
 import type { SealedDoc } from "./sealed-document.ts";
 import type { Deps } from "./deps.ts";
 import { postLedger, postMirror } from "@kiorly/vertical-framework";
@@ -184,7 +184,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
       const dep = nf((await c.query("select e.department_id from reports r join exams e on e.id=r.exam_id where r.id=$1", [reportId])).rows[0], "report"); requirePermission(p, "radiology.view", dep.department_id);
       const doc = await buildDoc(c, p.orgId, reportId, versionNo);
       await audit(c, p.orgId, p.userId, "SEALED_DOCUMENT_READ", "report", reportId, { format, versionNo: doc.versionNo });
-      return format === "pdf" ? { contentType: "application/pdf", body: sealedPdf(doc) } : { contentType: "text/html; charset=utf-8", body: Buffer.from(sealedHtml(doc)) };
+      return format === "pdf" ? { contentType: "application/pdf", body: d.pdfFont ? sealedPdfShaped(doc, d.pdfFont) : sealedPdf(doc) } : { contentType: "text/html; charset=utf-8", body: Buffer.from(sealedHtml(doc)) };
     });
   }
 

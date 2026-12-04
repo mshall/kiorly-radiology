@@ -1,3 +1,4 @@
+import { pdfDocument } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 
 /** Everything a sealed report document shows. No more than the report itself: no internal ids except the accession and the public verification code. */
@@ -65,4 +66,32 @@ export function sealedPdf(d: SealedDoc): Buffer {
   const xref = Buffer.byteLength(out, "latin1");
   out += `xref\n0 ${objs.length}\n0000000000 65535 f \n${offs.slice(1).map((o) => `${String(o).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${objs.length} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
   return Buffer.from(out, "latin1");
+}
+
+// ---------- S17: shaped Arabic and Latin PDF through the shared @kiorex/engines document engine (font from the centre's licensed TrueType file) ----------
+/**
+ * A real PDF in the report's language: Arabic shaping and right-to-left layout, the sealed content, and the verification code with its QR (engine seal).
+ * Needs the TrueType font the deployment supplies (RM_PDF_FONT_PATH, a licensed or OFL Arabic font; a human/infrastructure step). Without it the API keeps the
+ * Latin-only PDF and the printable HTML. A character the font cannot draw is refused (PDF_FONT_REQUIRED), never drawn as an empty box.
+ */
+export function sealedPdfShaped(d: SealedDoc, font: pdfDocument.Font): Buffer {
+  const t = L[d.language];
+  const blocks: pdfDocument.Block[] = [
+    { kind: "title", text: `${d.centreName} · ${t.title}` },
+    { kind: "fields", rows: [[t.patient, d.patientName], [t.dob, d.patientDob], [t.accession, d.accession], [t.modality, d.modality], [t.procedure, d.procedure],
+      [t.version, `${d.versionNo}${d.kind === "ADDENDUM" ? ` · ${t.addendum}` : d.kind === "AMENDMENT" ? ` · ${t.amendment}` : ""}`], ...(d.reason ? [[t.reason, d.reason] as [string, string]] : [])] },
+    { kind: "rule" },
+    ...(d.technique ? [{ kind: "heading" as const, text: t.technique }, { kind: "paragraph" as const, text: d.technique }] : []),
+    { kind: "heading", text: t.findings }, { kind: "paragraph", text: d.findings },
+    { kind: "heading", text: t.impression }, { kind: "paragraph", text: d.impression },
+    { kind: "rule" },
+    { kind: "paragraph", text: `${t.signed} ${d.signedBy} ${t.on} ${d.signedAt.replace("T", " ").slice(0, 16)} UTC`, size: 9 },
+    { kind: "paragraph", text: `${t.hash}: ${d.contentHash}`, size: 8 },
+    ...(d.state === "SUPERSEDED" ? [{ kind: "paragraph" as const, text: t.superseded }] : []),
+    { kind: "paragraph", text: t.notice, size: 8 },
+  ];
+  try {
+    return pdfDocument.renderPdf({ direction: d.language === "ar" ? "rtl" : "ltr", title: t.title, blocks, createdAt: d.signedAt }, font,
+      { seal: { verificationCode: d.verificationCode, verifyUrl: d.verifyUrl, labels: { code: t.code, verify: t.verify, seal: t.hash } }, documentId: d.accession });
+  } catch (e) { if ((e as { code?: string }).code === "FONT_MISSING_GLYPHS") throw new DomainError("PDF_FONT_REQUIRED", "the configured font cannot draw every character of this report"); throw e; }
 }
