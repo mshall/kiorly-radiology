@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { DomainError } from "@kiorly/radiology-domain";
 
-export type Role = "STAFF" | "SERVICE" | "PATIENT" | "KIORLY_ADMIN";
+export type Role = "STAFF" | "SERVICE" | "PATIENT" | "KIORLY_ADMIN" | "REFERRER";
 export interface Principal {
   userId: string;
   orgId: string;
@@ -15,6 +15,8 @@ export interface Principal {
   licenceExpiresAt?: string | null;
   qualifications?: string[];
   patientKey?: string;
+  /** S21: a referring doctor's session (role REFERRER, no permissions): only their own consented referrals. */
+  referrerRef?: string;
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 

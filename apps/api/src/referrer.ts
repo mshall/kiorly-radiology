@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { requireRole } from "./auth.ts";
 import { DomainError as VfError, issueReferrerLink, moveReferral, openReferrerLink, receiveReferral, referrerView, releaseResult, revokeReferrerLink } from "@kiorly/vertical-framework";
 import type { Referral, ReferrerLink } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
@@ -22,6 +23,7 @@ const iso = (v: unknown) => new Date(v as string).toISOString();
 
 type Doc = (orgId: string, reportId: string, actor: string) => Promise<unknown>;
 export function referrerApi(d: Deps, x: { releasedReportDocument: Doc }) {
+  const SESSION_SECONDS = 3600;
   const { db } = d;
   /** Rebuilds the KVF referral from Radiology's records, so the referrer sees exactly what happened. */
   async function derive(c: Tx, orgId: string, referralId: string): Promise<Referral> {
@@ -84,5 +86,77 @@ export function referrerApi(d: Deps, x: { releasedReportDocument: Doc }) {
     if (!referral.releasedResults.some((r) => r.resultRef === reportId)) throw new DomainError("NOT_FOUND", "report");
     return { document: await x.releasedReportDocument(orgId, reportId, `referrer-link:${linkId}`) };
   }
-  return { issueReferrerPortalLink, revokeReferrerPortalLink, openReferrerPortal, referrerPortalReport };
+  // ---------------------------------------------------------------- referrer accounts through Kiorex Passport
+  type SignIn = { code?: unknown; codeVerifier?: unknown; redirectUri?: unknown; nonce?: unknown };
+  async function passportIdentity(i: SignIn) {
+    if (!d.referrerPassport) throw new DomainError("NOT_CONFIGURED", "referrer sign-in through Kiorex Passport is not configured");
+    for (const k of ["code", "codeVerifier", "redirectUri"] as const) if (typeof i[k] !== "string" || !(i[k] as string).length || (i[k] as string).length > 2000) throw new DomainError("INVALID_INPUT", `${k} is required`);
+    const id = await d.referrerPassport.exchange({ code: i.code as string, codeVerifier: i.codeVerifier as string, redirectUri: i.redirectUri as string, ...(typeof i.nonce === "string" ? { nonce: i.nonce } : {}) })
+      .catch(() => { throw new DomainError("PASSPORT_SIGN_IN_FAILED", "Kiorex Passport sign-in did not complete"); });
+    if (!id.phoneVerified) throw new DomainError("PHONE_NOT_VERIFIED", "a verified phone number in Kiorex Passport is required");
+    return id;
+  }
+  const session = (orgId: string, a: Record<string, any>) => ({ token: d.tokens.sign({ userId: `referrer:${a.id}`, orgId, role: "REFERRER", permissions: [], departmentIds: [], referrerRef: a.referrer_ref } as Principal, SESSION_SECONDS), expiresInSeconds: SESSION_SECONDS, referrerRef: a.referrer_ref as string, displayName: (a.display_name ?? null) as string | null });
+  /** Public: a referrer who opened a valid link signs in with Passport; the account is bound to the link's referrer identity (once, per Passport subject). */
+  async function claimReferrerAccount(orgId: string, linkId: string, secret: string, i: SignIn) {
+    const { link } = await opened(orgId, linkId, secret);
+    const id = await passportIdentity(i);
+    return db.tenant(orgId, async (c) => {
+      const cur = (await c.query("select * from referrer_accounts where org_id=$1 and passport_sub=$2", [orgId, id.sub])).rows[0];
+      if (cur?.revoked_at) throw new DomainError("FORBIDDEN", "this referrer account was closed by the centre");
+      if (cur && cur.referrer_ref !== link.referrerRef) throw new DomainError("REFERRER_MISMATCH", "this Passport account belongs to another referrer at this centre");
+      const a = cur ?? (await c.query("insert into referrer_accounts(org_id,id,passport_sub,referrer_ref,display_name,phone,created_at) values($1,$2,$3,$4,$5,$6,$7) returning *", [orgId, randomUUID(), id.sub, link.referrerRef, id.name?.slice(0, 120) ?? null, id.phone, d.now()])).rows[0];
+      await c.query("update referrer_accounts set last_sign_in_at=$3 where org_id=$1 and id=$2", [orgId, a.id, d.now()]);
+      await audit(c, orgId, `referrer:${a.id}`, cur ? "REFERRER_SIGNED_IN" : "REFERRER_ACCOUNT_CLAIMED", "referral", link.referralId, { linkId });
+      return session(orgId, a);
+    });
+  }
+  /** Public: a returning referrer signs in with Passport (the account exists for this centre). */
+  async function referrerSignIn(orgId: string, i: SignIn) {
+    if (typeof orgId !== "string" || !/^[A-Za-z0-9_.:-]{1,80}$/.test(orgId)) throw new DomainError("NOT_FOUND", "account");
+    const id = await passportIdentity(i);
+    return db.tenant(orgId, async (c) => {
+      const a = (await c.query("select * from referrer_accounts where org_id=$1 and passport_sub=$2 and revoked_at is null", [orgId, id.sub])).rows[0];
+      if (!a) throw new DomainError("NOT_FOUND", "no referrer account for this Passport account at this centre; open a referral link first");
+      await c.query("update referrer_accounts set last_sign_in_at=$3 where org_id=$1 and id=$2", [orgId, a.id, d.now()]);
+      await audit(c, orgId, `referrer:${a.id}`, "REFERRER_SIGNED_IN", "referrer_account", a.id);
+      return session(orgId, a);
+    });
+  }
+  /** The referrals that name this referrer and still have an active link (the patient's consent); status and released results only. */
+  async function activeReferrals(c: Tx, p: Principal) {
+    const acct = (await c.query("select revoked_at from referrer_accounts where org_id=$1 and id=$2", [p.orgId, p.userId.replace(/^referrer:/, "")])).rows[0];
+    if (!acct || acct.revoked_at) throw new DomainError("FORBIDDEN", "this referrer account is closed");
+    const ids = (await c.query("select distinct referral_id from referrer_links where org_id=$1 and referrer_ref=$2 and revoked_at is null and expires_at > $3", [p.orgId, p.referrerRef, d.now()])).rows.map((r) => r.referral_id as string);
+    const out: { referralId: string; view: ReturnType<typeof referrerView>; referral: Referral }[] = [];
+    for (const id of ids) { const r = await derive(c, p.orgId, id).catch(() => null); if (r && r.referrerRef === p.referrerRef) out.push({ referralId: id, view: referrerView(r), referral: r }); }
+    return out;
+  }
+  async function myReferrals(p: Principal) {
+    requireRole(p, "REFERRER"); if (!p.referrerRef) throw new DomainError("FORBIDDEN", "no referrer identity");
+    return db.tenant(p.orgId, async (c) => {
+      if (!(await featureOn(c, p.orgId, FLAG_REFERRER))) throw new DomainError("FEATURE_DISABLED", `${FLAG_REFERRER} is off for this organisation`);
+      return { referrals: (await activeReferrals(c, p)).map((x) => ({ referralId: x.referralId, state: x.view.state, receivedAt: x.view.receivedAt, ...(x.view.scheduledFor ? { scheduledFor: x.view.scheduledFor } : {}), timeline: x.view.timeline, results: x.view.results })) };
+    });
+  }
+  async function myReferralReport(p: Principal, referralId: string, reportId: string) {
+    requireRole(p, "REFERRER"); if (!p.referrerRef) throw new DomainError("FORBIDDEN", "no referrer identity");
+    const ok = await db.tenant(p.orgId, async (c) => (await activeReferrals(c, p)).some((x) => x.referralId === referralId && x.referral.releasedResults.some((r) => r.resultRef === reportId)));
+    if (!ok) throw new DomainError("NOT_FOUND", "report");
+    return { document: await x.releasedReportDocument(p.orgId, reportId, p.userId) };
+  }
+  async function listReferrerAccounts(p: Principal) {
+    requirePermission(p, "radiology.register");
+    return db.tenant(p.orgId, async (c) => ({ accounts: (await c.query("select id, referrer_ref, display_name, created_at, last_sign_in_at, revoked_at from referrer_accounts where org_id=$1 order by created_at desc limit 500", [p.orgId])).rows }));
+  }
+  async function revokeReferrerAccount(p: Principal, accountId: string) {
+    requirePermission(p, "radiology.register");
+    return db.tenant(p.orgId, async (c) => {
+      const u = await c.query("update referrer_accounts set revoked_at=$3, revoked_by=$4 where org_id=$1 and id=$2 and revoked_at is null returning id", [p.orgId, accountId, d.now(), p.userId]);
+      if (!u.rowCount) throw new DomainError("NOT_FOUND", "open referrer account");
+      await audit(c, p.orgId, p.userId, "REFERRER_ACCOUNT_REVOKED", "referrer_account", accountId); return { accountId, revoked: true };
+    });
+  }
+  async function referrerConfig() { return { passport: d.referrerPassport ? await d.referrerPassport.publicConfig() : { enabled: false, reason: "NOT_CONFIGURED" } }; }
+  return { issueReferrerPortalLink, revokeReferrerPortalLink, openReferrerPortal, referrerPortalReport, claimReferrerAccount, referrerSignIn, myReferrals, myReferralReport, listReferrerAccounts, revokeReferrerAccount, referrerConfig };
 }

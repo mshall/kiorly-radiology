@@ -189,6 +189,14 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/outside-imports", ({ p, body }) => app.startOutsideImport(p, body ?? {}));
   add("POST", "/v1/outside-imports/:id/instances", ({ p, params, body }) => app.addOutsideInstances(p, params[0]!, body ?? {}));
   add("POST", "/v1/outside-imports/:id/finish", ({ p, params, body }) => app.finishOutsideImport(p, params[0]!, body ?? {}));
+  add("GET", "/v1/outside-imports/pending", ({ p }) => app.pendingUploads(p));
+  add("POST", "/v1/outside-imports/:id/review", ({ p, params, body }) => app.reviewUpload(p, params[0]!, body ?? {}));
+  add("POST", "/v1/me/outside-imports", ({ p, body }) => app.patientStartUpload(p, body ?? {}));
+  add("POST", "/v1/me/outside-imports/:id/instances", ({ p, params, body }) => app.patientAddUpload(p, params[0]!, body ?? {}));
+  add("POST", "/v1/me/outside-imports/:id/finish", ({ p, params }) => app.patientFinishUpload(p, params[0]!));
+  add("POST", "/v1/referrer/referrals/:id/outside-imports", ({ p, params, body }) => app.referrerStartUpload(p, params[0]!, body ?? {}));
+  add("POST", "/v1/referrer/outside-imports/:id/instances", ({ p, params, body }) => app.referrerAddUpload(p, params[0]!, body ?? {}));
+  add("POST", "/v1/referrer/outside-imports/:id/finish", ({ p, params }) => app.referrerFinishUpload(p, params[0]!));
   add("GET", "/v1/patients/:key/outside-studies", ({ p, params }) => app.patientOutsideStudies(p, params[0]!));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
@@ -339,6 +347,20 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
     if (!limiter.allow(`rf:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
     return body?.reportId ? app.referrerPortalReport(String(body?.orgId ?? ""), String(body?.linkId ?? ""), String(body?.secret ?? ""), String(body.reportId)) : app.openReferrerPortal(String(body?.orgId ?? ""), String(body?.linkId ?? ""), String(body?.secret ?? ""));
   }, false);
+  // S21 referrer accounts: Passport sign-in for referring doctors, then their own consented referrals
+  add("GET", "/v1/public/referrer/config", () => app.referrerConfig(), false);
+  add("POST", "/v1/public/referrer/claim", async ({ body, headers }) => {
+    if (!limiter.allow(`rc:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return app.claimReferrerAccount(String(body?.orgId ?? ""), String(body?.linkId ?? ""), String(body?.secret ?? ""), body ?? {});
+  }, false);
+  add("POST", "/v1/public/referrer/signin", async ({ body, headers }) => {
+    if (!limiter.allow(`rs:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return app.referrerSignIn(String(body?.orgId ?? ""), body ?? {});
+  }, false);
+  add("GET", "/v1/referrer/referrals", ({ p }) => app.myReferrals(p));
+  add("GET", "/v1/referrer/referrals/:id/reports/:rid", ({ p, params }) => app.myReferralReport(p, params[0]!, params[1]!));
+  add("GET", "/v1/referrer-accounts", ({ p }) => app.listReferrerAccounts(p));
+  add("POST", "/v1/referrer-accounts/:id/revoke", ({ p, params }) => app.revokeReferrerAccount(p, params[0]!));
   add("POST", "/v1/public/shares/open", async ({ body, headers }) => {
     if (!limiter.allow(`sh:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
     const o = await app.openShare(String(body?.token ?? ""), "json"); return JSON.parse(o.body.toString());

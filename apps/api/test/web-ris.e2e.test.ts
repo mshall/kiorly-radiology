@@ -207,7 +207,7 @@ test("public pages pass axe in English and Arabic", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
   for (const locale of ["en-GB", "ar-EG"]) for (const scheme of ["light", "dark"]) {
     const context = await browser.newContext({ bypassCSP: true, locale, colorScheme: scheme }); await chooseTheme(context, scheme); const page = await context.newPage();
-    for (const path of ["verify.html?code=AAAA-AAAA-AAAA", "shared.html"]) {
+    for (const path of ["verify.html?code=AAAA-AAAA-AAAA", "shared.html", "referrer.html"]) {
       await page.goto(`${base}/app/${path}`); await page.waitForTimeout(250); await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
       const res = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } }));
       assert.deepEqual(res.violations.map((v: any) => `${path} ${locale} ${scheme}: ${v.id}`), []);
