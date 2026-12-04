@@ -22,6 +22,10 @@ export interface FormField { id: string; kind: FieldKind; label: Localised; requ
 export interface FormTemplate {
   templateRef: string; version: number; product: VerticalProduct; orgRef: string; kind: FormKind; title: Localised; fields: FormField[];
   requiresSignature?: boolean; status: "DRAFT" | "PUBLISHED" | "RETIRED"; authoredBy: "PROVIDER";
+  /** KVF 1.10: the full wording the patient reads (e.g. a long consent text), in English and Arabic; part of the digest the signature attests to. */
+  body?: Localised;
+  /** KVF 1.10: whether publishing needs a legal-review reference. Default: yes for any form that is signed (as before). A consent form always needs it. */
+  requiresLegalReview?: boolean;
   /** KVF approval record (not in the published template contract): who approved the wording and the legal review it rests on. */
   approvedBy?: string; legalReviewRef?: string; publishedAt?: string;
 }
@@ -43,24 +47,30 @@ export function checkTemplate(t: FormTemplate): void {
     if (choice && new Set(f.options!.map((o) => o.value)).size !== f.options!.length) throw bad(`field ${f.id} has a repeated option value`);
   }
   if (t.kind === "CONSENT" && !t.requiresSignature) throw bad("a consent form collects a signature");
+  if (t.body !== undefined && (!t.body?.en?.trim() || !t.body?.ar?.trim() || t.body.en.length > 20_000 || t.body.ar.length > 20_000)) throw bad("the wording needs English and Arabic (20000 characters at most each)");
+  if (t.requiresLegalReview !== undefined && typeof t.requiresLegalReview !== "boolean") throw bad("requiresLegalReview is true or false");
+  if (t.kind === "CONSENT" && t.requiresLegalReview === false) throw bad("a consent form always needs the legal review of its wording");
 }
+/** Whether publishing this template needs a legal-review reference: as configured, else any signed form; a consent form always. */
+export const needsLegalReview = (t: FormTemplate): boolean => t.kind === "CONSENT" || (t.requiresLegalReview ?? !!t.requiresSignature);
 
 /** Publishing makes a version fillable. A form that collects a signature needs the approver and the legal-review reference (human gate). */
 export function publishTemplate(t: FormTemplate, i: { by: string; at: string; legalReviewRef?: string }): FormTemplate {
   if (t.status !== "DRAFT") throw new DomainError("INVALID_TRANSITION", "only a draft is published");
   checkTemplate(t);
-  if (t.requiresSignature && !i.legalReviewRef?.trim()) throw new DomainError("LEGAL_REVIEW_REQUIRED", "a form that is signed needs the reference of the legal review of its wording");
+  if (needsLegalReview(t) && !i.legalReviewRef?.trim()) throw new DomainError("LEGAL_REVIEW_REQUIRED", "this form needs the reference of the legal review of its wording");
   if (!i.by) throw bad("the approver is required");
   return { ...t, status: "PUBLISHED", approvedBy: i.by, publishedAt: i.at, ...(i.legalReviewRef?.trim() ? { legalReviewRef: i.legalReviewRef.trim() } : {}) };
 }
 export function retireTemplate(t: FormTemplate): FormTemplate { if (t.status !== "PUBLISHED") throw new DomainError("INVALID_TRANSITION", "only a published form is retired"); return { ...t, status: "RETIRED" }; }
 /** Changing wording or fields is a new DRAFT version; the published version stays as it was (submissions keep pointing at it). */
-export function nextVersion(t: FormTemplate, change: Partial<Pick<FormTemplate, "title" | "fields" | "requiresSignature">>): FormTemplate {
+export function nextVersion(t: FormTemplate, change: Partial<Pick<FormTemplate, "title" | "fields" | "requiresSignature" | "body" | "requiresLegalReview">>): FormTemplate {
   const { approvedBy: _a, legalReviewRef: _l, publishedAt: _p, ...rest } = t; void _a; void _l; void _p;
   return { ...rest, ...change, version: t.version + 1, status: "DRAFT" };
 }
-/** The wording digest a signature attests to (template ref, version, title and fields). */
-export const templateDigest = (t: FormTemplate): string => sha(canonicalJson({ r: t.templateRef, v: t.version, t: t.title, f: t.fields }));
+/** The wording digest a signature attests to (template ref, version, title, fields and, since KVF 1.10, the full wording when the template has one).
+ *  A template without a body keeps exactly its earlier digest. */
+export const templateDigest = (t: FormTemplate): string => sha(canonicalJson({ r: t.templateRef, v: t.version, t: t.title, f: t.fields, ...(t.body ? { b: t.body } : {}) }));
 
 export type Answer = string | number | boolean | string[] | null;
 export type Answers = Record<string, Answer>;

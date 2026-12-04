@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { signKiorlyRequest, verifySurveyToken } from "@kiorex/contracts";
 import { buildRequest } from "../src/comms.ts";
-import { buildSite, createWorld, who } from "./helpers.ts";
+import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
 
@@ -86,4 +86,15 @@ test("contracts 1.68.0: a centre with a long Arabic name still gets a survey lin
   await w.app.feedbackTick();
   const data = (await w.db.system((c) => c.query("select data from notifications_log where idempotency_key=$1", [`review:${b.bookingId}`]))).rows[0]?.data;
   const v = verifySurveyToken(data?.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok, "a valid sv1 link despite the long Arabic name");
+});
+
+test("KVF 1.10 wording: a form with its full wording is filled at the centre and never offered in the app (the contract form-template has no body yet)", async () => {
+  const LONG = "I understand the benefits and risks of the contrast medium (synthetic). ".repeat(10);
+  await w.app.saveFormDraft(who.admin(S.orgId), { templateRef: "contrast-consent", kind: "CONSENT", title: { en: "Contrast consent", ar: "موافقة الصبغة" }, requiresSignature: true, body: { en: LONG, ar: "أوافق على الصبغة. ".repeat(40) },
+    fields: [{ id: "agree", kind: "YES_NO", label: { en: "I agree", ar: "أوافق" }, required: true }, { id: "sig", kind: "SIGNATURE", label: { en: "Signature", ar: "التوقيع" }, required: true }] });
+  await rejectsCode(w.app.publishForm(who.admin(S.orgId), "contrast-consent", {}), "LEGAL_REVIEW_REQUIRED");
+  await w.app.publishForm(who.admin(S.orgId), "contrast-consent", { legalReviewRef: "LR-synthetic-1" });
+  assert.ok(!(await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId })).body.items.some((x: any) => x.templateRef === "contrast-consent"));
+  assert.equal((await call("GET", "/forms/templates/contrast-consent", { org: S.orgId })).status, 404);
+  assert.equal((await call("POST", "/forms/templates/contrast-consent/submissions", { org: S.orgId, body: { patientRef: S.patientKey, answers: { agree: true } } })).status, 404);
 });

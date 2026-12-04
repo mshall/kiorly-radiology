@@ -20,7 +20,7 @@ const FLAG = "radiology.digital_forms";
 const conv = (e: unknown): never => { if (e instanceof VfError) throw new DomainError(e.code, e.message); throw e; };
 const rowToTemplate = (r: Record<string, any>, orgId: string): FormTemplate => ({ templateRef: r.template_ref, version: Number(r.version), product: "RADIOLOGY", orgRef: orgId, kind: r.kind, title: r.title, fields: r.fields,
   requiresSignature: !!r.requires_signature, status: r.status, authoredBy: "PROVIDER", ...(r.approved_by ? { approvedBy: r.approved_by } : {}), ...(r.legal_review_ref ? { legalReviewRef: r.legal_review_ref } : {}),
-  ...(r.published_at ? { publishedAt: new Date(r.published_at).toISOString() } : {}) });
+  ...(r.published_at ? { publishedAt: new Date(r.published_at).toISOString() } : {}), ...(r.body ? { body: r.body } : {}), ...(r.requires_legal_review !== null && r.requires_legal_review !== undefined ? { requiresLegalReview: !!r.requires_legal_review } : {}) });
 const rowToSubmission = (r: Record<string, any>, orgId: string): FormSubmission => ({ submissionId: r.id, templateRef: r.template_ref, templateVersion: Number(r.template_version), orgRef: orgId, patientRef: r.patient_key,
   channel: r.channel, answers: r.answers, answersSha256: r.answers_sha256, submittedAt: new Date(r.submitted_at).toISOString(), ...(r.signature ? { signature: r.signature } : {}), ...(r.supersedes ? { supersedes: r.supersedes } : {}) });
 
@@ -30,22 +30,23 @@ export function formsApi(d: Deps) {
     return (await c.query("select * from form_templates where org_id=$1 and template_ref=$2 and ($3::text is null or status=$3) order by version desc limit 1", [orgId, ref, status ?? null])).rows[0];
   }
   /** A new form (version 1, DRAFT) or a new DRAFT version of an existing one (the published version stays as it was). */
-  async function saveFormDraft(p: Principal, i: { templateRef?: unknown; kind?: unknown; title?: unknown; fields?: unknown; requiresSignature?: unknown }) {
+  async function saveFormDraft(p: Principal, i: { templateRef?: unknown; kind?: unknown; title?: unknown; fields?: unknown; requiresSignature?: unknown; body?: unknown; requiresLegalReview?: unknown }) {
     requirePermission(p, "radiology.admin");
     if (typeof i.templateRef !== "string" || !/^[a-z0-9_-]{2,60}$/.test(i.templateRef)) throw new DomainError("INVALID_INPUT", "templateRef: 2 to 60 lower-case letters, digits, - or _");
     return db.tenant(p.orgId, async (c) => {
       await requireFeature(c, p.orgId, FLAG);
       const cur = await latest(c, p.orgId, i.templateRef as string);
       let t: FormTemplate;
+      const extra = { ...(i.body !== undefined ? { body: i.body as never } : {}), ...(typeof i.requiresLegalReview === "boolean" ? { requiresLegalReview: i.requiresLegalReview } : {}) };
       try {
-        if (cur && cur.status === "DRAFT") t = { ...rowToTemplate(cur, p.orgId), ...(i.title ? { title: i.title as never } : {}), ...(i.fields ? { fields: i.fields as never } : {}), ...(i.requiresSignature !== undefined ? { requiresSignature: !!i.requiresSignature } : {}), ...(i.kind ? { kind: i.kind as never } : {}) };
-        else if (cur) t = nextVersion(rowToTemplate(cur, p.orgId), { ...(i.title ? { title: i.title as never } : {}), ...(i.fields ? { fields: i.fields as never } : {}), ...(i.requiresSignature !== undefined ? { requiresSignature: !!i.requiresSignature } : {}) });
-        else t = { templateRef: i.templateRef as string, version: 1, product: "RADIOLOGY", orgRef: p.orgId, kind: i.kind as never, title: i.title as never, fields: i.fields as never, requiresSignature: !!i.requiresSignature, status: "DRAFT", authoredBy: "PROVIDER" };
+        if (cur && cur.status === "DRAFT") t = { ...rowToTemplate(cur, p.orgId), ...(i.title ? { title: i.title as never } : {}), ...(i.fields ? { fields: i.fields as never } : {}), ...(i.requiresSignature !== undefined ? { requiresSignature: !!i.requiresSignature } : {}), ...(i.kind ? { kind: i.kind as never } : {}), ...extra };
+        else if (cur) t = nextVersion(rowToTemplate(cur, p.orgId), { ...(i.title ? { title: i.title as never } : {}), ...(i.fields ? { fields: i.fields as never } : {}), ...(i.requiresSignature !== undefined ? { requiresSignature: !!i.requiresSignature } : {}), ...extra });
+        else t = { templateRef: i.templateRef as string, version: 1, product: "RADIOLOGY", orgRef: p.orgId, kind: i.kind as never, title: i.title as never, fields: i.fields as never, requiresSignature: !!i.requiresSignature, status: "DRAFT", authoredBy: "PROVIDER", ...extra };
         checkTemplate(t);
       } catch (e) { return conv(e); }
-      await c.query(`insert into form_templates(org_id,template_ref,version,kind,title,fields,requires_signature,status,created_by) values($1,$2,$3,$4,$5,$6,$7,'DRAFT',$8)
-        on conflict (org_id, template_ref, version) do update set kind=excluded.kind, title=excluded.title, fields=excluded.fields, requires_signature=excluded.requires_signature where form_templates.status='DRAFT'`,
-        [p.orgId, t.templateRef, t.version, t.kind, JSON.stringify(t.title), JSON.stringify(t.fields), !!t.requiresSignature, p.userId]);
+      await c.query(`insert into form_templates(org_id,template_ref,version,kind,title,fields,requires_signature,status,created_by,body,requires_legal_review) values($1,$2,$3,$4,$5,$6,$7,'DRAFT',$8,$9,$10)
+        on conflict (org_id, template_ref, version) do update set kind=excluded.kind, title=excluded.title, fields=excluded.fields, requires_signature=excluded.requires_signature, body=excluded.body, requires_legal_review=excluded.requires_legal_review where form_templates.status='DRAFT'`,
+        [p.orgId, t.templateRef, t.version, t.kind, JSON.stringify(t.title), JSON.stringify(t.fields), !!t.requiresSignature, p.userId, t.body ? JSON.stringify(t.body) : null, t.requiresLegalReview ?? null]);
       await audit(c, p.orgId, p.userId, "FORM_DRAFTED", "form", t.templateRef, { version: t.version });
       return { templateRef: t.templateRef, version: t.version, status: "DRAFT" };
     });
