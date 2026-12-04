@@ -710,6 +710,8 @@ const keepToken = (t) => { token = t; try { sessionStorage.setItem("rm_token", t
 async function loadLogin() { // what this environment offers: Kiorex Passport, and the test sign-in on test environments only
   try { const r = await fetch("/v1/auth/config"); if (r.ok) authCfg = await r.json(); } catch { /* API unreachable: Passport shows as unavailable */ }
   const on = !!authCfg.passport?.enabled; $("#ppbtn").disabled = !on; $("#ppnote").dataset.i = on ? "loginPassportReady" : "loginPassportOff"; $("#ppnote").textContent = T[lang][$("#ppnote").dataset.i];
+  // Arrived from Kiorly Home (?sso=passport&from=kiorly-home): start Passport at once; the Passport session is already open, so the person lands signed in
+  if (on && new URLSearchParams(location.search).get("sso") === "passport") { history.replaceState(null, "", location.pathname + location.hash); try { await window.kiorlyPassport.start(authCfg.passport, { lang }); return; } catch { /* stays on the sign-in page with the button */ } }
   $("#authbox").hidden = !authCfg.devLogin;
   if (!authCfg.devLogin) return;
   try { const r = await fetch("/v1/auth/dev-orgs"); if (!r.ok) return; const { orgs } = await r.json(); if (!orgs?.length) return;
