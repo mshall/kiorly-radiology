@@ -10,8 +10,7 @@ import { checkStructured, followupFor, contrastSafety,
   evaluateScreening, recordScreeningDecision, selfBookingAllowed, nextAccession, ingestInstance, reconcileStudy, integrity,
   createReport, saveDraft, submitForReview, confirmAiReviewed, signReport, releaseReport, verifySeal, startRevision, applySignedRevision,
   raiseCriticalFinding, acknowledgeCritical, escalationDue, newTracked,
-  REQUIRED_QUESTIONS,
-} from "@kiorly/radiology-domain";
+  REQUIRED_QUESTIONS, checkKeyImages } from "@kiorly/radiology-domain";
 import { postLedger } from "@kiorly/vertical-framework";
 import type { FollowupRule, ContrastFacts, ContrastPolicy, ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
 import { audit, transitionRow } from "./db.ts";
@@ -510,6 +509,10 @@ export function clinicalApi(d: Deps) {
         await requireFeature(c, p.orgId, "radiology.structured_reporting");
         const mod = (await c.query("select modality from exams where id=$1", [report.exam_id])).rows[0]?.modality as ModalityId;
         content = { ...content, structured: checkStructured(content.structured, mod) };
+      }
+      if (content?.keyImages !== undefined) { // R08: only images of this examination's own (matched) study
+        const uids = (await c.query("select study_instance_uid from study_refs where org_id=$1 and exam_id=$2 and reconciliation='MATCHED'", [p.orgId, report.exam_id])).rows.map((r) => r.study_instance_uid as string);
+        const ki = checkKeyImages(content.keyImages, uids); content = { ...content, keyImages: ki }; if (!ki.length) delete (content as { keyImages?: unknown }).keyImages;
       }
       const v = saveDraft(version, content, { aiAssisted }); await saveVersion(c, p.orgId, v); return { versionNo: v.versionNo, draftSaves: v.draftSaves };
     });

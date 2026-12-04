@@ -176,7 +176,8 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     const code = await ensureVerification(c, orgId, v);
     return { centreName: org?.name ?? "", patientName: pt?.full_name ?? "", patientDob: pt ? new Date(pt.dob).toISOString().slice(0, 10) : "", accession: r.accession, modality: r.modality, procedure: svc?.name_en ?? "",
       language: v.content.language, technique: v.content.technique, findings: v.content.findings, impression: v.content.impression, versionNo: v.versionNo, kind: v.kind, reason: v.reason,
-      signedBy: v.seal!.signedBy, signedAt: v.seal!.signedAt, contentHash: v.seal!.contentHash, verificationCode: code, verifyUrl: `${base}/app/verify.html?code=${code}`, state: v.state.state };
+      signedBy: v.seal!.signedBy, signedAt: v.seal!.signedAt, contentHash: v.seal!.contentHash, verificationCode: code, verifyUrl: `${base}/app/verify.html?code=${code}`, state: v.state.state,
+      ...(v.content.keyImages?.length ? { keyImages: v.content.keyImages.map((k) => ({ label: k.label, seriesInstanceUid: k.seriesInstanceUid, sopInstanceUid: k.sopInstanceUid, ...(k.frame ? { frame: k.frame } : {}), ...(k.annotations?.length ? { annotations: k.annotations.map((a) => ({ kind: a.kind, ...(a.text ? { text: a.text } : {}) })) } : {}) })) } : {}) };
   }
   async function sealedDocument(p: Principal, reportId: string, format: "html" | "pdf", versionNo?: number) {
     requirePermission(p, "radiology.view");

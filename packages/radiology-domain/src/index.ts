@@ -14,3 +14,4 @@ export * from "./engine-modules.ts";
 export * from "./manifest.ts";
 export * from "./structured.ts";
 export * from "./priors.ts";
+export * from "./key-images.ts";
