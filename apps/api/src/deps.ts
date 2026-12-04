@@ -15,7 +15,7 @@ export interface DriveRuntime {
 
 export interface Deps {
   db: Db; attestor: Attestor; pacs: PacsAdapter; patients: PatientPort; pay: PayPort; notify: NotificationPort;
-  tokens: TokenService; imageSecret: string; now: () => string;
+  tokens: TokenService; imageSecret: string; /** S23 QR self check-in signing secret (RM_CHECKIN_SECRET); absent = self check-in answers NOT_CONFIGURED */ checkinSecret?: string; now: () => string;
   /** ADR-101: hub callback secrets (current, previous), by value from secret references in main.ts. Absent = the callback answers COMMS_NOT_CONFIGURED. */
   commsCallbackSecrets?: string[];
   /** WS5 Kiorly Pay: the signed product client (@kiorex/pay-contract ./client), the product callback secrets (current, previous) and the verifier (@kiorex/contracts verifyWebhook). Absent = online payment answers PAY_NOT_CONFIGURED. */

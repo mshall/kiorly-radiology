@@ -20,7 +20,7 @@ import { flagOn } from "./pacs-integration.ts";
 export const FLAG_COMMS = "radiology.comms_via_hub";
 export type CommsMode = "off" | "shadow" | "primary";
 const PURPOSE: Record<string, string> = {
-  radiology_report_released: "RESULT_READY", radiology_report_ready: "RESULT_READY", radiology_appointment_reminder: "APPOINTMENT_REMINDER",
+  radiology_report_released: "RESULT_READY", radiology_report_ready: "RESULT_READY", radiology_appointment_reminder: "APPOINTMENT_REMINDER", radiology_prep_instructions: "APPOINTMENT_REMINDER",
   radiology_critical_finding: "SAFETY_ALERT", radiology_critical_finding_escalation: "SAFETY_ALERT",
 };
 export const purposeFor = (template: string) => PURPOSE[template] ?? "STAFF_ALERT";

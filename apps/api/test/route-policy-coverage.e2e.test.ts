@@ -21,7 +21,7 @@ const SIGNED_IN_ONLY: Record<string, string> = {
 const PUBLIC: Record<string, string> = {
   "POST /v1/pay/callbacks": "WS5 Kiorly Pay product callback: authenticated by the signWebhook signature over the raw body (current or previous secret), not a session",
   "GET /healthz": "liveness", "GET /readyz": "readiness", "GET /metrics": "bearer metrics token", "POST /v1/public/verify": "uniform answer, rate limited", "POST /v1/public/report-verify": "uniform answer, rate limited",
-  "POST /v1/public/shares/open": "opaque share token, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
+  "POST /v1/public/shares/open": "opaque share token, rate limited", "POST /v1/public/checkin": "S23 signed check-in code bound to org, branch and booking, rate limited", "GET /v1/dicomweb/(.+)": "short-lived signed image token", "GET /v1/integrations/drive/callback": "OAuth redirect carrying a signed state",
   "GET /partner/v1/facilities": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/facilities/:id/services": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",
   "GET /partner/v1/facilities/:id/slots": "G-XP-01 partner API: no user token; the handler accepts only a Passport client-credentials token (issuer, audience, signature, client, scope) and fails closed",

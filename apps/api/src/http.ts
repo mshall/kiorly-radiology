@@ -149,6 +149,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/reports/:id/shares", ({ p, params }) => app.listShares(p, params[0]!));
   add("POST", "/v1/reports/:id/shares", ({ p, params, body }) => app.createShare(p, params[0]!, body));
   add("POST", "/v1/shares/:id/revoke", ({ p, params }) => app.revokeShare(p, params[0]!));
+  add("GET", "/v1/bookings/:id/prep", ({ p, params }) => app.bookingPrep(p, params[0]!));
+  add("GET", "/v1/me/bookings/:id/prep", ({ p, params }) => app.patientBookingPrep(p, params[0]!));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
   add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });
@@ -283,6 +285,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/public/report-verify", async ({ body, headers }) => {
     if (!limiter.allow(`rv:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
     return app.verifyReportPublic(String(body?.code ?? ""));
+  }, false);
+  add("POST", "/v1/bookings/:id/checkin-code", ({ p, params }) => app.issueCheckinCode(p, params[0]!));
+  add("POST", "/v1/public/checkin", async ({ body, headers }) => {
+    if (!limiter.allow(`ci:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return app.selfCheckin(String(body?.orgId ?? ""), String(body?.branchId ?? ""), String(body?.code ?? ""));
   }, false);
   add("POST", "/v1/public/shares/open", async ({ body, headers }) => {
     if (!limiter.allow(`sh:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
