@@ -8,8 +8,5 @@
   "scripts": {
     "test": "node --test \"test/*.test.ts\"",
     "typecheck": "tsc --noEmit -p tsconfig.json"
-  },
-  "devDependencies": {
-    "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.56.0.tgz"
   }
 }
