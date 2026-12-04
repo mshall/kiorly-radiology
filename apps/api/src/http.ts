@@ -151,6 +151,23 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/shares/:id/revoke", ({ p, params }) => app.revokeShare(p, params[0]!));
   add("GET", "/v1/bookings/:id/prep", ({ p, params }) => app.bookingPrep(p, params[0]!));
   add("GET", "/v1/me/bookings/:id/prep", ({ p, params }) => app.patientBookingPrep(p, params[0]!));
+  // S02 waitlist, S07 follow-up reminders, S08 feedback; messaging consent
+  add("PUT", "/v1/patients/:key/messaging-consent", ({ p, params, body }) => app.setMessagingConsent(p, params[0]!, body ?? {}));
+  add("PUT", "/v1/me/messaging-consent", ({ p, body }) => app.myMessagingConsent(p, body ?? {}));
+  add("GET", "/v1/waitlist", ({ p, query }) => app.listWaitlist(p, { state: query.get("state") ?? undefined }));
+  add("POST", "/v1/waitlist", ({ p, body }) => app.addToWaitlist(p, body ?? {}));
+  add("POST", "/v1/waitlist/:id/remove", ({ p, params, body }) => app.removeFromWaitlist(p, params[0]!, body ?? {}));
+  add("POST", "/v1/waitlist/offers", ({ p, body }) => app.offerSlot(p, body ?? {}));
+  add("POST", "/v1/waitlist/offers/:id/answer", ({ p, params, body }) => app.answerSlotOffer(p, params[0]!, body ?? {}));
+  add("GET", "/v1/me/offers", ({ p }) => app.myOffers(p));
+  add("POST", "/v1/me/offers/:id/answer", ({ p, params, body }) => app.answerSlotOffer(p, params[0]!, body ?? {}));
+  add("GET", "/v1/recalls/due", ({ p }) => app.recallDueList(p));
+  add("GET", "/v1/recalls/stats", ({ p }) => app.recallStats(p));
+  add("GET", "/v1/feedback/survey", () => Promise.resolve(app.feedbackSurvey()));
+  add("GET", "/v1/feedback", ({ p }) => app.feedbackSummary(p));
+  add("POST", "/v1/bookings/:id/feedback", ({ p, params, body }) => app.staffFeedback(p, params[0]!, body ?? {}));
+  add("POST", "/v1/me/bookings/:id/feedback", ({ p, params, body }) => app.myFeedback(p, params[0]!, body ?? {}));
+  add("POST", "/v1/complaints/:id/move", ({ p, params, body }) => app.moveComplaint(p, params[0]!, body ?? {}));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
   add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });

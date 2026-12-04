@@ -15,6 +15,7 @@ after(async () => { await new Promise((r) => srv.close(r)); await w.close(); });
 /** Routes a signed-in user without any permission may call and get an answer for. Each is read-only and answers only about the caller. */
 const SIGNED_IN_ONLY: Record<string, string> = {
   "GET /v1/me": "the caller's own identity claims, nothing else",
+  "GET /v1/feedback/survey": "S08: the survey questions (fixed wording, no data) for the patient app and the front desk",
   "GET /v1/credentials/right": "S12: whether the CALLER holds a right (from the centre's credential register); another person's needs radiology.admin",
 };
 /** Routes that are public by design (rate limited or opaque tokens). */

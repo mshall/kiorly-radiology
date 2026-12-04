@@ -21,8 +21,10 @@ export const FLAG_COMMS = "radiology.comms_via_hub";
 export type CommsMode = "off" | "shadow" | "primary";
 const PURPOSE: Record<string, string> = {
   radiology_report_released: "RESULT_READY", radiology_report_ready: "RESULT_READY", radiology_appointment_reminder: "APPOINTMENT_REMINDER", radiology_prep_instructions: "APPOINTMENT_REMINDER",
+  radiology_waitlist_offer: "WAITLIST_OFFER", radiology_recall_reminder: "RECALL_REMINDER", radiology_review_invitation: "REVIEW_INVITATION",
   radiology_critical_finding: "SAFETY_ALERT", radiology_critical_finding_escalation: "SAFETY_ALERT",
 };
+const CONSENTED = new Set(["WAITLIST_OFFER", "RECALL_REMINDER", "REVIEW_INVITATION"]);
 export const purposeFor = (template: string) => PURPOSE[template] ?? "STAFF_ALERT";
 const safeKey = (k: string) => `rad:${k.replace(/[^A-Za-z0-9._:-]/g, "_")}`.slice(0, 128);
 const HUB_CHANNEL: Record<string, commsClient.CommsChannel | undefined> = { PUSH: "PUSH", SMS: "SMS", EMAIL: "EMAIL" }; // PHONE_CALL has no hub channel: the phone fallback stays human
@@ -38,7 +40,8 @@ export async function commsModeOf(db: Db, orgId: string): Promise<CommsMode> {
 type SendIn = Parameters<NotificationPort["send"]>[0] & { orgId?: string };
 
 const DEEP_LINK: Record<string, { kind: string; refKey: string }> = {
-  RESULT_READY: { kind: "REPORT", refKey: "reportId" }, SAFETY_ALERT: { kind: "ALERT", refKey: "findingId" }, APPOINTMENT_REMINDER: { kind: "APPOINTMENT", refKey: "bookingId" }, STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
+  RESULT_READY: { kind: "REPORT", refKey: "reportId" }, SAFETY_ALERT: { kind: "ALERT", refKey: "findingId" }, APPOINTMENT_REMINDER: { kind: "APPOINTMENT", refKey: "bookingId" },
+  WAITLIST_OFFER: { kind: "OFFER", refKey: "offerId" }, RECALL_REMINDER: { kind: "FOLLOW_UP", refKey: "followupId" }, REVIEW_INVITATION: { kind: "SURVEY", refKey: "bookingId" }, STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
 };
 /** Language-neutral display values (the hub picks the language from the recipient's Passport preference or the market default, so the product never fixes one). */
 const fmt = (iso: string, tz: string) => {
@@ -71,12 +74,16 @@ export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: bool
     if (!b?.starts_at) return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
     Object.assign(variables, fmt(new Date(b.starts_at).toISOString(), org?.timezone || "Africa/Cairo"));
   }
+  if (purpose === "WAITLIST_OFFER") {
+    if (typeof i.data.startsAt !== "string") return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
+    Object.assign(variables, fmt(i.data.startsAt, org?.timezone || "Africa/Cairo"));
+  }
   const bad = checkTemplateVariables(templateKey, purpose, variables); if (bad) return { req: null, reason: bad.code };
   const link = DEEP_LINK[purpose]; const ref = link ? i.data[link.refKey] : undefined;
   const ch = HUB_CHANNEL[i.channel];
   const req: commsClient.CommsRequest = {
     idempotencyKey: safeKey(dryRun ? `${i.idempotencyKey}:shadow` : i.idempotencyKey), orgId, purpose, templateKey, recipient, variables, // no locale: the hub uses the recipient's own preference, else the market default
-    consent: { basis: purpose === "SAFETY_ALERT" ? "SAFETY" : "TRANSACTIONAL" }, ...(ch ? { channels: [ch] } : {}), ...(dryRun ? { dryRun: true } : {}),
+    consent: { basis: purpose === "SAFETY_ALERT" ? "SAFETY" : CONSENTED.has(purpose) ? "CONSENT" : "TRANSACTIONAL" }, ...(ch ? { channels: [ch] } : {}), ...(dryRun ? { dryRun: true } : {}), /* offers, reminders and invitations are queued only for patients who agreed (engagement.ts) */
     ...(link ? { deepLink: { kind: link.kind, ...(ref ? { ref: String(ref).slice(0, 128) } : {}) } } : {}),
   };
   const problem = commsClient.localProblem(req); return problem ? { req: null, reason: problem } : { req };
@@ -121,6 +128,9 @@ export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: 
       if (!fresh.rowCount) return { status: "DUPLICATE" as const };
       if (ev.type !== "CommunicationOptOutRecorded" && typeof ev.data.idempotencyKey === "string")
         await c.query("update comms_outbox set final_status=$3, final_at=now(), communication_id=coalesce(communication_id,$4) where org_id=$1 and idempotency_key=$2", [orgId, ev.data.idempotencyKey, ev.type, ev.data.communicationId ?? null]);
+      // S02/S07/S08: a patient's opt-out (marketing or all non-essential) stops offers, reminders and invitations; a lifted opt-out restores the recorded consent
+      if (ev.type === "CommunicationOptOutRecorded" && typeof ev.data.recipientRef === "string")
+        await c.query("update patient_messaging_consent set opted_out=$3 where org_id=$1 and patient_key=$2", [orgId, ev.data.recipientRef, ev.data.lifted !== true]);
       const dead = Array.isArray(ev.data.deadDeviceRefs) ? (ev.data.deadDeviceRefs as unknown[]).filter((x): x is string => typeof x === "string") : [];
       if (dead.length) await c.query("update push_devices set revoked_at=now() where org_id=$1 and id = any($2) and revoked_at is null", [orgId, dead]);
       await audit(c, orgId, "kiorex-comms", `COMMS_${ev.type.replace("Communication", "").toUpperCase()}`, "communication", String(ev.data.communicationId ?? ev.data.idempotencyKey ?? ev.eventId), { devicesRevoked: dead.length });
