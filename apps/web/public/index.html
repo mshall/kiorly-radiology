@@ -57,6 +57,7 @@
   <button role="tab" data-tab="rad" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span data-i="rad">Reporting</span></button>
   <button role="tab" data-tab="critical" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 4.3 2.6 17.5A2 2 0 0 0 4.3 20.5h15.4a2 2 0 0 0 1.7-3L13.7 4.3a2 2 0 0 0-3.4 0z"/><path d="M12 9.5v4M12 17h.01"/></svg><span data-i="critical">Critical results</span></button>
   <button role="tab" data-tab="billing" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span data-i="billing">Billing</span></button>
+  <button role="tab" data-tab="ops" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg><span data-i="ops">Operations</span></button>
   <button role="tab" data-tab="admin" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i="admin">Configuration</span></button>
   <button role="tab" data-tab="integrations" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span data-i="integrations">Integrations</span></button>
 </div></nav>
@@ -174,6 +175,30 @@
     <p id="billstatus" class="hint" role="status" aria-live="polite"></p>
     <div id="billout" class="tablewrap"></div>
   </section>
+  <section id="ops" class="panel" hidden>
+    <p class="hint" data-i="opsHint">Forms, insurance claims, stock and data requests. Every action is checked and recorded by the server.</p>
+    <h2 data-i="frmTitle">Digital forms</h2>
+    <form id="opformform" class="card stack">
+      <div class="row"><label class="grow"><span data-i="frmRef">Form reference</span><input name="templateRef" required dir="ltr" pattern="[a-z0-9_\-]{2,60}" autocomplete="off"></label>
+      <label class="grow"><span data-i="frmKind">Kind</span><select name="kind"><option value="QUESTIONNAIRE">QUESTIONNAIRE</option><option value="INTAKE">INTAKE</option><option value="CONSENT">CONSENT</option></select></label></div>
+      <div class="row"><label class="grow"><span data-i="frmTitleEn">Title (English)</span><input name="titleEn" required></label><label class="grow"><span data-i="frmTitleAr">Title (Arabic)</span><input name="titleAr" dir="rtl"></label></div>
+      <label><span data-i="frmFields">Questions</span><textarea name="fields" rows="3" dir="ltr" required></textarea></label>
+      <p id="opformerr" class="err" role="alert"></p><button type="submit" class="btn primary" data-i="frmSave">Save draft</button></form>
+    <div id="oplforms" class="stack" aria-live="polite"></div>
+    <h2 data-i="clTitle">Insurance claims</h2>
+    <div id="oplclaims" class="stack" aria-live="polite"></div>
+    <h2 data-i="skTitle">Stock</h2>
+    <form id="opstockform" class="card stack">
+      <div class="row"><label class="grow"><span data-i="skSku">Item code</span><input name="sku" required dir="ltr" autocomplete="off"></label><label class="grow"><span data-i="skLocation">Location</span><input name="locationRef" required dir="ltr" value="main"></label><label class="grow"><span data-i="skQty">Quantity</span><input name="qty" type="number" min="1" required></label></div>
+      <div class="row"><label class="grow"><span data-i="skLot">Lot number</span><input name="lotNo" dir="ltr"></label><label class="grow"><span data-i="skExpires">Expires on</span><input name="expiresOn" type="date"></label></div>
+      <p id="opstockerr" class="err" role="alert"></p><div class="row"><button type="submit" class="btn primary" data-i="skReceive">Receive</button><button type="button" id="opstockexpire" class="btn ghost" data-i="skExpire">Write off expired lots</button></div></form>
+    <div id="oplstock" class="stack" aria-live="polite"></div>
+    <h2 data-i="dsTitle">Data requests</h2>
+    <form id="opdsform" class="card stack"><div class="row"><label class="grow"><span data-i="dsPatient">Patient key</span><input name="patientKey" required dir="ltr" autocomplete="off"></label>
+      <label class="grow"><span data-i="dsKind">Request</span><select name="kind"><option value="ACCESS" data-i="dk_ACCESS">Access</option><option value="PORTABILITY" data-i="dk_PORTABILITY">Portability</option><option value="CORRECTION" data-i="dk_CORRECTION">Correction</option><option value="ERASURE" data-i="dk_ERASURE">Erasure</option><option value="OBJECTION" data-i="dk_OBJECTION">Objection</option></select></label></div>
+      <p id="opdserr" class="err" role="alert"></p><button type="submit" class="btn primary" data-i="dsReceive">Record request</button></form>
+    <div id="oplds" class="stack" aria-live="polite"></div>
+  </section>
   <section id="admin" class="panel" hidden>
     <div class="row"><h2 data-i="staffTitle">Staff</h2><span class="spacer"></span><button type="button" id="staffadd" class="btn primary" data-i="staffInvite">Invite staff member</button></div>
     <p class="banner info" role="note" data-i="staffHow">Staff sign in with Kiorex Passport. Invite a mobile number and role here; access ends as soon as you remove it (an open session ends within one hour).</p>
@@ -217,7 +242,7 @@
     <div id="liclist" class="stack"></div>
     <div id="onbblock" hidden>
     <h2 data-i="onbTitle">Onboard a radiology centre (Kiorly administrators)</h2>
-    <form id="onbform" class="stack card"><div class="row"><label class="grow"><span data-i="onbId">Organisation ID</span><input name="id" required dir="ltr" pattern="[a-z0-9_-]{3,40}"></label><label class="grow"><span data-i="onbCode">Code (2-6 letters)</span><input name="orgCode" required dir="ltr" pattern="[A-Z0-9]{2,6}"></label></div>
+    <form id="onbform" class="stack card"><div class="row"><label class="grow"><span data-i="onbId">Organisation ID</span><input name="id" required dir="ltr" pattern="[a-z0-9_\-]{3,40}"></label><label class="grow"><span data-i="onbCode">Code (2-6 letters)</span><input name="orgCode" required dir="ltr" pattern="[A-Z0-9]{2,6}"></label></div>
       <label><span data-i="onbName">Centre name</span><input name="name" required></label>
       <fieldset class="row"><legend data-i="onbMods">Modalities</legend><label class="check"><input type="checkbox" name="m" value="XRAY" checked> X-ray</label><label class="check"><input type="checkbox" name="m" value="US" checked> US</label><label class="check"><input type="checkbox" name="m" value="CT"> CT</label><label class="check"><input type="checkbox" name="m" value="MRI"> MRI</label><label class="check"><input type="checkbox" name="m" value="MAMMO"> Mammography</label><label class="check"><input type="checkbox" name="m" value="DEXA"> DEXA</label></fieldset>
       <label><span data-i="onbConn">Kiorex marketplace</span><select name="kiorex"><option value="DISCONNECTED">Not connected</option><option value="CONNECTED">Connected</option></select></label>

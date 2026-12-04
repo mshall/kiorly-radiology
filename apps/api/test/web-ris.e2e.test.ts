@@ -187,12 +187,13 @@ for (const [name, opts] of [["light English", { colorScheme: "light" }], ["dark 
     const adm = who.admin(s.orgId); const full = { ...adm, userId: "rad-1", permissions: [...new Set([...adm.permissions, ...recep.permissions, ...who.radiologist(s.orgId).permissions])], clinicalRole: "RADIOLOGIST" as const };
     const { context, page } = await newPage(w.tokens.sign(full, 3600), { ...(opts as any), bypassCsp: true });
     await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
-    for (const tab of ["overview", "reception", "tech", "rad", "critical", "billing", "admin"]) {
+    for (const tab of ["overview", "reception", "tech", "rad", "critical", "billing", "ops", "admin"]) {
       await openTab(page, tab);
       if (tab === "reception") { await page.fill("#bkdate", "2027-01-11"); await page.dispatchEvent("#bkdate", "change"); await page.waitForSelector(".bk"); await page.click(".bk"); await page.waitForSelector("#bkdetail:not([hidden])"); }
       if (tab === "rad") { await page.waitForSelector("#radlist .item"); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])"); }
       if (tab === "critical") await page.waitForSelector("#critlist .item");
       if (tab === "overview") await page.waitForSelector("#ovcards .kpi");
+      if (tab === "ops") await page.waitForSelector("#oplforms > *");
       const res = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } }));
       assert.deepEqual(res.violations.map((v: any) => `${tab}: ${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n: any) => n.target.join(" ")).join(" | ")}`), []);
     }

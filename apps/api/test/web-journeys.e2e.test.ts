@@ -57,7 +57,7 @@ async function check(page: any, label: string, found: string[]) {
   for (const v of res.violations) if (["serious", "critical"].includes(v.impact)) found.push(`${label}: ${v.id} (${v.impact}) ${v.nodes.slice(0, 2).map((n: any) => n.target.join(" ")).join(" | ")}`);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${label.replace(/[^a-z0-9]+/gi, "-")}.png`, fullPage: true });
 }
-const TABS = ["overview", "reception", "patients", "schedule", "tech", "rad", "critical", "billing", "admin", "integrations"];
+const TABS = ["overview", "reception", "patients", "schedule", "tech", "rad", "critical", "billing", "ops", "admin", "integrations"];
 async function walk(page: any, tag: string, found: string[], populated: boolean) {
   for (const tab of TABS) {
     await openTab(page, tab);
