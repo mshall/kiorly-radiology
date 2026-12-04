@@ -69,9 +69,7 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
       return db.tenant(orgRef, async (c) => {
         if (!(await c.query("select 1 from patients where patient_key=$1", [patientRef])).rowCount) throw new DomainError("NOT_FOUND", "patient");
         const next = (await c.query("select min(starts_at) t from bookings where patient_key=$1 and starts_at > $2 and state in ('REQUESTED','CONFIRMED')", [patientRef, d.now()])).rows[0]?.t;
-        // KVF 1.10 wording (body) is not in the contracts form-template yet: such a form is filled at the centre, never offered in the app (the patient
-        // would sign a digest covering text the app cannot show)
-        const forms = (await c.query("select * from form_templates where org_id=$1 and status='PUBLISHED' and body is null", [orgRef])).rows;
+        const forms = (await c.query("select * from form_templates where org_id=$1 and status='PUBLISHED'", [orgRef])).rows;
         const out: FormDue[] = [];
         for (const f of forms) {
           const last = (await c.query("select template_version, submitted_at from form_submissions where org_id=$1 and patient_key=$2 and template_ref=$3 order by submitted_at desc limit 1", [orgRef, patientRef, f.template_ref])).rows[0];
@@ -103,13 +101,13 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
     async releaseHold(orgRef, holdId, caller) { await app.releaseBookingHold(svc(orgRef, caller.clientKey), holdId); },
     async formTemplate(orgRef, ref) {
       return db.tenant(orgRef, async (c) => {
-        const f = (await c.query("select * from form_templates where org_id=$1 and template_ref=$2 and status='PUBLISHED' and body is null order by version desc limit 1", [orgRef, ref])).rows[0]; if (!f) throw new DomainError("NOT_FOUND", "form");
-        return { templateRef: f.template_ref, version: Number(f.version), product: "RADIOLOGY", orgRef, kind: f.kind, title: f.title, fields: f.fields, requiresSignature: !!f.requires_signature, status: "PUBLISHED", authoredBy: "PROVIDER" };
+        const f = (await c.query("select * from form_templates where org_id=$1 and template_ref=$2 and status='PUBLISHED' order by version desc limit 1", [orgRef, ref])).rows[0]; if (!f) throw new DomainError("NOT_FOUND", "form");
+        return { templateRef: f.template_ref, version: Number(f.version), product: "RADIOLOGY", orgRef, kind: f.kind, title: f.title, fields: f.fields, requiresSignature: !!f.requires_signature, status: "PUBLISHED", authoredBy: "PROVIDER",
+          /* contracts 1.69.0: the full wording travels with the template, so the patient signs against exactly what the app shows (KVF 1.10 digest) */
+          ...(f.body ? { body: f.body } : {}), ...(f.requires_legal_review !== null && f.requires_legal_review !== undefined ? { requiresLegalReview: !!f.requires_legal_review } : {}) };
       });
     },
     async submitForm(orgRef, ref, body, caller) {
-      const withWording = await db.tenant(orgRef, async (c) => !!(await c.query("select 1 from form_templates where org_id=$1 and template_ref=$2 and status='PUBLISHED' and body is not null", [orgRef, ref])).rowCount);
-      if (withWording) throw new DomainError("NOT_FOUND", "form");
       return app.submitFormFor(svc(orgRef, caller.clientKey), ref, { patientKey: body.patientRef, channel: "PATIENT_APP", answers: body.answers, ...(body.signature ? { signature: body.signature } : {}), ...(body.patientIsMinor ? { patientIsMinor: true } : {}) });
     },
     async eligibility(orgRef, body, caller) {

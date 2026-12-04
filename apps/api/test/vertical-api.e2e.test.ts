@@ -88,13 +88,17 @@ test("contracts 1.68.0: a centre with a long Arabic name still gets a survey lin
   const v = verifySurveyToken(data?.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok, "a valid sv1 link despite the long Arabic name");
 });
 
-test("KVF 1.10 wording: a form with its full wording is filled at the centre and never offered in the app (the contract form-template has no body yet)", async () => {
-  const LONG = "I understand the benefits and risks of the contrast medium (synthetic). ".repeat(10);
-  await w.app.saveFormDraft(who.admin(S.orgId), { templateRef: "contrast-consent", kind: "CONSENT", title: { en: "Contrast consent", ar: "موافقة الصبغة" }, requiresSignature: true, body: { en: LONG, ar: "أوافق على الصبغة. ".repeat(40) },
+test("contracts 1.69.0 wording: a consent with its full wording goes to the app with the body, and the patient's signature covers that wording", async () => {
+  const LONG = "I understand the benefits and risks of the contrast medium (synthetic). ".repeat(10), AR = "أوافق على الصبغة. ".repeat(40);
+  await w.app.saveFormDraft(who.admin(S.orgId), { templateRef: "contrast-consent", kind: "CONSENT", title: { en: "Contrast consent", ar: "موافقة الصبغة" }, requiresSignature: true, body: { en: LONG, ar: AR },
     fields: [{ id: "agree", kind: "YES_NO", label: { en: "I agree", ar: "أوافق" }, required: true }, { id: "sig", kind: "SIGNATURE", label: { en: "Signature", ar: "التوقيع" }, required: true }] });
   await rejectsCode(w.app.publishForm(who.admin(S.orgId), "contrast-consent", {}), "LEGAL_REVIEW_REQUIRED");
   await w.app.publishForm(who.admin(S.orgId), "contrast-consent", { legalReviewRef: "LR-synthetic-1" });
-  assert.ok(!(await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId })).body.items.some((x: any) => x.templateRef === "contrast-consent"));
-  assert.equal((await call("GET", "/forms/templates/contrast-consent", { org: S.orgId })).status, 404);
-  assert.equal((await call("POST", "/forms/templates/contrast-consent/submissions", { org: S.orgId, body: { patientRef: S.patientKey, answers: { agree: true } } })).status, 404);
+  assert.ok((await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId })).body.items.some((x: any) => x.templateRef === "contrast-consent"));
+  const tpl = await call("GET", "/forms/templates/contrast-consent", { org: S.orgId }); assert.equal(tpl.status, 200); assert.equal(tpl.body.body.en, LONG); assert.equal(tpl.body.body.ar, AR);
+  const sub = await call("POST", "/forms/templates/contrast-consent/submissions", { org: S.orgId, body: { patientRef: S.patientKey, answers: { agree: true, sig: "data:image/png;base64,AAAA" }, signature: { data: "data:image/png;base64,AAAA", by: "PATIENT", signerName: "Synthetic Patient" } } });
+  assert.equal(sub.status, 201, JSON.stringify(sub.body));
+  const row = (await w.db.system((c) => c.query("select signature from form_submissions where org_id=$1 and template_ref='contrast-consent'", [S.orgId]))).rows[0];
+  const { templateDigest } = await import("@kiorly/vertical-framework"); const t = (await w.app.listForms(who.admin(S.orgId))).forms.find((f: any) => f.templateRef === "contrast-consent" && f.status === "PUBLISHED")!;
+  assert.equal(row.signature.templateSha256, templateDigest(t as never), "the signature covers the full wording the app showed");
 });
