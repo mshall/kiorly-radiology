@@ -1,6 +1,6 @@
 # kiorly-radiology CI: typecheck; the vertical framework, domain, edge gateway, FHIR, adapters and architecture tests; the full API integration suite on a
-# throwaway PostgreSQL with the staff web in a real browser (CSP, axe) and the Orthanc test PACS (DICOMweb, worklist, C-STORE modality, managed S3 archive)
-# required; then the black-box private-stack E2E. Synthetic data only. No deploy: the kx-test release is run by the workspace deploy script.
+# throwaway PostgreSQL with the staff web in a real browser (CSP, axe), the Orthanc test PACS (DICOMweb, worklist, C-STORE modality, managed S3 archive)
+# and the ClamAV upload scanner required; then the black-box private-stack E2E. Synthetic data only. No deploy: the kx-test release is run by the workspace deploy script.
 name: ci
 on:
   push: { branches: [main] }
@@ -24,6 +24,7 @@ jobs:
       E2E_ADMIN_URL: postgres://postgres:postgres@localhost:5433/postgres
       KX_REQUIRE_BROWSER: "1"
       KX_REQUIRE_ORTHANC: "1"
+      KX_REQUIRE_CLAMAV: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,10 +33,12 @@ jobs:
       - run: npm i --no-save --no-audit --no-fund playwright@1.65.1 axe-core@4.10.3 && npx playwright install --with-deps chromium   # browser tooling only for CI (not a repo dependency)
       - name: Orthanc test PACS (containers, synthetic data)
         run: bash scripts/orthanc-test-env.sh up
+      - name: ClamAV test scanner (clamd container)
+        run: bash scripts/clamav-test-env.sh up
       - run: npm run typecheck
       - name: All suites (Orthanc and the browser required)
         run: npm test
         env: { AXE_CORE_PATH: "${{ github.workspace }}/node_modules/axe-core/axe.min.js" }
       - run: npm run e2e:stack
       - if: always()
-        run: bash scripts/orthanc-test-env.sh down
+        run: bash scripts/orthanc-test-env.sh down; bash scripts/clamav-test-env.sh down

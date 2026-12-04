@@ -10,3 +10,4 @@ export * from "./zip.ts";
 export * from "./mock-drive.ts";
 export * from "./dicom-listener.ts";
 export * from "./rdsr.ts";
+export * from "./tcp-stream.ts";
