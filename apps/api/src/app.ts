@@ -25,6 +25,7 @@ import { holdsApi } from "./holds.ts";
 import { analyticsApi } from "./analytics.ts";
 import { formsApi } from "./forms.ts";
 import { dataProtectionApi } from "./data-protection.ts";
+import { insuranceApi } from "./insurance.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
 export function buildApp(d0: Deps) {
@@ -56,7 +57,7 @@ export function buildApp(d0: Deps) {
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
   return { ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
-    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d), ...holds, ...analyticsApi(d), ...formsApi(d), ...dataProtectionApi(d),
+    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d), ...holds, ...analyticsApi(d), ...formsApi(d), ...dataProtectionApi(d), ...insuranceApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }
 export type App = ReturnType<typeof buildApp>;
