@@ -1,3 +1,4 @@
+import { normaliseSearchText } from "@kiorex/contracts";
 import { terminology } from "@kiorex/engines";
 type Terminology = terminology.Terminology;
 import { DomainError, MODALITIES } from "@kiorly/radiology-domain";
@@ -13,8 +14,8 @@ import type { Deps } from "./deps.ts";
  *  - the centre's own procedure codes (its services) as a local code system;
  *  - the centre's reviewed mappings of its procedure codes to a standard system (config `procedure_code_map`, e.g. LOINC/RSNA Radiology Playbook),
  *    each naming the person who reviewed it; nothing is mapped automatically.
- * Uses: "same procedure" for prior studies (two codes that map to the same standard concept), code search for staff. The Kiorex reference catalogue has no
- * imaging kind yet (contracts REFERENCE_CATALOGUE_KINDS: DRUG_EG, LAB_LOINC): when it does, its items are added as concepts of their system here.
+ * Uses: "same procedure" for prior studies (two codes that map to the same standard concept), code search for staff. The LOINC/RSNA Radiology Playbook
+ * (contracts 1.70.0 RAD_LOINC_PLAYBOOK, synced by reference-sync.ts) is searched as system LOINC; it stays empty until both licences are recorded.
  */
 export const DCM = "http://dicom.nema.org/resources/ontology/DCM";
 export const LOCAL_MODALITY = "urn:kiorly:radiology:modality";
@@ -74,10 +75,13 @@ export function terminologyApi(d: Deps) {
     const text = String(q.text ?? "").trim(); if (text.length < 2 || text.length > 80) throw new DomainError("INVALID_INPUT", "search text is 2 to 80 characters");
     return db.tenant(p.orgId, async (c) => {
       const t = await centreTerminology(c, p.orgId); const lang = q.lang === "ar" ? "ar" : "en";
-      const systems = q.system === "modality" ? [DCM] : q.system === "procedure" ? [procedureSystem(p.orgId)] : [procedureSystem(p.orgId), DCM];
+      const systems = q.system === "modality" ? [DCM] : q.system === "procedure" ? [procedureSystem(p.orgId)] : q.system === "loinc" ? [] : [procedureSystem(p.orgId), DCM];
+      // the Playbook (platform list, active items only): exact LOINC number first, then the normalised Arabic and English text
+      const loinc = q.system === undefined || q.system === "loinc" ? (await c.query("select loinc_num, name_en, name_ar, rpid, modality from reference_rad_procedures where status='ACTIVE' and (loinc_num=$1 or search_text like '%' || $2 || '%') order by (loinc_num=$1) desc, name_en limit 25", [text, normaliseSearchText(text)])).rows : [];
       const exact = systems.map((s) => t.lookup(s, text) ?? t.lookup(s, text.toUpperCase())).filter((x): x is NonNullable<typeof x> => !!x);
       const found = [...exact, ...systems.flatMap((s) => t.search(s, text, lang).slice(0, 25))].filter((x, i, a) => a.findIndex((y) => y.system === x.system && y.code === x.code) === i);
-      return { results: found.map((x) => ({ system: x.system === DCM ? "DCM" : "PROCEDURE", code: x.code, display: x.display[lang] ?? x.display.en, active: x.active })) };
+      return { results: [...found.map((x) => ({ system: x.system === DCM ? "DCM" : "PROCEDURE", code: x.code, display: x.display[lang] ?? x.display.en, active: x.active })),
+        ...loinc.map((r) => ({ system: "LOINC", code: r.loinc_num as string, display: (lang === "ar" ? r.name_ar : null) ?? r.name_en, active: true, rpid: r.rpid ?? null, modality: r.modality ?? null }))] };
     });
   }
   /** The DICOM modality code and display for a Radiology modality id. */

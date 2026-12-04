@@ -261,6 +261,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
   add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));
   // E33 subscription (commerce-kernel): the centre's plan, auto-renew, payment-method token, activation; Kiorly administrators set plan prices and force auto-renew
+  // E20: the LOINC/RSNA Radiology Playbook from the Kiorex reference feed (status for staff; a manual sync for Kiorly administrators)
+  add("GET", "/v1/reference/playbook", ({ p }) => app.playbookStatus(p));
+  add("POST", "/v1/reference/playbook/sync", ({ p }) => app.playbookSync(p));
   add("GET", "/v1/subscription", ({ p }) => app.subscriptionView(p));
   add("GET", "/v1/subscription/impact", ({ p, query }) => app.subscriptionImpact(p, query.get("to") ?? undefined));
   add("POST", "/v1/subscription/auto-renew", ({ p, body }) => app.subscriptionAutoRenew(p, body ?? {}));

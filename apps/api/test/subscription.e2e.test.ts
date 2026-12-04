@@ -126,3 +126,18 @@ test("live payments OFF: without real mode the kernel's mock answers; real mode 
   assert.equal(m.renewed, 1); assert.equal(paid, 0, "the mock never reaches Kiorly Pay"); assert.equal((await invoices(S5.orgId))[0].provider_ref.startsWith("mock_"), true);
   assert.ok(new MockBillingCharge());
 });
+
+test("real mode, radiology.kiorly_pay on, renewals not configured: a configuration error (kernel 0.1.1 isConfigError), never pending; the invoice is withdrawn and the event recorded", async () => {
+  const { subscriptionApi } = await import("../src/subscription.ts");
+  const S6 = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "sub6" });
+  const FLAGS = ["radiology.enabled", "radiology.kiorly_pay"];
+  await w.app.setConfig(who.admin(S6.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
+  await w.app.subscriptionPaymentMethod(owner(S6.orgId), { tokenRef: "tok_6", last4: "6666" });
+  await w.app.subscriptionActivate(owner(S6.orgId), { edition: "RADIOLOGY_PRO" });
+  const end = new Date((await subRow(S6.orgId)).current_period_end).getTime();
+  const api = subscriptionApi({ db: w.db, now: w.now, billingMode: () => "real", chargeSavedMethod: null });
+  const r = await api.subscriptionTick(new Date(end + 60_000), { orgIds: [S6.orgId] });
+  assert.equal(r.errors.length, 1); assert.equal((await invoices(S6.orgId)).length, 0, "withdrawn, not left pending");
+  const ev = (await w.db.system((c) => c.query("select type from subscription_events where org_id=$1 order by id", [S6.orgId]))).rows.map((x) => x.type);
+  assert.ok(ev.includes("renewal_charge_error")); assert.ok(!ev.includes("renewal_pending"));
+});

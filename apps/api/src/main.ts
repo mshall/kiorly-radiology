@@ -1,4 +1,5 @@
 import { parseAllowList, tcpStreamTransport } from "@kiorly/radiology-adapters";
+import { feedConn } from "./reference-sync.ts";
 import { passportSignIn } from "@kiorly/vertical-framework";
 import { HmacAttestor, SimulatedPacs } from "@kiorly/radiology-domain";
 import { readFileSync } from "node:fs";
@@ -61,6 +62,7 @@ const app = buildApp({
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
   commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
   // WS5 Kiorly Pay: the signed product client and the callback secrets; all three of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY, KX_SECRET_PAY_PRODUCT or none (src/config.ts)
+  referenceFeed: feedConn(env),
   billingMode: () => env.RM_BILLING_MODE, saasOrgId: env.KIORLY_PAY_SAAS_ORG_ID, subscriptionPolicyJson: env.RM_SUBSCRIPTION_POLICY_JSON,
   // E33 renewals: pay-contract chargeSavedMethod toward the Kiorly SaaS merchant (model C, MIT); only reached with RM_BILLING_MODE=real and radiology.kiorly_pay on
   chargeSavedMethod: env.KIOREX_PAY_URL && env.KIOREX_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT && env.KIORLY_PAY_SAAS_ORG_ID ? ((client, saasOrgId) => (x: { tokenId: string; payerOrgRef: string; amountMinor: number; currency: string; subjectId: string; idempotencyKey: string }) =>
@@ -81,6 +83,8 @@ if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_
 // Background workers: queued Drive exports and PACS report attach-backs retry with backoff and dead-letter. Errors are logged by code only.
 if (env.RM_WORKERS !== "off") for (const [name, tick] of [["drive", () => app.driveTick()], ["pacs", () => app.pacsTick()], ["pacs-index", () => app.pacsIndexTick().then(() => undefined)], ["critical", () => app.escalationTick()], ["notify", () => app.notifyTick()], ["reminder", () => app.reminderTick()], ["prep", () => app.prepTick().then(() => undefined)], ["waitlist", () => app.waitlistTick().then(() => undefined)], ["recalls", () => app.recallTick().then(() => undefined)], ["feedback", () => app.feedbackTick().then(() => undefined)], ["equipment", () => app.equipmentTick().then(() => undefined)], ["holds", () => app.holdSweepTick().then(() => undefined)]] as const) setInterval(() => { tick().catch((e) => console.error(`worker ${name} failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
 // E48: scheduled audit-chain seal, off unless RM_AUDIT_SEAL_MINUTES is set. A chain that does not verify is never sealed and is logged by organisation id.
+// E20: the Playbook reference feed, every six hours (a failure keeps the previous version)
+if (env.RM_WORKERS !== "off" && env.RM_REFERENCE_SYNC !== "off") setInterval(() => { app.referenceSyncTick().catch((e) => console.error(`worker reference-sync failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 6 * 3_600_000).unref();
 // E33: the commerce-kernel daily pass (renewals, dunning, downgrades to Lite, reminders); idempotent per period, so an hourly run is safe
 if (env.RM_WORKERS !== "off" && env.RM_SUBSCRIPTION_TICK !== "off") setInterval(() => { app.subscriptionTick().then((r) => { if (r.errors.length) console.error(JSON.stringify({ name: "subscription_tick_errors", count: r.errors.length })); }).catch((e) => console.error(`worker subscription failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();
 if (env.RM_AUDIT_SEAL_MINUTES && Number(env.RM_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_AUDIT_SEAL_MINUTES) * 60_000).unref();

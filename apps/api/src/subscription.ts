@@ -20,6 +20,8 @@ import { flagOn } from "./pacs-integration.ts";
  * No price row = nothing activated and nothing charged (NO_ACTIVE_PRICE, NEEDS_HUMAN). No subscription logic lives here.
  */
 export const SUBJECT_SAAS_INVOICE = "radiology_subscription_invoice";
+/** Kiorly Pay renewals are not configured here (no saved-method client or no Kiorly SaaS merchant): nothing was sent. */
+export class RenewalsNotConfigured extends Error { readonly code = "PAY_NOT_CONFIGURED"; constructor() { super("Kiorly Pay renewals are not configured"); this.name = "RenewalsNotConfigured"; } }
 
 type Capability = (typeof radiologyManifest.capabilities)[number];
 const CORE: readonly Capability[] = ["patient-management", "staff-management", "organization-management", "branch-management", "department-management", "appointment-scheduling", "resource-scheduling", "service-catalog", "digital-orders", "digital-referrals", "clinical-documentation", "billing", "payments", "notifications", "secure-documents", "audit-logging", "consent", "patient-results-access", "subscription-management"] as Capability[];
@@ -159,9 +161,10 @@ export function subscriptionApi(dd: SubscriptionDeps) {
   const { db } = dd;
   const store = new SqlSubscriptionStore(db);
   const now = () => new Date(dd.now());
+  // kernel 0.1.1: our own "not configured" error is named, so a renewal records renewal_charge_error and withdraws the invoice (an operator sees it) instead of reading as pending
   const real = () => new KiorlyPayBillingCharge(
-    async (i) => { if (!dd.chargeSavedMethod) throw Object.assign(new Error("Kiorly Pay renewals are not configured"), { status: 0, body: { code: "PAY_NOT_CONFIGURED" } }); return dd.chargeSavedMethod(i); },
-    (orgId) => db.tenant(orgId, (c) => flagOn(c, orgId, KIORLY_PAY_FLAG)));
+    async (i) => { if (!dd.chargeSavedMethod) throw new RenewalsNotConfigured(); return dd.chargeSavedMethod(i); },
+    (orgId) => db.tenant(orgId, (c) => flagOn(c, orgId, KIORLY_PAY_FLAG)), { isConfigError: (e) => e instanceof RenewalsNotConfigured });
   const billing = dd.billing ?? new ModeSelectedBillingCharge(() => dd.billingMode?.(), real);
   // dunning hooks run after commit: an audit row per lifecycle event and per notice (ids, editions, dates only). Delivery of notices through the MessagingHub
   // waits for a subscription template in the contracts catalogue; until then they stay in subscription_notices.
