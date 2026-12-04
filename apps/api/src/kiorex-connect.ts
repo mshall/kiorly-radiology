@@ -3,7 +3,7 @@
  * Intake signing is `@kiorex/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
  * State lives in config_versions key `kiorex_connect` (versioned, audited).
  */
-import { createHash, createHmac, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { INTAKE_PATH, enrolmentIdOf, newIntakeNonce, signIntakeRequest } from "@kiorex/contracts";
 import { providerOnboarding } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
@@ -47,19 +47,33 @@ type Doc = {
   contactEmail?: string;
 };
 
-const kek = () => process.env.INTEGRATION_KEK ?? "dev-kek-change-me-dev-kek-change-me!";
-const seal = (s: string) => {
-  const k = createHash("sha256").update(kek()).digest();
-  const iv = randomBytes(12);
-  // lightweight seal for local/dev: HMAC of value under KEK (not for high-value secrets in prod — use secret-store)
-  const tag = createHmac("sha256", k).update(s).digest("base64url");
-  return `v1.${iv.toString("base64url")}.${Buffer.from(s, "utf8").toString("base64url")}.${tag}`;
+/**
+ * Key for the Connect status token and the sealed intake key. In production (RM_MODE=production) it must be INTEGRATION_KEK of 32+ characters: without it
+ * Connect fails closed (SECRETS_NOT_CONFIGURED) instead of using the development key, which is public in this repository. Development keeps the fallback.
+ */
+const DEV_KEK = "dev-kek-change-me-dev-kek-change-me!";
+export const connectKek = (env: Record<string, string | undefined> = process.env): string => {
+  const k = env.INTEGRATION_KEK;
+  if (env.RM_MODE === "production") { if (!k || k.length < 32 || k === DEV_KEK) throw new DomainError("SECRETS_NOT_CONFIGURED", "Kiorex Connect needs INTEGRATION_KEK (32+ characters) in production"); return k; }
+  return k ?? DEV_KEK;
 };
-const unseal = (enc: string): string | undefined => {
+const kek = () => connectKek();
+/** v2: AES-256-GCM under the key (the intake key is unreadable without it). v1 (base64 plus an HMAC tag: integrity only, readable) is still opened, never written. */
+const seal = (s: string) => {
+  const k = createHash("sha256").update(kek()).digest(); const iv = randomBytes(12);
+  const c = createCipheriv("aes-256-gcm", k, iv); const ct = Buffer.concat([c.update(s, "utf8"), c.final()]);
+  return `v2.${iv.toString("base64url")}.${ct.toString("base64url")}.${c.getAuthTag().toString("base64url")}`;
+};
+export const sealForTest = (s: string) => seal(s);
+export const unseal = (enc: string): string | undefined => {
   const p = enc.split(".");
-  if (p.length !== 4 || p[0] !== "v1") return undefined;
-  const s = Buffer.from(p[2]!, "base64url").toString("utf8");
+  if (p.length !== 4) return undefined;
   const k = createHash("sha256").update(kek()).digest();
+  if (p[0] === "v2") {
+    try { const d = createDecipheriv("aes-256-gcm", k, Buffer.from(p[1]!, "base64url")); d.setAuthTag(Buffer.from(p[3]!, "base64url")); return Buffer.concat([d.update(Buffer.from(p[2]!, "base64url")), d.final()]).toString("utf8"); } catch { return undefined; }
+  }
+  if (p[0] !== "v1") return undefined;
+  const s = Buffer.from(p[2]!, "base64url").toString("utf8");
   const tag = createHmac("sha256", k).update(s).digest("base64url");
   return tag === p[3] ? s : undefined;
 };
@@ -149,6 +163,7 @@ export function kiorexConnectApi(d: Deps) {
   /** Submit signed connection request to Kiorex (enrolment code first time; intake key thereafter). */
   async function request(p: Principal, o: { enrolmentCode?: string; contactEmail?: string } = {}) {
     requirePermission(p, "radiology.admin");
+    kek(); // fail closed before anything is generated or sent
     const state = await get(p);
     const doc0 = await loadDoc(p.orgId);
     if (!state.canRequest && state.status !== "REQUESTED") throw new DomainError("CONFLICT", "Finish every required Connect step first");

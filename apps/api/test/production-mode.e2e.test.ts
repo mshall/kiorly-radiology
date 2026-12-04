@@ -23,6 +23,10 @@ test("configuration: every problem is listed at once, not only the first", () =>
   assert.equal(problems(good({ RM_PASSPORT_ISSUER: "https://account.kiorex.example" })), "");
   assert.match(problems(good({ RM_PARTNER_CLIENT_IDS: "kiorex-platform-service" })), /RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER/);
   assert.match(problems(good({ RM_PASSPORT_ISSUER: "http://account.kiorex.example" })), /must be https/);
+  // Kiorex Connect key: unset starts (Connect fails closed at use); set but weak, or the public development key, refuses to start
+  assert.equal(problems(good({ INTEGRATION_KEK: "k".repeat(32) })), "");
+  assert.match(problems(good({ INTEGRATION_KEK: "short" })), /INTEGRATION_KEK/);
+  assert.match(problems(good({ INTEGRATION_KEK: "dev-kek-change-me-dev-kek-change-me!" })), /INTEGRATION_KEK/);
 });
 
 test("configuration: weak or malformed production values are refused", () => {

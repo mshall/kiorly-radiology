@@ -22,6 +22,8 @@ export function loadRadiologyConfig(env: NodeJS.ProcessEnv): RadiologyConfig {
     if (env.NODE_ENV !== "production") problems.push("NODE_ENV must be production (development sign-in is switched off only then)");
     if (env.RM_DRIVE_MODE === "mock") problems.push("RM_DRIVE_MODE=mock is refused in production (the in-process mock Drive auto-consents)");
     if (env.KIOREX_PASSPORT_MODE === "mock") problems.push("KIOREX_PASSPORT_MODE=mock is refused in production");
+    // Kiorex Connect: unset = Connect answers SECRETS_NOT_CONFIGURED (fail closed); set but weak or the public development key = refuse to start
+    if (env.INTEGRATION_KEK !== undefined && (env.INTEGRATION_KEK.length < 32 || env.INTEGRATION_KEK === "dev-kek-change-me-dev-kek-change-me!")) problems.push("INTEGRATION_KEK must be at least 32 characters and not the development key");
     if (env.RM_PACS_ALLOW_LOOPBACK_HTTP === "true") problems.push("RM_PACS_ALLOW_LOOPBACK_HTTP=true is for development only");
     if (env.RM_METRICS_TOKEN !== undefined && env.RM_METRICS_TOKEN.length < 24) problems.push("RM_METRICS_TOKEN must be at least 24 characters when set");
   }
