@@ -20,3 +20,12 @@ export const RADIOLOGY_AGGREGATES: AggregateMap = {
  * Everything else stays in the local outbox as LOCAL_ONLY. Widening this list needs the receiver to accept the type first.
  */
 export const KIOREX_ROUTED: ReadonlySet<string> = new Set(["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"]);
+
+/**
+ * Contracts 1.56.0 cross-product vertical events Radiology emits (1.59.0: Kiorex consumes them behind kiorex.vertical_events). Queued for Kiorex only when
+ * KX_EMIT_VERTICAL_EVENTS=true, kept OFF until the cross-product E2E (wc-e2e) proves delivery; off, they stay in the local outbox as LOCAL_ONLY. The state
+ * change itself never depends on this switch (same as Kiorly Pharmacy).
+ */
+export const VERTICAL_EVENT_TYPES = ["VerticalBookingHeld", "VerticalBookingHoldResolved", "FormSubmitted", "InsuranceClaimStateChanged"] as const;
+export const emitVerticalEvents = (env: NodeJS.ProcessEnv = process.env): boolean => (env.KX_EMIT_VERTICAL_EVENTS ?? "").trim().toLowerCase() === "true";
+export const verticalRouted = (env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> => (emitVerticalEvents(env) ? new Set(VERTICAL_EVENT_TYPES) : new Set());

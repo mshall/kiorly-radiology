@@ -41,7 +41,7 @@ type SendIn = Parameters<NotificationPort["send"]>[0] & { orgId?: string };
 
 const DEEP_LINK: Record<string, { kind: string; refKey: string }> = {
   RESULT_READY: { kind: "REPORT", refKey: "reportId" }, SAFETY_ALERT: { kind: "ALERT", refKey: "findingId" }, APPOINTMENT_REMINDER: { kind: "APPOINTMENT", refKey: "bookingId" },
-  WAITLIST_OFFER: { kind: "OFFER", refKey: "offerId" }, RECALL_REMINDER: { kind: "FOLLOW_UP", refKey: "followupId" }, REVIEW_INVITATION: { kind: "SURVEY", refKey: "bookingId" }, STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
+  WAITLIST_OFFER: { kind: "OFFER", refKey: "offerId" }, RECALL_REMINDER: { kind: "FOLLOW_UP", refKey: "followupId" }, REVIEW_INVITATION: { kind: "APPOINTMENT", refKey: "bookingId" }, /* never SURVEY with a booking id: the hub copies a SURVEY ref into a link URL (contracts 1.61.0 expects a signed token there) */ STAFF_ALERT: { kind: "ALERT", refKey: "findingId" },
 };
 /** Language-neutral display values (the hub picks the language from the recipient's Passport preference or the market default, so the product never fixes one). */
 const fmt = (iso: string, tz: string) => {
