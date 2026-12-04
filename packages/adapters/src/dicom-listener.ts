@@ -1,3 +1,4 @@
+import { DOSE_SR_CLASSES, parseDoseReport } from "./rdsr.ts";
 import { createServer, type Server, type Socket } from "node:net";
 import { decodeDataset, encodeDataset, encodePart10, TS_EXPLICIT_LE } from "./dicom.ts";
 import type { Dataset, DecodedDataset } from "./dicom.ts";
@@ -165,13 +166,25 @@ export const part10Dataset = (b: Buffer): Buffer => { const metaLen = b.readUInt
  * radiology.gateway); images go to `forwardStore` (the archive's STOW or the encrypted store-and-forward queue). Each calling AE title maps to one machine.
  * The bridge refuses to start unless the API says radiology.edge_gateway is on for the organisation (launch-locked, OFF until a modality validation record).
  */
-export async function gatewayBridge(o: { apiBase: string; token: string; machineByAet: Readonly<Record<string, string>>; forwardStore: ListenerHooks["store"]; fetch?: typeof fetch; today?: () => string }): Promise<ListenerHooks> {
+export async function gatewayBridge(o: { apiBase: string; token: string; machineByAet: Readonly<Record<string, string>>; forwardStore: ListenerHooks["store"]; fetch?: typeof fetch; today?: () => string; log?: (event: string, f: Record<string, unknown>) => void }): Promise<ListenerHooks> {
   const f = o.fetch ?? fetch; const hdr = { authorization: `Bearer ${o.token}`, "content-type": "application/json" };
   const status = await f(`${o.apiBase}/v1/gateway/listener-status`, { headers: hdr }).then((r) => r.json()).catch(() => ({ enabled: false })) as { enabled?: boolean };
   if (!status.enabled) throw new Error("EDGE_GATEWAY_OFF: radiology.edge_gateway is off for this organisation (launch-locked until a modality validation record exists)");
   const today = o.today ?? (() => new Date().toISOString().slice(0, 10));
   return {
-    store: o.forwardStore,
+    // R03: a radiation dose SR is read here and its values posted to the exam (by accession); the object is still archived. A network or server failure
+    // refuses the store so the modality sends it again; an API refusal (unknown accession, already recorded) is logged without patient data.
+    async store(i) {
+      if (DOSE_SR_CLASSES.includes(i.sopClassUid)) {
+        let dose: ReturnType<typeof parseDoseReport> = null; try { dose = parseDoseReport(i.part10); } catch { dose = null; }
+        if (dose?.accessionNumber) {
+          const r = await f(`${o.apiBase}/v1/gateway/dose`, { method: "POST", headers: hdr, body: JSON.stringify({ accessionNumber: dose.accessionNumber, studyInstanceUid: dose.studyInstanceUid, sopInstanceUid: dose.sopInstanceUid, ...dose.values }) }).catch(() => null);
+          if (!r || r.status >= 500) return false;
+          if (!r.ok && r.status !== 409) o.log?.("dose_report_refused", { status: r.status, aet: i.callingAet });
+        }
+      }
+      return o.forwardStore(i);
+    },
     async worklist(i) {
       const eq = o.machineByAet[i.callingAet]; if (!eq) return [];
       const r = await f(`${o.apiBase}/v1/modality-worklist?equipmentId=${encodeURIComponent(eq)}&date=${today()}`, { headers: hdr }); if (!r.ok) throw new Error(`worklist ${r.status}`);

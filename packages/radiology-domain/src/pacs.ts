@@ -6,6 +6,8 @@ import { DomainError } from "./errors.ts";
  * No binary pixel data crosses this interface into the transactional database: only references and metadata.
  */
 export interface StudyRef { studyInstanceUid: string; accessionNumber: string; patientKey: string; modality: string; seriesCount: number; instanceCount: number }
+/** R01: a study the archive holds for a patient (patient-level query), with the date and description the archive reports. */
+export interface ArchiveStudy extends StudyRef { studyDate: string | null; description: string | null }
 export interface InstanceInput { sopInstanceUid: string; seriesInstanceUid: string; studyInstanceUid: string; accessionNumber: string; sha256: string; byteLength: number; /** Present on ingest so a real archive can persist it; never stored in the transactional DB. */ bytes?: Uint8Array }
 export interface PacsAdapter {
   readonly name: string;
@@ -13,6 +15,8 @@ export interface PacsAdapter {
   readonly supports: readonly ("C-STORE" | "C-FIND" | "C-MOVE" | "MWL" | "MPPS" | "QIDO-RS" | "WADO-RS" | "STOW-RS")[];
   store(i: InstanceInput): Promise<{ stored: boolean; duplicate: boolean }>;
   findStudiesByAccession(accessionNumber: string): Promise<StudyRef[]>;
+  /** R01: the archive's studies for one patient (PatientID = the organisation-local patient key). Optional: an adapter without it is reported as not supporting archive priors. */
+  findStudiesByPatient?(patientKey: string, o?: { limit?: number }): Promise<ArchiveStudy[]>;
 }
 
 /** Accession numbers: org-scoped, monotonic, not guessable from patient data. */
@@ -42,6 +46,15 @@ export class SimulatedPacs implements PacsAdapter {
   private studyPatient = new Map<string, string>();
   failNext = false;
   registerStudyPatient(studyInstanceUid: string, patientKey: string) { this.studyPatient.set(studyInstanceUid, patientKey); }
+  private archive: ArchiveStudy[] = [];
+  /** Test fixture: a study the archive holds that was not acquired through this product (e.g. from before go-live). */
+  addArchiveStudy(s: ArchiveStudy) { this.archive.push(s); }
+  async findStudiesByPatient(patientKey: string, o: { limit?: number } = {}): Promise<ArchiveStudy[]> {
+    if (this.failNext) { this.failNext = false; throw new DomainError("PACS_UNAVAILABLE", "simulated failure"); }
+    const own = [...new Set([...this.instances.values()].map((i) => i.studyInstanceUid))].filter((u) => this.studyPatient.get(u) === patientKey)
+      .map((u) => { const list = [...this.instances.values()].filter((i) => i.studyInstanceUid === u); return { studyInstanceUid: u, accessionNumber: list[0]!.accessionNumber, patientKey, modality: "OT", seriesCount: new Set(list.map((x) => x.seriesInstanceUid)).size, instanceCount: list.length, studyDate: null, description: null }; });
+    return [...own, ...this.archive.filter((s) => s.patientKey === patientKey)].slice(0, o.limit ?? 200);
+  }
   async store(i: InstanceInput) {
     if (this.failNext) { this.failNext = false; throw new DomainError("PACS_UNAVAILABLE", "simulated failure"); }
     const prev = this.instances.get(i.sopInstanceUid);

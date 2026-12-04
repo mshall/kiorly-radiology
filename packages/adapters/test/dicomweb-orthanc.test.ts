@@ -229,3 +229,18 @@ t("OHIF (Orthanc OHIF plugin) serves the viewer page for the URL shape we genera
   if (r.status === 404) return; // OHIF plugin not enabled
   assert.equal(r.status, 200); assert.match(r.headers.get("content-type") ?? "", /text\/html/); assert.match(await r.text(), /OHIF/i);
 });
+
+t("R01: QIDO-RS patient-level search returns the patient's archive studies with date, and nobody else's", async () => {
+  const pid = `PK-PRIOR-${Math.floor(Math.random() * 1e9)}`;
+  const s1 = { ...study(), patientId: pid }, s2 = { ...study(), patientId: pid }, other = study();
+  const a = new DicomWebPacsAdapter(await client());
+  const put = async (s: ReturnType<typeof study>) => { const ct = buildSyntheticCt(s); await ingestInstance(a, ct.bytes, { sopInstanceUid: ct.sopInstanceUid, seriesInstanceUid: ct.seriesInstanceUid, studyInstanceUid: s.studyInstanceUid, accessionNumber: s.accessionNumber }, integrity(ct.bytes)); };
+  try {
+    await put(s1); await put(s2); await put(other);
+    const found = await a.findStudiesByPatient(pid);
+    assert.deepEqual(found.map((x) => x.studyInstanceUid).sort(), [s1.studyInstanceUid, s2.studyInstanceUid].sort());
+    assert.ok(found.every((x) => x.patientKey === pid && x.modality === "CT" && x.studyDate === "2027-01-10"), JSON.stringify(found[0]));
+    assert.deepEqual(await a.findStudiesByPatient(`PK-NOBODY-${Math.random()}`), []);
+    assert.ok(!JSON.stringify(logs).includes(pid), "the patient key never reaches the logs");
+  } finally { for (const s of [s1, s2, other]) orthancDelete(s.studyInstanceUid); }
+});

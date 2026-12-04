@@ -10,6 +10,8 @@ export const TS_EXPLICIT_LE = "1.2.840.10008.1.2.1";
 export const SOP = {
   CT: "1.2.840.10008.5.1.4.1.1.2",
   BASIC_TEXT_SR: "1.2.840.10008.5.1.4.1.1.88.11",
+  XRAY_DOSE_SR: "1.2.840.10008.5.1.4.1.1.88.67",
+  ENHANCED_SR: "1.2.840.10008.5.1.4.1.1.88.22",
   ENCAPSULATED_PDF: "1.2.840.10008.5.1.4.1.1.104.1",
   MWL_FIND: "1.2.840.10008.5.1.4.31",
 } as const;
@@ -85,21 +87,33 @@ export function decodePart10(buf: Uint8Array): { meta: DecodedDataset; data: Dec
 /** A bare Explicit VR Little Endian dataset (no preamble or file meta), as carried in a DIMSE message. */
 export function decodeDataset(buf: Uint8Array): DecodedDataset { const b = Buffer.from(buf); const d: DecodedDataset = new Map(); readExplicitLe(b, 0, b.length, d); return d; }
 function readExplicitLe(b: Buffer, start0: number, end0: number, into0: DecodedDataset): number {
+  const ITEM = tag(0xfffe, 0xe000), ITEM_END = tag(0xfffe, 0xe00d), SEQ_END = tag(0xfffe, 0xe0dd), UNDEFINED = 0xffffffff;
+  /** Reads elements into `into` until `end`, or until an item delimitation item (undefined-length items, R03 dose reports from real modalities). */
   const readSet = (start: number, end: number, into: DecodedDataset): number => {
     let p = start;
     while (p < end) {
       const t = tag(b.readUInt16LE(p), b.readUInt16LE(p + 2));
+      if (t === ITEM_END) return p + 8;
       const vr = b.toString("latin1", p + 4, p + 6);
       let len: number; let off: number;
-      if (LONG_VR.has(vr as Vr) || vr === "UN" || vr === "OF") { len = b.readUInt32LE(p + 8); off = p + 12; } else { len = b.readUInt16LE(p + 6); off = p + 8; }
-      if (len === 0xffffffff) throw new Error("undefined length not supported");
+      if (LONG_VR.has(vr as Vr) || vr === "UN" || vr === "OF" || vr === "UC" || vr === "UR") { len = b.readUInt32LE(p + 8); off = p + 12; } else { len = b.readUInt16LE(p + 6); off = p + 8; }
+      if (vr === "SQ") {
+        const items: DecodedDataset[] = []; let q = off; const stop = len === UNDEFINED ? end : off + len;
+        while (q < stop) {
+          const it = tag(b.readUInt16LE(q), b.readUInt16LE(q + 2));
+          if (it === SEQ_END) { q += 8; break; }
+          if (it !== ITEM) throw new Error("malformed sequence");
+          const ilen = b.readUInt32LE(q + 4); const item: DecodedDataset = new Map();
+          q = ilen === UNDEFINED ? readSet(q + 8, stop, item) : (readSet(q + 8, q + 8 + ilen, item), q + 8 + ilen);
+          items.push(item);
+        }
+        into.set(t, { tag: t, vr, value: items });
+        p = len === UNDEFINED ? q : off + len; continue;
+      }
+      if (len === UNDEFINED) throw new Error("undefined length is supported for sequences only");
       const raw = b.subarray(off, off + len);
       let value: DecodedElement["value"];
-      if (vr === "SQ") {
-        const items: DecodedDataset[] = []; let q = off;
-        while (q < off + len) { const ilen = b.readUInt32LE(q + 4); const item: DecodedDataset = new Map(); readSet(q + 8, q + 8 + ilen, item); items.push(item); q += 8 + ilen; }
-        value = items;
-      } else if (vr === "US") value = raw.readUInt16LE(0);
+      if (vr === "US") value = raw.readUInt16LE(0);
       else if (vr === "UL") value = raw.readUInt32LE(0);
       else if (vr === "OB" || vr === "OW" || vr === "UN") value = Buffer.from(raw);
       else value = raw.toString("utf8").replace(/[\0 ]+$/, "");

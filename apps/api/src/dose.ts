@@ -64,6 +64,14 @@ export function doseApi(d: Deps) {
       return { doseRecordId: id, alerts };
     });
   }
+  /** The edge gateway's RDSR (R03): the exam is found by its accession; values exactly as the modality reported them. Gateway identity only. */
+  async function recordGatewayDose(p: Principal, i: { accessionNumber?: unknown; ctdiVolMgy?: unknown; dlpMgyCm?: unknown; dapGyCm2?: unknown; fluoroSeconds?: unknown }) {
+    requirePermission(p, "radiology.gateway");
+    if (typeof i.accessionNumber !== "string" || !/^[A-Za-z0-9_.-]{1,64}$/.test(i.accessionNumber)) throw new DomainError("INVALID_INPUT", "accessionNumber is required");
+    const examId = await db.tenant(p.orgId, async (c) => (await c.query("select id from exams where accession=$1", [i.accessionNumber])).rows[0]?.id as string | undefined);
+    if (!examId) throw new DomainError("NOT_FOUND", "exam");
+    return recordDose(p, examId, { source: "RDSR", ctdiVolMgy: i.ctdiVolMgy, dlpMgyCm: i.dlpMgyCm, dapGyCm2: i.dapGyCm2, fluoroSeconds: i.fluoroSeconds });
+  }
   async function doseAlerts(p: Principal, q: { state?: string } = {}) {
     requirePermission(p, "radiology.view");
     return db.tenant(p.orgId, async (c) => ({ alerts: (await c.query("select a.*, e.accession, e.modality from dose_alerts a join exams e on e.id=a.exam_id where a.org_id=$1 and ($2::text is null or a.state=$2) order by a.created_at desc limit 500", [p.orgId, q.state ?? null])).rows
@@ -92,5 +100,5 @@ export function doseApi(d: Deps) {
       return { months, byModality: rows.map((r) => ({ modality: r.modality, exams: r.exams, sumCtdiVolMgy: r.ctdivol, sumDlpMgyCm: r.dlp, sumDapGyCm2: r.dap, sumFluoroSeconds: r.fluoro })), effectiveDose: null, note: "reported values summed; no effective dose estimate" };
     });
   }
-  return { recordDose, doseAlerts, reviewDoseAlert, patientDose };
+  return { recordDose, recordGatewayDose, doseAlerts, reviewDoseAlert, patientDose };
 }

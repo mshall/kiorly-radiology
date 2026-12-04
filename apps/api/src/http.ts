@@ -174,6 +174,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/protocols/worklist", ({ p }) => app.protocolWorklist(p));
   add("GET", "/v1/exams/:id/protocol", ({ p, params }) => app.examProtocol(p, params[0]!));
   add("PUT", "/v1/exams/:id/protocol", ({ p, params, body }) => app.setProtocol(p, params[0]!, body ?? {}));
+  add("POST", "/v1/gateway/dose", ({ p, body }) => app.recordGatewayDose(p, body ?? {}));
   add("POST", "/v1/exams/:id/dose", ({ p, params, body }) => app.recordDose(p, params[0]!, body ?? {}));
   add("GET", "/v1/dose/alerts", ({ p, query }) => app.doseAlerts(p, { state: query.get("state") ?? undefined }));
   add("POST", "/v1/dose/alerts/:id/review", ({ p, params, body }) => app.reviewDoseAlert(p, params[0]!, body ?? {}));

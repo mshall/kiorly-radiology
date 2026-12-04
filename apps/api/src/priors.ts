@@ -1,3 +1,4 @@
+import type { PacsAdapter } from "@kiorly/radiology-domain";
 import { DomainError, rankPriors } from "@kiorly/radiology-domain";
 import type { ModalityId } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -9,7 +10,7 @@ import type { Deps } from "./deps.ts";
  * with their stored studies and, when signed, the impression of the latest signed version (the editor's comparison). Tenant scoped; core (no flag).
  * Gap kept honest: priors held only in an external archive need a patient-level PACS query, which the PACS port does not offer yet.
  */
-export function priorsApi(d: Deps) {
+export function priorsApi(d: Deps, x: { pacsFor?: (orgId: string) => Promise<PacsAdapter> } = {}) {
   const { db } = d;
   async function examPriors(p: Principal, examId: string, o: { includeOther?: boolean } = {}) {
     requirePermission(p, "radiology.view");
@@ -27,7 +28,17 @@ export function priorsApi(d: Deps) {
       const byId = new Map(rows.map((r) => [r.id as string, r]));
       const outside = (await c.query("select id, accession, modality, study_date, origin_institution, description, study_instance_uid, instance_count from outside_studies where org_id=$1 and patient_key=$2 and state='IMPORTED' order by (modality=$3) desc, study_date desc nulls last limit 50", [p.orgId, cur.patient_key, cur.modality])).rows
         .map((r) => ({ source: "OUTSIDE" as const, importId: r.id, accession: r.accession, modality: r.modality, studyDate: r.study_date ? new Date(r.study_date).toLocaleDateString("en-CA") : null, originInstitution: r.origin_institution, description: r.description, studyInstanceUid: r.study_instance_uid, instances: r.instance_count }));
-      return { examId, outside, priors: ranked.map((x) => { const r = byId.get(x.examId)!; return { ...x, accession: r.accession, studies: r.studies, ...(r.report_state ? { reportId: r.report_id, reportState: r.report_state, signedAt: r.signed_at, impression: r.impression } : {}) }; }) };
+      // R01: the archive's own studies for this patient (patient-level QIDO), minus what this centre already holds; never fails the priors
+      let archive: { supported: boolean; error?: string; studies: unknown[] } = { supported: false, studies: [] };
+      const pacs = await (x.pacsFor ?? d.pacsFor ?? (async () => d.pacs))(p.orgId).catch(() => null);
+      if (pacs?.findStudiesByPatient) {
+        try {
+          const known = new Set((await c.query("select study_instance_uid from study_refs where org_id=$1 union select study_instance_uid from outside_studies where org_id=$1 and patient_key=$2", [p.orgId, cur.patient_key])).rows.map((r) => r.study_instance_uid as string));
+          const found = (await pacs.findStudiesByPatient(cur.patient_key, { limit: 200 })).filter((s) => !known.has(s.studyInstanceUid));
+          archive = { supported: true, studies: found.map((s) => ({ source: "ARCHIVE" as const, studyInstanceUid: s.studyInstanceUid, accessionNumber: s.accessionNumber || null, modality: s.modality, studyDate: s.studyDate, description: s.description, series: s.seriesCount, instances: s.instanceCount })) };
+        } catch (e) { archive = { supported: true, error: (e as { code?: string }).code ?? "PACS_UNAVAILABLE", studies: [] }; }
+      }
+      return { examId, outside, archive, priors: ranked.map((x) => { const r = byId.get(x.examId)!; return { ...x, accession: r.accession, studies: r.studies, ...(r.report_state ? { reportId: r.report_id, reportState: r.report_state, signedAt: r.signed_at, impression: r.impression } : {}) }; }) };
     });
   }
   return { examPriors };

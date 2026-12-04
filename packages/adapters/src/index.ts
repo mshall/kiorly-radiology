@@ -9,3 +9,4 @@ export * from "./gdrive.ts";
 export * from "./zip.ts";
 export * from "./mock-drive.ts";
 export * from "./dicom-listener.ts";
+export * from "./rdsr.ts";

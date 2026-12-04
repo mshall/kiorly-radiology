@@ -4,7 +4,7 @@ import dns from "node:dns";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "@kiorly/radiology-domain";
-import type { PacsAdapter, InstanceInput, StudyRef } from "@kiorly/radiology-domain";
+import type { ArchiveStudy, PacsAdapter, InstanceInput, StudyRef } from "@kiorly/radiology-domain";
 import { assertSecretRef } from "./secrets.ts";
 import type { SecretStore } from "./secrets.ts";
 import { isDicomUid } from "./dicom.ts";
@@ -169,7 +169,7 @@ export class DicomWebClient {
   searchStudies(q: { accessionNumber?: string; patientId?: string; studyInstanceUid?: string; limit?: number; offset?: number } = {}): Promise<Record<string, any>[]> {
     const query: [string, string][] = [["includefield", "00080061"], ["includefield", "00201206"], ["includefield", "00201208"], ["includefield", "00100020"]];
     if (q.accessionNumber) query.push(["AccessionNumber", q.accessionNumber]);
-    if (q.patientId) query.push(["PatientID", q.patientId]);
+    if (q.patientId) { query.push(["PatientID", q.patientId]); for (const f of ["00080020", "00081030", "00080050"]) query.push(["includefield", f]); }
     if (q.studyInstanceUid) { assertUid(q.studyInstanceUid); query.push(["StudyInstanceUID", q.studyInstanceUid]); for (const f of ["00100010", "00100030", "00100040", "00080020", "00080030"]) query.push(["includefield", f]); }
     if (q.limit) query.push(["limit", String(q.limit)]); if (q.offset) query.push(["offset", String(q.offset)]);
     return this.qido("qido.studies", "/studies", query);
@@ -269,6 +269,16 @@ export class DicomWebPacsAdapter implements PacsAdapter {
       modality: Array.isArray(r["00080061"]?.Value) ? r["00080061"].Value.join("\\") : "OT",
       seriesCount: Number(jv(r, "00201206") ?? 0), instanceCount: Number(jv(r, "00201208") ?? 0),
     })).filter((s) => s.studyInstanceUid);
+  }
+  /** R01: QIDO-RS patient-level study search (PatientID = the organisation-local patient key the worklist gave the modality). */
+  async findStudiesByPatient(patientKey: string, o: { limit?: number } = {}): Promise<ArchiveStudy[]> {
+    const rows = await this.client.searchStudies({ patientId: patientKey, limit: Math.min(o.limit ?? 200, 500) });
+    const date = (v: string) => (/^\d{8}$/.test(v) ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6, 8)}` : null);
+    return rows.map((r) => ({
+      studyInstanceUid: jstr(r, "0020000D"), accessionNumber: jstr(r, "00080050"), patientKey: jstr(r, "00100020") || "UNKNOWN",
+      modality: Array.isArray(r["00080061"]?.Value) ? r["00080061"].Value.join("\\") : "OT",
+      seriesCount: Number(jv(r, "00201206") ?? 0), instanceCount: Number(jv(r, "00201208") ?? 0), studyDate: date(jstr(r, "00080020")), description: jstr(r, "00081030") || null,
+    })).filter((s) => s.studyInstanceUid && s.patientKey === patientKey);
   }
 }
 

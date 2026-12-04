@@ -31,14 +31,19 @@ export function initQuality({ api, tr, errText, el, $, toast, getToken }) {
   async function loadPriors(examId) {
     const box = $("#repriors"); if (!box) return; box.replaceChildren(el("p", tr("loading"), "hint"));
     let r; try { r = await api("GET", `/v1/exams/${encodeURIComponent(examId)}/priors`); } catch (e) { box.replaceChildren(el("p", errText(e), "err")); return; }
-    if (!r.priors.length) { box.replaceChildren(el("p", tr("priorsNone"), "hint")); return; }
+    // R06 imported outside studies and R01 the archive's own studies for this patient (patient-level query), after the centre's priors
+    const extra = [];
+    for (const o of r.outside ?? []) { const c = el("div", undefined, "item cand"); const h = el("span", undefined, "meta"); h.append(el("strong", o.accession, "mono"), el("span", o.modality), el("span", tr("priorsOutside"), "tag"), el("span", `${date(o.studyDate)} · ${o.originInstitution ?? ""}`)); c.append(h); extra.push(c); }
+    for (const a of r.archive?.studies ?? []) { const c = el("div", undefined, "item cand"); const h = el("span", undefined, "meta"); h.append(el("strong", a.accessionNumber ?? "—", "mono"), el("span", a.modality), el("span", tr("priorsArchive"), "tag"), el("span", `${date(a.studyDate)}${a.description ? ` · ${a.description}` : ""}`)); c.append(h); extra.push(c); }
+    if (r.archive?.error) extra.push(el("p", tr("priorsArchiveDown"), "hint"));
+    if (!r.priors.length) { box.replaceChildren(el("p", tr("priorsNone"), "hint"), ...extra); return; }
     box.replaceChildren(...r.priors.map((p) => {
       const card = el("div", undefined, "item cand"); const head = el("span", undefined, "meta");
       head.append(el("strong", p.accession, "mono"), el("span", p.modality), el("span", tr(`rel_${p.relevance}`), "tag"), el("span", `${date(p.performedAt)} · ${tr("priorsAge").replace("{d}", String(p.ageDays))}`));
       card.append(head);
       if (p.impression) { const q = el("p", p.impression); q.dir = "auto"; card.append(el("span", tr("impression"), "hint"), q); } else card.append(el("p", tr("priorsNoReport"), "hint"));
       return card;
-    }));
+    }), ...extra);
   }
 
   // ---------------------------------------------------------------- contrast safety (screening form)
