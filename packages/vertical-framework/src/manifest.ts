@@ -1,6 +1,6 @@
 import type { CapabilityId } from "./capabilities.ts";
 
-export const FRAMEWORK_VERSION = "1.2.0";
+export const FRAMEWORK_VERSION = "1.3.0";
 export const MANIFEST_SCHEMA_VERSION = 1;
 
 /** SCAFFOLD: reference/demo, never enabled. BUILD: in development, flags default off. BETA: pilot tenants only. GA: generally available. */
