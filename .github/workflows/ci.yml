@@ -1,0 +1,41 @@
+# kiorly-radiology CI: typecheck; the vertical framework, domain, edge gateway, FHIR, adapters and architecture tests; the full API integration suite on a
+# throwaway PostgreSQL with the staff web in a real browser (CSP, axe) and the Orthanc test PACS (DICOMweb, worklist, C-STORE modality, managed S3 archive)
+# required; then the black-box private-stack E2E. Synthetic data only. No deploy: the kx-test release is run by the workspace deploy script.
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      RM_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5433/postgres
+      E2E_ADMIN_URL: postgres://postgres:postgres@localhost:5433/postgres
+      KX_REQUIRE_BROWSER: "1"
+      KX_REQUIRE_ORTHANC: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1 axe-core@4.10.3 && npx playwright install --with-deps chromium   # browser tooling only for CI (not a repo dependency)
+      - name: Orthanc test PACS (containers, synthetic data)
+        run: bash scripts/orthanc-test-env.sh up
+      - run: npm run typecheck
+      - name: All suites (Orthanc and the browser required)
+        run: npm test
+        env: { AXE_CORE_PATH: "${{ github.workspace }}/node_modules/axe-core/axe.min.js" }
+      - run: npm run e2e:stack
+      - if: always()
+        run: bash scripts/orthanc-test-env.sh down
