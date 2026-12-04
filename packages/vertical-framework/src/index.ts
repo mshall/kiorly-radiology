@@ -19,3 +19,16 @@ export * from "./sql-outbox.ts";
 export * from "./online-pay.ts";
 export * from "./passport-signin.ts";
 export * from "./pay-redirect-allowlist.ts";
+// KVF 1.4: vertical world-class shared modules (gap rows S01, S02, S03, S05, S09, S11, S21, S23) and the S24 infrastructure merge
+export * from "./vertical-features.ts";
+export * from "./scheduling.ts";
+export * from "./waitlist.ts";
+export * from "./forms.ts";
+export * from "./instalments.ts";
+export * from "./reporting.ts";
+export * from "./assets.ts";
+export * from "./referrals.ts";
+export * from "./queue.ts";
+export * from "./staff-access.ts";
+export * from "./audit-chain-store.ts";
+export * from "./outbox-emit.ts";
