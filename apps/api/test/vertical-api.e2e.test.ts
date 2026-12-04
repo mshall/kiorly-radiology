@@ -78,3 +78,12 @@ test("1.67.0 public rating from Kiorex: latest per facility, duplicate and older
   const sum = await w.app.feedbackSummary(who.admin(S.orgId));
   assert.equal(sum.publicRatings[0]!.average, 3.9); assert.equal(sum.publicRatings[0]!.dimensions.waiting, 3.1); assert.deepEqual(sum.lowScoreReviews.map((x: any) => x.reviewRef), ["kx-rev-77"]);
 });
+
+test("contracts 1.68.0: a centre with a long Arabic name still gets a survey link (before, the token was too long and no link was sent)", async () => {
+  await w.db.system((c) => c.query("update organizations set name=$2 where id=$1", [S.orgId, "مركز الأشعة التشخيصية المتقدمة بالقاهرة الجديدة للتصوير الطبي"]));
+  const b: any = await w.app.createBooking(who.reception(S.orgId), { serviceId: S.usService, patientKey: S.patientKey, equipmentId: S.us, start: "2027-01-20T07:00:00.000Z", end: "2027-01-20T07:30:00.000Z" });
+  await w.db.system((c) => c.query("update bookings set state='COMPLETED', ends_at=$2 where id=$1", [b.bookingId, new Date(Date.parse(w.now()) - 3 * 3_600_000).toISOString()]));
+  await w.app.feedbackTick();
+  const data = (await w.db.system((c) => c.query("select data from notifications_log where idempotency_key=$1", [`review:${b.bookingId}`]))).rows[0]?.data;
+  const v = verifySurveyToken(data?.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok, "a valid sv1 link despite the long Arabic name");
+});
