@@ -29,7 +29,7 @@ test("an MRI safety questionnaire: drafted, refused for publishing without the l
   w.clock.t += 60_000;
   const s2 = await w.app.submitFormFor(rec(), "mri-safety", { patientKey: S.patientKey, channel: "PATIENT_APP", answers: { pacemaker: false, metal: ["clip"] }, signature: sig });
   assert.deepEqual(s2.changes.map((x: any) => x.field), ["metal"], "only what changed");
-  const hist = await w.app.patientForms(who.radiologist(S.orgId), S.patientKey, "mri-safety"); assert.equal(hist.submissions.length, 2); assert.equal(hist.submissions[0].supersedes, s1.submissionId);
+  const hist = await w.app.patientForms(who.radiologist(S.orgId), S.patientKey, "mri-safety"); assert.equal(hist.submissions.length, 2); assert.equal(hist.submissions[0]!.supersedes, s1.submissionId);
   const ev = (await w.db.system((c) => c.query("select event->'payload' p from outbox where org_id=$1 and event->>'name'='FormSubmitted'", [S.orgId]))).rows;
   assert.equal(ev.length, 2); assert.ok(!JSON.stringify(ev).includes("clip"), "answers never leave in the event");
 });

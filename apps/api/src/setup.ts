@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -104,6 +104,13 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "dsr_policy") {
+      // S19: counsel's response and extension periods for data-subject requests in this market
+      if (typeof v?.market !== "string" || !Number.isInteger(v.responseDays) || (v.responseDays as number) < 1 || (v.responseDays as number) > 90 || !Number.isInteger(v.extensionDays) || (v.extensionDays as number) < 0 || (v.extensionDays as number) > 90) throw new DomainError("INVALID_CONFIG", "dsr policy: market, responseDays 1-90, extensionDays 0-90");
+    } else if (key === "retention_rules") {
+      // S19: retention periods per record type, each approved by counsel (none ship; without one, records are kept)
+      if (!Array.isArray(value) || (value as Record<string, unknown>[]).some((r) => typeof r.recordType !== "string" || typeof r.market !== "string" || !(r.months === null || (Number.isInteger(r.months) && (r.months as number) >= 12)) || !["CREATED", "LAST_ACTIVITY", "CLOSED"].includes(r.from as string) || typeof r.basis !== "string" || typeof r.approvedBy !== "string" || !(r.approvedBy as string).trim()))
+        throw new DomainError("INVALID_CONFIG", "retention rules: market, recordType, months (12 or more, or null = keep), from, basis and approvedBy (counsel)");
     } else if (key === "capacity") {
       // S09: opening minutes per machine and day (utilisation denominator); without it utilisation is "no data"
       if (!Number.isInteger(v?.minutesPerEquipmentPerDay) || (v.minutesPerEquipmentPerDay as number) < 30 || (v.minutesPerEquipmentPerDay as number) > 1440) throw new DomainError("INVALID_CONFIG", "minutesPerEquipmentPerDay must be 30 to 1440");
