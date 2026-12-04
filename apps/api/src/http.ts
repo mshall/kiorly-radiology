@@ -77,6 +77,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/exams/:id/priors", ({ p, params, query }) => app.examPriors(p, params[0]!, { includeOther: query.get("all") === "1" })); // R01
   // R02 / R12 follow-ups from coded assessments (centre-approved rules only)
   add("GET", "/v1/followups", ({ p, query }) => app.listFollowups(p, { status: query.get("status") ?? undefined, dueBefore: query.get("dueBefore") ?? undefined, scheme: query.get("scheme") ?? undefined }));
+  add("GET", "/v1/screening/programme", ({ p, query }) => app.screeningProgramme(p, { scheme: query.get("scheme") ?? undefined, from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
+  add("GET", "/v1/followups/:id/letter", async ({ p, params, query }) => { const o = await app.recallLetter(p, params[0]!, query.get("lang") === "ar" ? "ar" : "en"); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });
   add("POST", "/v1/followups/:id/close", ({ p, params, body }) => app.closeFollowup(p, params[0]!, body ?? {}));
   add("POST", "/v1/admin/organizations", ({ p, body }) => app.provisionOrganization(p, body));
   add("POST", "/v1/branches", ({ p, body }) => app.addBranch(p, body));
