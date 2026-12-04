@@ -20,7 +20,7 @@ export function zonedToIso(date, time, tz) {
 const partsIn = (iso, tz) => { const f = new Intl.DateTimeFormat("en-GB", { timeZone: tz, hourCycle: "h23", hour: "2-digit", minute: "2-digit" }); return f.format(new Date(iso)); };
 const dayIn = (iso, tz) => new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
 
-export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut }) {
+export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut, quality }) {
   const ask = (o) => confirmAction(tr, o);
   const showEmpty = (box, title, hint, action) => box.replaceChildren(emptyState(el, tr, title, hint, action));
   let me = null, catalog = null, tz = "UTC";
@@ -177,8 +177,11 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     dl.append(ds); const rl = el("label", tr("reason")); const ri = el("input"); ri.name = "reason"; ri.required = true; ri.minLength = 3; rl.append(ri);
     const go = el("button", tr("saveScreening"), "primary"); go.type = "submit";
     f.append(dl, rl, go);
+    // R05: contrast safety facts for a modality that can take contrast (the server stops; a radiologist decides)
+    const cf = (r.required_questions ?? []).includes("contrast_allergy") && quality ? quality.contrastFields(f) : null;
     f.addEventListener("submit", (e) => { e.preventDefault(); const answers = Object.fromEntries((r.required_questions ?? []).map((q) => [q, f.elements[q].value]));
-      call("screen", { answers, decision: { decision: ds.value, reason: ri.value.trim() } }, tr("screeningDone"))(go); });
+      const contrast = cf?.read();
+      call("screen", { answers, decision: { decision: ds.value, reason: ri.value.trim() }, ...(contrast ? { contrast } : {}) }, tr("screeningDone"))(go); });
     return f;
   }
   let techSeq = 0;
@@ -257,7 +260,9 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     $("#restate").textContent = state(v.state); $("#restate").className = `tag ${tone(v.state)}`;
     const order = ["DRAFT", "SIGNED", "RELEASED"]; const at = order.indexOf(v.state === "IN_REVIEW" ? "DRAFT" : v.state === "SUPERSEDED" ? "RELEASED" : v.state);
     for (const li of document.querySelectorAll("#restepper li")) { const i = order.indexOf(li.dataset.step); li.className = i < at ? "done" : i === at ? "current" : ""; if (i === at) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current"); } $("#reinfo").textContent = `${tr("version")} ${v.versionNo}${v.kind !== "ORIGINAL" ? ` · ${v.kind === "ADDENDUM" ? tr("addendum") : tr("amendment")}` : ""}`;
-    const editable = v.state === "DRAFT" && !review; for (const x of f.querySelectorAll("textarea,select[name=language]")) x.disabled = !editable;
+    quality?.setStructured(f, v.content.structured); void quality?.loadPriors(r.examId);
+    const editable = v.state === "DRAFT" && !review; for (const x of f.querySelectorAll("textarea,select[name=language],#restruct select")) x.disabled = !editable;
+    if (editable) quality?.fillCategories(f, v.content.structured?.category);
     $("#tplselect").disabled = !editable; $("#tplserver").disabled = !editable;
     const set = (sel, on) => { const b = f.querySelector(sel) ?? $(sel); if (b) b.hidden = !on; };
     f.querySelector("button[type=submit]").hidden = !editable; set("[data-act2=review]", editable); set("[data-act2=sign]", !review && ["DRAFT", "IN_REVIEW"].includes(v.state)); set("[data-act2=release]", !review && v.state === "SIGNED");
@@ -276,9 +281,9 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   $("#tplserver").addEventListener("change", async (e) => { if (!e.target.value || !rep.id) return; try { const r = await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/apply-template`, { templateId: e.target.value }); const f = $("#radform"); f.elements.technique.value = r.content.technique; f.elements.content.value = r.content.findings; f.elements.impression.value = r.content.impression; f.elements.language.value = r.content.language; toast(tr("templateApplied")); } catch (err) { $("#rederr").textContent = errText(err); } e.target.value = ""; });
   $("#radform").addEventListener("submit", async (e) => {
     e.preventDefault(); const f = e.target; $("#rederr").textContent = "";
-    try { await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value }, aiAssisted: false }); toast(tr("saved")); } catch (err) { $("#rederr").textContent = errText(err); }
+    try { await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value, structured: quality?.structuredOf(f) }, aiAssisted: false }); toast(tr("saved")); } catch (err) { $("#rederr").textContent = errText(err); }
   });
-  const reportCall = (path, after) => guard(async () => { $("#rederr").textContent = ""; try { if (rep.state === "DRAFT" && !rep.review) { const f = $("#radform"); await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value }, aiAssisted: false }); } await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/${path}`); toast(tr("done")); await openReport(rep.id); await rad(); after?.(); } catch (e) { $("#rederr").textContent = errText(e); } });
+  const reportCall = (path, after) => guard(async () => { $("#rederr").textContent = ""; try { if (rep.state === "DRAFT" && !rep.review) { const f = $("#radform"); await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value, structured: quality?.structuredOf(f) }, aiAssisted: false }); } await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/${path}`); toast(tr("done")); await openReport(rep.id); await rad(); after?.(); } catch (e) { $("#rederr").textContent = errText(e); } });
   const ASK = { sign: ["cfSign", "cfSignBody"], release: ["cfRelease", "cfReleaseBody"] };
   for (const b of document.querySelectorAll("[data-act2]")) b.addEventListener("click", async () => { const c = ASK[b.dataset.act2]; if (c && !(await ask({ title: c[0], body: c[1], confirmKey: b.dataset.act2, danger: false }))) return; await reportCall({ review: "submit-review", sign: "sign", release: "release" }[b.dataset.act2])(b); });
   $("#reviewer").addEventListener("click", guard(async () => { const x = await api("GET", `/v1/reports/${encodeURIComponent(rep.id)}`); void x; const ex = await api("GET", "/v1/exams?state=QC_PASSED"); const row = ex.find((e) => e.report_id === rep.id); if (!row) throw Object.assign(new Error("none"), { data: { error: "NO_STUDY" } }); const v = await api("POST", `/v1/exams/${encodeURIComponent(row.id)}/viewer-launch`); window.open(v.url, "_blank", "noopener,noreferrer"); }));

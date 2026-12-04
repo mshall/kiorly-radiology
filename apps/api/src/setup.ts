@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { DomainError, radiologyManifest } from "@kiorly/radiology-domain";
+import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest } from "@kiorly/radiology-domain";
 import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
 import type { OperatingContext, OrganizationType, KiorexConnectivity } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -104,6 +104,12 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "structured_followup") {
+      // R02: the centre's own follow-up per coded category, each approved by a named clinician (E-10); Kiorly ships none
+      checkFollowupRules(value as never);
+    } else if (key === "contrast_safety") {
+      // R05: the centre radiologist's eGFR thresholds (safety rule; Kiorly ships none, so contrast exams stop until these are approved)
+      checkContrastPolicy(v as never);
     } else if (key === "credential_rules") {
       // S12: which credential kinds a right needs (each requirement: anyOf kinds, optional scope); a centre can only add requirements on top of the defaults
       const KINDS = ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION", "SPECIALTY_CERTIFICATE", "RADIATION_SAFETY", "CPR_BLS", "OTHER"];

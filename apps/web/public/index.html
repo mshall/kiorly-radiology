@@ -142,6 +142,11 @@
           <label><span data-i="technique">Technique</span><textarea name="technique" rows="2"></textarea></label>
           <label><span data-i="findings">Findings</span><textarea name="content" rows="8" required></textarea></label>
           <label><span data-i="impression">Impression</span><textarea name="impression" rows="3" required></textarea></label>
+          <fieldset id="restruct" class="stack"><legend data-i="saTitle">Coded assessment (optional)</legend>
+            <div class="row"><label class="grow"><span data-i="saScheme">Scheme</span><select name="saScheme"><option value="" data-i="saNone">None</option><option value="BIRADS">BI-RADS</option><option value="TIRADS">TI-RADS</option><option value="LIRADS">LI-RADS</option><option value="LUNGRADS">Lung-RADS</option></select></label>
+            <label class="grow"><span data-i="saCategory">Category</span><select name="saCategory"></select></label>
+            <label class="grow"><span data-i="saSide">Side</span><select name="saSide"><option value="" data-i="saSideNA">Not applicable</option><option value="LEFT" data-i="saLeft">Left</option><option value="RIGHT" data-i="saRight">Right</option><option value="BILATERAL" data-i="saBoth">Both sides</option></select></label></div>
+            <p class="hint" data-i="saHint">The code is sealed with the report. Follow-up is created only from your centre's own approved rules.</p></fieldset>
           <label><span data-i="reportLang">Report language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option></select></label>
           <p id="rederr" class="err" role="alert"></p>
           <div class="row"><button type="submit" data-i="saveDraft">Save draft</button><button type="button" data-act2="review" class="ghost" data-i="submitReview">Send for peer review</button><button type="button" data-act2="sign" data-i="sign">Sign</button><button type="button" data-act2="release" data-i="release">Release</button></div>
@@ -149,6 +154,7 @@
         <div class="row"><button type="button" id="reviewer" class="ghost" data-i="viewImages">Open images</button><button type="button" id="redoc" class="ghost" data-i="sealedDoc">Sealed document</button><button type="button" id="reshare" class="ghost" data-i="share">Share</button><button type="button" id="reamend" class="ghost" data-i="amend">Amend or add addendum</button><button type="button" id="recrit" class="ghost" data-i="raiseCritical">Critical result</button></div>
         <p class="hint" data-i="viewerNote">The image viewer is for review and comparison. Primary diagnosis follows your centre's cleared diagnostic workstation unless your regulator has cleared this viewer.</p>
         <div id="reextra" class="stack"></div>
+        <h3 data-i="priorsTitle">Prior studies</h3><div id="repriors" class="stack" aria-live="polite"></div>
       </div>
     </div>
   </section>
@@ -173,6 +179,19 @@
       <div class="row"><button type="submit" class="btn primary" data-i="staffInvite">Invite staff member</button><button type="button" id="staffcancel" class="btn ghost" data-i="cancel">Cancel</button></div>
     </form>
     <div id="stafflist" class="stack"></div>
+    <h2 data-i="credTitle">Staff credentials</h2>
+    <p class="banner info" role="note" data-i="credHow">Report signing and screening-rule approval follow this register, not the sign-in. One person enters a licence or registration; another checks it with the issuer and verifies it.</p>
+    <form id="credform" class="card stack">
+      <div class="row"><label class="grow"><span data-i="credStaff">Staff reference</span><input name="staffRef" required dir="ltr" autocomplete="off"></label>
+      <label class="grow"><span data-i="credKind">Credential</span><select name="kind"><option value="PROFESSIONAL_LICENCE" data-i="ck_PROFESSIONAL_LICENCE">Professional licence</option><option value="SYNDICATE_REGISTRATION" data-i="ck_SYNDICATE_REGISTRATION">Syndicate registration</option><option value="SPECIALTY_CERTIFICATE" data-i="ck_SPECIALTY_CERTIFICATE">Specialty certificate</option><option value="RADIATION_SAFETY" data-i="ck_RADIATION_SAFETY">Radiation safety</option><option value="CPR_BLS" data-i="ck_CPR_BLS">CPR / BLS</option><option value="OTHER" data-i="ck_OTHER">Other</option></select></label></div>
+      <div class="row"><label class="grow"><span data-i="credIssuer">Issuer</span><input name="issuer" required></label><label class="grow"><span data-i="credNumber">Number</span><input name="number" required dir="ltr"></label></div>
+      <div class="row"><label class="grow"><span data-i="credIssued">Issued on</span><input name="issuedOn" type="date"></label><label class="grow"><span data-i="credExpires">Expires on</span><input name="expiresOn" type="date"></label></div>
+      <p id="crederr" class="err" role="alert"></p><button type="submit" class="btn primary" data-i="credAdd">Add credential</button></form>
+    <div id="credalerts" class="stack" aria-live="polite"></div>
+    <div id="credlist" class="stack"></div>
+    <h2 data-i="fuTitle">Follow-ups due</h2>
+    <p class="hint" data-i="fuHint">Created from coded assessments where your centre has an approved follow-up rule.</p>
+    <div id="fulist" class="stack"></div>
     <h2 data-i="tplTitle">Report templates</h2>
     <p class="hint" data-i="tplAdminHint">Templates belong to your centre, are versioned and available in English and Arabic. They are starting points: the radiologist always edits and signs.</p>
     <div id="tpladmin" class="stack"></div>

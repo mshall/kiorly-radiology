@@ -1,8 +1,8 @@
-import { flagOn } from "./pacs-integration.ts";
+import { featureOn, flagOn, requireFeature } from "./pacs-integration.ts";
 import { credentialStanding } from "./credentials.ts";
 import { decodePart10, str, tag, isDicomUid } from "@kiorly/radiology-adapters";
 import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import {
+import { checkStructured, followupFor, contrastSafety,
   DomainError, MODALITIES, applyEvent, bookingMachine, examMachine, paymentMachine, checkSlot, canStartExamination, canReleaseReport,
   issueReferral, receiveExternalPaperReferral, confirmExternalManually, claimReferral, cancelReferral, amendReferral, recordFulfilment, verifyReference, sha256,
   evaluateScreening, recordScreeningDecision, selfBookingAllowed, nextAccession, ingestInstance, reconcileStudy, integrity,
@@ -11,7 +11,7 @@ import {
   REQUIRED_QUESTIONS,
 } from "@kiorly/radiology-domain";
 import { postLedger } from "@kiorly/vertical-framework";
-import type { ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
+import type { FollowupRule, ContrastFacts, ContrastPolicy, ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
 import { audit, transitionRow } from "./db.ts";
 import type { Tx } from "./db.ts";
 import { emit } from "./outbox.ts";
@@ -276,20 +276,25 @@ export function clinicalApi(d: Deps) {
     });
   }
 
-  async function screen(p: Principal, examId: string, answers: Record<string, Answer>, decision?: { decision: "CLEARED" | "CLEARED_WITH_CONDITIONS" | "NOT_CLEARED"; reason: string; labResultRefs?: string[] }) {
+  async function screen(p: Principal, examId: string, answers: Record<string, Answer>, decision?: { decision: "CLEARED" | "CLEARED_WITH_CONDITIONS" | "NOT_CLEARED"; reason: string; labResultRefs?: string[] }, contrast?: ContrastFacts) {
     requirePermission(p, "radiology.screen");
     const now = d.now();
     return db.tenant(p.orgId, async (c) => {
       const ex = await loadExam(c, p, examId, "radiology.screen");
       const set = await screeningRulesFor(c, p.orgId);
       const ev = evaluateScreening(ex.modality, answers, set.rules);
-      if (!decision) return { evaluation: ev, decided: false };
+      // R05 contrast safety (never a flag): the centre's approved thresholds; a stop is decided by a radiologist only
+      const policy = await getConfig<ContrastPolicy | null>(c, p.orgId, "contrast_safety", null);
+      const cs = contrast ? contrastSafety(contrast, policy, now) : null;
+      if (cs && cs.status !== "NOT_PLANNED" && !MODALITIES[ex.modality as ModalityId]?.contrastPossible) throw new DomainError("INVALID_INPUT", `contrast is not given for ${ex.modality}`);
+      if (!decision) return { evaluation: ev, decided: false, ...(cs ? { contrastSafety: cs } : {}) };
+      if (cs?.status === "STOP_RADIOLOGIST_DECIDES" && decision.decision !== "NOT_CLEARED" && p.clinicalRole !== "RADIOLOGIST") throw new DomainError("CONTRAST_RADIOLOGIST_REQUIRED", `contrast is stopped (${cs.stops.join(", ")}): only a radiologist may clear it`);
       const dec = recordScreeningDecision(ev, { userId: p.userId, role: p.clinicalRole ?? "RECEPTIONIST", credentialVerified: p.credentialStatus === "VERIFIED" }, decision.decision, decision.reason, now, decision.labResultRefs ?? []);
-      await c.query("update exams set screening=$2 where id=$1", [examId, JSON.stringify({ evaluation: ev, decision: dec, ...(set.source === "APPROVED_VERSIONS" ? { ruleVersions: set.versions } : {}) })]);
+      await c.query("update exams set screening=$2 where id=$1", [examId, JSON.stringify({ evaluation: ev, decision: dec, ...(set.source === "APPROVED_VERSIONS" ? { ruleVersions: set.versions } : {}), ...(cs ? { contrast: { ...contrast, safety: cs } } : {}) })]);
       const event = dec.decision === "NOT_CLEARED" ? "hold_screening" : "clear_screening";
       const r = await transitionRow(c, "exams", examMachine, examId, event, { key: `screen:${examId}:${now}:${dec.decision}`, actor: p.userId, at: now });
       await audit(c, p.orgId, p.userId, "SCREENING_DECIDED", "exam", examId, { decision: dec.decision, ...(set.source === "APPROVED_VERSIONS" ? { ruleVersions: set.versions } : {}) });
-      return { evaluation: ev, decided: true, state: r.tracked.state };
+      return { evaluation: ev, decided: true, state: r.tracked.state, ...(cs ? { contrastSafety: cs } : {}) };
     });
   }
 
@@ -496,6 +501,11 @@ export function clinicalApi(d: Deps) {
     requirePermission(p, "radiology.report");
     return db.tenant(p.orgId, async (c) => {
       const { report, version } = await loadReport(c, reportId); requireAssignee(p, report);
+      if (content?.structured !== undefined) { // R02: a coded assessment, checked against the exam's modality and sealed with the text
+        await requireFeature(c, p.orgId, "radiology.structured_reporting");
+        const mod = (await c.query("select modality from exams where id=$1", [report.exam_id])).rows[0]?.modality as ModalityId;
+        content = { ...content, structured: checkStructured(content.structured, mod) };
+      }
       const v = saveDraft(version, content, { aiAssisted }); await saveVersion(c, p.orgId, v); return { versionNo: v.versionNo, draftSaves: v.draftSaves };
     });
   }
@@ -525,6 +535,18 @@ export function clinicalApi(d: Deps) {
       if (v.state.state === "SIGNED" && version.state.state !== "SIGNED") {
         await audit(c, p.orgId, p.userId, "REPORT_SIGNED", "report", reportId, { versionNo: v.versionNo });
         await emit(c, p.orgId, "RadiologyReportSigned", { reportId, versionNo: v.versionNo, contentHash: v.seal!.contentHash }, `RadiologyReportSigned:${reportId}:${v.versionNo}`, now);
+        // R02: the centre's approved follow-up for the coded category (none without a rule; one per report and scheme, a later version updates it)
+        const sa = v.content.structured;
+        if (sa && await featureOn(c, p.orgId, "radiology.structured_reporting")) {
+          const fu = followupFor(sa, await getConfig<FollowupRule[]>(c, p.orgId, "structured_followup", []), now);
+          if (fu) {
+            const ex = (await c.query("select patient_key from exams where id=$1", [report.exam_id])).rows[0];
+            await c.query(`insert into report_followups(org_id,id,report_id,exam_id,patient_key,scheme,category,action,interval_months,modality,due_on,rule_approved_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+              on conflict (org_id, report_id, scheme) do update set category=excluded.category, action=excluded.action, interval_months=excluded.interval_months, modality=excluded.modality, due_on=excluded.due_on, rule_approved_by=excluded.rule_approved_by where report_followups.status='OPEN'`,
+              [p.orgId, `fu_${reportId}_${sa.scheme}`, reportId, report.exam_id, ex.patient_key, sa.scheme, sa.category, fu.action, fu.intervalMonths ?? null, fu.modality ?? null, fu.dueOn, fu.approvedBy]);
+            await audit(c, p.orgId, p.userId, "FOLLOWUP_CREATED", "report", reportId, { scheme: sa.scheme, category: sa.category, action: fu.action });
+          }
+        }
       }
       return { state: v.state.state, contentHash: v.seal?.contentHash };
     });
@@ -576,10 +598,10 @@ export function clinicalApi(d: Deps) {
   async function getReport(p: Principal, reportId: string) {
     requirePermission(p, "radiology.view");
     return db.tenant(p.orgId, async (c) => {
-      const r = nf((await c.query("select r.*, e.department_id from reports r join exams e on e.id=r.exam_id where r.id=$1", [reportId])).rows[0], "report");
+      const r = nf((await c.query("select r.*, e.department_id, e.modality from reports r join exams e on e.id=r.exam_id where r.id=$1", [reportId])).rows[0], "report");
       requirePermission(p, "radiology.view", r.department_id);
       const versions = (await c.query("select data from report_versions where report_id=$1 order by version_no", [reportId])).rows.map((x) => x.data as ReportVersion);
-      return { reportId, currentVersion: r.current_version, versions: versions.map((v) => ({ versionNo: v.versionNo, kind: v.kind, state: v.state.state, content: v.content, seal: v.seal })) };
+      return { reportId, examId: r.exam_id, modality: r.modality, currentVersion: r.current_version, versions: versions.map((v) => ({ versionNo: v.versionNo, kind: v.kind, state: v.state.state, content: v.content, seal: v.seal })) };
     });
   }
   /** Patients see only RELEASED versions of their own reports, in the tenant they hold a token for. */

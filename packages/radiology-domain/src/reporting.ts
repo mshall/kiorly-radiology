@@ -5,7 +5,7 @@ import { reportMachine } from "./machines.ts";
 import type { ReportState } from "./machines.ts";
 import { canonicalJson, sha256 } from "./referral.ts";
 
-export interface ReportContent { language: "en" | "ar"; technique: string; findings: string; impression: string }
+export interface ReportContent { language: "en" | "ar"; technique: string; findings: string; impression: string; /** R02 coded assessment, sealed with the text. */ structured?: import("./structured.ts").StructuredAssessment }
 export type ReportKind = "ORIGINAL" | "ADDENDUM" | "AMENDMENT";
 export interface Signer { userId: string; role: "RADIOLOGIST" | "RADIOGRAPHER" | "SYSTEM" | "AI"; credentialStatus: "VERIFIED" | "UNVERIFIED" | "EXPIRED" | "SUSPENDED"; licenceExpiresAt: string | null; automated: boolean }
 

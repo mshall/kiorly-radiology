@@ -58,3 +58,48 @@ export function recordScreeningDecision(ev: ScreeningEvaluation, c: Clinician, d
   if (!reason.trim()) throw new DomainError("REASON_REQUIRED", "record the clinical reasoning");
   return { decision, by: c.userId, at: now, reason, labResultRefs };
 }
+
+// ------------------------------------------------------------------------------------------------ R05 contrast safety (safety rule, ADR-025: never a flag)
+/**
+ * The centre's contrast thresholds, approved by its radiologist (human input; Kiorly ships none). Without an approved policy every contrast exam stops.
+ * eGFR in mL/min/1.73 m2: below `egfrStopBelow` stops, below `egfrReviewBelow` needs the radiologist's decision too; a result older than `egfrMaxAgeDays` counts as missing.
+ */
+export interface ContrastPolicy { egfrStopBelow: number; egfrReviewBelow: number; egfrMaxAgeDays: number; approvedBy: string; approvedAt: string }
+export interface Premedication { drug: string; dose: string; givenAt: string; by: string }
+export interface ContrastFacts {
+  planned: boolean;
+  egfr?: { value: number; measuredAt: string; labResultRef?: string };
+  /** Known allergy or previous reaction to contrast media. */ allergy: Answer; priorReaction?: Answer;
+  premedication?: Premedication[];
+}
+export type ContrastStop = "THRESHOLDS_NOT_APPROVED" | "EGFR_MISSING" | "EGFR_OUTDATED" | "EGFR_BELOW_STOP" | "EGFR_BELOW_REVIEW" | "CONTRAST_ALLERGY" | "ALLERGY_UNKNOWN" | "PRIOR_REACTION";
+export interface ContrastSafety { status: "NOT_PLANNED" | "NO_STOP" | "STOP_RADIOLOGIST_DECIDES"; stops: ContrastStop[]; egfrAgeDays: number | null; autoCleared: false }
+
+export function checkContrastPolicy(p: ContrastPolicy): void {
+  if (!(p.egfrStopBelow > 0 && p.egfrStopBelow <= p.egfrReviewBelow && p.egfrReviewBelow <= 120)) throw new DomainError("INVALID_CONFIG", "eGFR thresholds: 0 < stop <= review <= 120");
+  if (!Number.isInteger(p.egfrMaxAgeDays) || p.egfrMaxAgeDays < 1 || p.egfrMaxAgeDays > 365) throw new DomainError("INVALID_CONFIG", "eGFR result age must be 1 to 365 days");
+  if (!p.approvedBy?.trim() || !Number.isFinite(Date.parse(p.approvedAt))) throw new DomainError("INVALID_CONFIG", "the centre's radiologist approves the thresholds (approvedBy, approvedAt)");
+}
+/**
+ * Contrast safety for one exam. The software never clears: it only stops (STOP_RADIOLOGIST_DECIDES) or finds no stop; the screening decision stays a
+ * human's. Missing, stale or low renal function, a known or unknown allergy, a previous reaction, or no approved policy all stop the exam.
+ */
+export function contrastSafety(f: ContrastFacts, policy: ContrastPolicy | null, now: string): ContrastSafety {
+  if (!f.planned) return { status: "NOT_PLANNED", stops: [], egfrAgeDays: null, autoCleared: false };
+  const stops: ContrastStop[] = [];
+  let age: number | null = null;
+  if (!policy) stops.push("THRESHOLDS_NOT_APPROVED");
+  if (!f.egfr) stops.push("EGFR_MISSING");
+  else {
+    if (!Number.isFinite(f.egfr.value) || f.egfr.value < 0 || f.egfr.value > 250) throw new DomainError("INVALID_INPUT", "eGFR must be a number between 0 and 250");
+    age = Math.floor((Date.parse(now) - Date.parse(f.egfr.measuredAt)) / 86_400_000);
+    if (!Number.isFinite(age) || age < 0) throw new DomainError("INVALID_INPUT", "the eGFR date must be in the past");
+    if (policy && age > policy.egfrMaxAgeDays) stops.push("EGFR_OUTDATED");
+    else if (policy && f.egfr.value < policy.egfrStopBelow) stops.push("EGFR_BELOW_STOP");
+    else if (policy && f.egfr.value < policy.egfrReviewBelow) stops.push("EGFR_BELOW_REVIEW");
+  }
+  if (f.allergy === "YES") stops.push("CONTRAST_ALLERGY"); else if (f.allergy !== "NO") stops.push("ALLERGY_UNKNOWN");
+  if (f.priorReaction === "YES") stops.push("PRIOR_REACTION");
+  for (const m of f.premedication ?? []) if (!m.drug?.trim() || !m.dose?.trim() || !m.by?.trim() || !Number.isFinite(Date.parse(m.givenAt))) throw new DomainError("INVALID_INPUT", "premedication needs drug, dose, time and who gave it");
+  return { status: stops.length ? "STOP_RADIOLOGIST_DECIDES" : "NO_STOP", stops, egfrAgeDays: age, autoCleared: false };
+}
