@@ -410,6 +410,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
       if (!code) { console.error(e); return json(500, { code: "INTERNAL", message: "unexpected error" }); }
       return json(PARTNER_STATUS[code] ?? 409, { code, message: (e as Error).message }); }
   };
+  add("GET", "/partner/v1/handshake", partner(({ auth, query }) => app.partnerHandshake(auth, query.get("orgRef"))), false); // OB-29: Kiorex's live Passport ping
   add("GET", "/partner/v1/facilities", partner(({ auth }) => app.partnerListFacilities(auth)), false);
   add("GET", "/partner/v1/facilities/:id/services", partner(({ auth, params }) => app.partnerListServices(auth, params[0]!)), false);
   add("GET", "/partner/v1/facilities/:id/slots", partner(({ auth, params, query }) => app.partnerListSlots(auth, params[0]!, { serviceId: query.get("serviceId"), from: query.get("from"), to: query.get("to") })), false);

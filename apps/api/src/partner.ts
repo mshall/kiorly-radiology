@@ -199,5 +199,21 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     if (out.document.state !== "RELEASED") throw new DomainError("NOT_FOUND", "report");
     return { document: Object.fromEntries(DOC_FIELDS.filter((k) => out.document[k] !== undefined).map((k) => [k, out.document[k]])), imagesAvailable: false };
   }
-  return { partnerHold: hold, partnerReleaseHold: releaseHold, partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
+  /**
+   * OB-29 live Passport handshake (G-XP-01): Kiorex pings this with its client-credentials token while it checks a Connect request. The answer
+   * proves the token, the audience and the scope are accepted here and says nothing about any centre except, when asked for one, whether it is
+   * reachable through the partner API (connected to Kiorex and radiology.partner_api ON). No name, no data. Without a configured Passport trust
+   * the verifier answers 503 PARTNER_API_NOT_CONFIGURED, as every partner route.
+   */
+  async function handshake(auth: string | undefined, orgRef?: string | null) {
+    const caller = await verify(auth, "radiology.partner.read");
+    let organisation: { reachable: boolean } | undefined;
+    if (orgRef) {
+      if (orgRef.length > 128) throw new DomainError("INVALID_INPUT", "orgRef is too long");
+      const o = (await db.system((c) => c.query("select kiorex from organizations where id=$1", [orgRef]))).rows[0];
+      organisation = { reachable: !!o && o.kiorex === "CONNECTED" && (await db.tenant(orgRef, (c) => flagOn(c, orgRef, FLAG_PARTNER))) };
+    }
+    return { contract: "kiorex.partner-handshake.v1", product: "RADIOLOGY", api: "partner/v1", clientId: caller.clientId, scopes: caller.scopes.filter((x) => x.startsWith("radiology.partner.")).sort(), serverTime: d.now(), ...(organisation ? { organisation } : {}) };
+  }
+  return { partnerHandshake: handshake, partnerHold: hold, partnerReleaseHold: releaseHold, partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
 }

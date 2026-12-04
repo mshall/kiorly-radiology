@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { credentialEvent } from "./credential-events.ts";
 import { credentialExpiry } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -80,6 +81,7 @@ export function credentialsApi(d: Deps) {
       try { v = credentialExpiry.verify(rowToCredential(r), { verifierRef: p.userId, at: now, on: day(now) }); } catch (e) { throw new DomainError("CREDENTIAL_NOT_VERIFIABLE", (e as Error).message); }
       const u = (await c.query("update staff_credentials set status='VERIFIED', verified_by=$3, verified_at=$4, updated_at=now() where org_id=$1 and id=$2 returning *", [p.orgId, id, v.verifiedBy, v.verifiedAt])).rows[0]!;
       await audit(c, p.orgId, p.userId, "CREDENTIAL_VERIFIED", "credential", id, { staffRef: u.staff_ref, kind: u.kind });
+      await credentialEvent(c, p.orgId, u, "VERIFIED", { at: now, actorRef: p.userId });
       return view(u, now);
     });
   }
@@ -91,6 +93,7 @@ export function credentialsApi(d: Deps) {
       if (r.status === "REVOKED") throw new DomainError("INVALID_TRANSITION", "a revoked credential stays revoked");
       const u = (await c.query("update staff_credentials set status=$3, status_reason=$4, updated_at=now() where org_id=$1 and id=$2 returning *", [p.orgId, id, to, reason.trim()])).rows[0]!;
       await audit(c, p.orgId, p.userId, `CREDENTIAL_${to}`, "credential", id, { staffRef: u.staff_ref, kind: u.kind });
+      if (to === "REVOKED") await credentialEvent(c, p.orgId, u, "REVOKED", { at: d.now(), actorRef: p.userId });
       return view(u, d.now());
     });
   }
@@ -113,7 +116,8 @@ export function credentialsApi(d: Deps) {
       const alerts = credentialExpiry.expiryAlerts(creds, p.orgId, day(now));
       const sent = new Set((await c.query("select dedupe_key from credential_alerts_sent where org_id=$1", [p.orgId])).rows.map((r) => r.dedupe_key as string));
       const fresh = alerts.filter((a) => !sent.has(a.dedupeKey));
-      if (o.raise) for (const a of fresh) { await c.query("insert into credential_alerts_sent(org_id,dedupe_key,credential_id,level) values($1,$2,$3,$4) on conflict do nothing", [p.orgId, a.dedupeKey, a.credentialId, a.level]); await audit(c, p.orgId, p.userId, "CREDENTIAL_ALERT", "credential", a.credentialId, { level: a.level, expiresOn: a.expiresOn }); }
+      if (o.raise) for (const a of fresh) { await c.query("insert into credential_alerts_sent(org_id,dedupe_key,credential_id,level) values($1,$2,$3,$4) on conflict do nothing", [p.orgId, a.dedupeKey, a.credentialId, a.level]);
+        { const row = (await c.query("select id, staff_ref, kind, expires_on from staff_credentials where org_id=$1 and id=$2", [p.orgId, a.credentialId])).rows[0]; if (row) await credentialEvent(c, p.orgId, row, a.level === "EXPIRED" ? "EXPIRED" : "EXPIRING", { at: now }); } await audit(c, p.orgId, p.userId, "CREDENTIAL_ALERT", "credential", a.credentialId, { level: a.level, expiresOn: a.expiresOn }); }
       return { alerts: alerts.map((a) => ({ ...a, raised: sent.has(a.dedupeKey) || !!o.raise })), newlyRaised: o.raise ? fresh.length : 0 };
     });
   }

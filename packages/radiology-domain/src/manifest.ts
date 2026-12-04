@@ -87,6 +87,7 @@ export const radiologyManifest: VerticalManifest = {
     { key: "radiology.screening_programme", description: "R12 screening programme tracking", defaultOn: true, launchLocked: false },
     { key: "radiology.dictation", description: "S22 speech dictation (provider and clinical-use decision pending)", defaultOn: false, launchLocked: true },
     { key: "radiology.vertical_events", description: "Contracts 1.64.0: the vertical events go to Kiorex (launch-locked, gate VE-WC: wc-e2e proves the consumers, plus founder approval)", defaultOn: false, launchLocked: true },
+    { key: "radiology.credential_events", description: "OB-29: the S12 register's verified, revoked, expiring and expired credentials go to Kiorex as ProviderCredentialStatusChanged (opaque ids, kind, status, validity date only); founder gate, as clinic.credential_events", defaultOn: false, launchLocked: true },
     { key: "radiology.edge_gateway", description: "R07 DICOM listener on the edge gateway (OFF until a modality validation record exists, E-3)", defaultOn: false, launchLocked: true },
   ],
   navigation: [

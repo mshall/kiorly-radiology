@@ -13,6 +13,8 @@ export const RADIOLOGY_AGGREGATES: AggregateMap = {
   ImagingQualityCheckCompleted: ["RadiologyExam", "examId"], RadiologyChargeCaptured: ["RadiologyExam", "examId"],
   RadiologyReportSigned: ["RadiologyReport", "reportId"], RadiologyReportAmended: ["RadiologyReport", "reportId"], RadiologyReportReleased: ["RadiologyReport", "reportId"],
   RadiologyReportShared: ["RadiologyReport", "reportId"], RadiologyCriticalFindingEscalated: ["RadiologyReport", "reportId"], CriticalFindingAcknowledged: ["RadiologyReport", "reportId"],
+  // OB-29 (contracts 1.72.0): S12 register changes, behind radiology.credential_events (launch-locked OFF)
+  ProviderCredentialStatusChanged: ["ProviderCredential", "evidenceId"],
 };
 
 /**

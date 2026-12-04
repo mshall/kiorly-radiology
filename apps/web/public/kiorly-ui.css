@@ -339,3 +339,16 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 @media (min-width: 1024px) and (max-height: 620px) { .kui-pane-pulse { display: none; } }
 @media (prefers-reduced-motion: no-preference) { .kui-pane-pulse path { stroke-dasharray: 1; stroke-dashoffset: 1; animation: kui-draw 2.2s .2s ease forwards; } @keyframes kui-draw { to { stroke-dashoffset: 0; } } }
 
+
+/* ===== Kiorly guided tour and checklist (OB-32, kiorly-tour.js) ===== */
+.kui-tour { margin-block-end: 1rem; }
+.kui-tour-head { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
+.kui-tour-head h2 { margin: 0; font-size: 1.1rem; flex: 1 1 auto; }
+.kui-tour-list { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .4rem; }
+.kui-tour-list li { display: flex; align-items: center; flex-wrap: wrap; gap: .25rem .75rem; padding: .55rem .75rem; border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface); }
+.kui-tour-list li .hint { flex-basis: 100%; margin: 0; }
+.kui-tour-list li.done label span { color: var(--muted); text-decoration: line-through; }
+.kui-tour-pop { position: absolute; z-index: 60; padding: 1rem 1.1rem; background: var(--surface); color: var(--text); border: 1px solid var(--accent-line); border-radius: var(--r); box-shadow: var(--shadow-lg); }
+.kui-tour-pop h3 { margin: 0 0 .35rem; font-size: 1rem; } .kui-tour-pop p { margin: 0 0 .75rem; color: var(--muted); }
+.kui-tour-target { outline: 3px solid var(--accent); outline-offset: 4px; border-radius: var(--r-sm); }
+@media (prefers-reduced-motion: no-preference) { .kui-tour-pop:not([hidden]) { animation: kui-tour-in .18s ease-out; } @keyframes kui-tour-in { from { transform: translateY(4px); } } }

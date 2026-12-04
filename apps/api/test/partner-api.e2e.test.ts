@@ -184,3 +184,21 @@ test("S01 holds through the partner API: the app holds a free slot (not offered 
   assert.equal((await call(base, "POST", `/partner/v1/facilities/${S.branchId}/holds/${h2.body.holdId}/release`, token())).body.state, "RELEASED");
   assert.equal((await call(base, "POST", "/partner/v1/holds", token({ scope: "radiology.partner.read" }), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at })).body.code, "FORBIDDEN_SCOPE");
 });
+
+test("OB-29 handshake: Kiorex's Passport client-credentials ping is accepted with a valid token only; it reveals no centre data, and says only whether a centre is reachable", async () => {
+  // fails closed with no Passport trust; a bad signature, another audience or a missing scope is refused
+  assert.equal((await call(bareBase, "GET", "/partner/v1/handshake", token())).status, 503);
+  assert.equal((await call(base, "GET", "/partner/v1/handshake")).status, 401);
+  assert.equal((await call(base, "GET", "/partner/v1/handshake", token({}, { key: other.privateKey }))).status, 401);
+  assert.equal((await call(base, "GET", "/partner/v1/handshake", token({ aud: "kiorly-dental" }))).status, 401);
+  assert.equal((await call(base, "GET", "/partner/v1/handshake", token({ scope: "radiology.partner.book" }))).status, 403);
+  const ok = await call(base, "GET", "/partner/v1/handshake", token());
+  assert.equal(ok.status, 200); assert.equal(ok.body.contract, "kiorex.partner-handshake.v1"); assert.equal(ok.body.product, "RADIOLOGY"); assert.equal(ok.body.clientId, CLIENT);
+  assert.deepEqual(ok.body.scopes, ["radiology.partner.book", "radiology.partner.read"]); assert.equal(ok.body.organisation, undefined);
+  await flags(false);
+  assert.deepEqual((await call(base, "GET", `/partner/v1/handshake?orgRef=${S.orgId}`, token())).body.organisation, { reachable: false }, "partner API off for this centre");
+  await flags(true);
+  const on = await call(base, "GET", `/partner/v1/handshake?orgRef=${S.orgId}`, token());
+  assert.deepEqual(on.body.organisation, { reachable: true }); assert.ok(!JSON.stringify(on.body).includes(S.orgId), "no centre id or name in the answer");
+  assert.deepEqual((await call(base, "GET", "/partner/v1/handshake?orgRef=nope", token())).body.organisation, { reachable: false });
+});

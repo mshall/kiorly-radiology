@@ -1,4 +1,7 @@
 import { initIntegrations } from "./integrations.js";
+import { initConnect } from "./connect-ui.js";
+import { initTour } from "./kiorly-tour.js";
+import { RADIOLOGY_TOUR, radiologyRoleOf } from "./tour-content.js";
 import { initSchedule } from "./schedule.js";
 import { initRis } from "./ris-ui.js";
 import { initQuality } from "./quality-ui.js";
@@ -925,12 +928,15 @@ $("#staffform").addEventListener("submit", async (ev) => { ev.preventDefault(); 
   try { await api("POST", "/v1/staff", { phone: f.phone, role: f.role, ...(f.displayName ? { displayName: f.displayName } : {}) }); ev.target.reset(); ev.target.hidden = true; note(T[lang].staffInvited); void loadStaff(); } catch (e) { note(errText(e), true); } });
 $("#signout").addEventListener("click", () => { token = ""; try { sessionStorage.removeItem("rm_token"); } catch {} location.hash = ""; location.reload(); });
 $("#save").addEventListener("click", () => { token = $("#token").value.trim(); try { sessionStorage.setItem("rm_token", token); } catch {} $("#token").value = ""; $("#who").textContent = token ? T[lang].ready : ""; sessionUi(); void ris?.refresh.overview(); });
+// set further down (connect screen, guided tour); declared here because the restored tab can be clicked before they exist
+let connect = null, tour = null;
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => {
   nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false");
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
   void ris?.refresh[tab.dataset.tab]?.();
-  if (tab.dataset.tab === "overview") void quality.loadAnalytics();
+  if (tab.dataset.tab === "overview") { void quality.loadAnalytics(); if (token) void tour?.firstRun(); }
   if (tab.dataset.tab === "ops") void ops.loadAll();
+  if (tab.dataset.tab === "integrations") void connect?.load();
   if (tab.dataset.tab === "admin") { void loadStaff(); void quality.loadCredentials(); void quality.loadFollowups(); void loadSubscription(); }
 });
 const forms = {
@@ -1282,6 +1288,36 @@ Object.assign(T.en, {
   subAutoOffTitle: "Turn automatic renewal off?", subAutoOffBody: "At the end of the period the centre moves to the free Lite plan. Your data is kept.", subAutoOffOk: "Turn off",
   subActivated: "Plan activated. The first charge is at the end of the period.", subNeedsPayment: "Add a payment method before the period ends.", perMONTHLY: "per month", perANNUAL: "per year",
   plan_LITE: "Lite (free)", plan_RADIOLOGY_PRO: "Radiology Pro", st_ACTIVE: "Active", st_PAST_DUE: "Payment overdue", st_SUSPENDED: "Suspended",
+  tourHelp: "Getting started", tourChecklist: "Getting started", tourRole: "Show the guide for", tourProgress: "Progress", tourDone: "done", tourGo: "Open", tourStart: "Start the guided tour", tourHide: "Hide",
+  tourBack: "Back", tourNext: "Next", tourFinish: "Finish", tourSkip: "Skip",
+  tourRoleOwner: "Owner", tourRoleAdmin: "Administrator", tourRoleReception: "Reception", tourRoleTechnician: "Technician", tourRoleRadiologist: "Radiologist", tourRoleFinance: "Finance",
+  tiStaff: "Invite your staff", tiStaffHint: "Each person signs in with Kiorex Passport using the mobile number you invite.", tiPacs: "Connect your PACS", tiPacsHint: "Images open from your own archive.",
+  tiCatalogue: "Check your examinations and prices", tiCatalogueHint: "Your sign-up created one examination and one machine per modality; adjust them.", tiPlan: "Choose your plan", tiPlanHint: "You start on Lite; upgrade when you are ready.",
+  tiConnect: "List your centre on Kiorex (optional)", tiConnectHint: "Patients find and book you on Kiorex once it is approved.", tiCredentials: "Record your radiologists' licences", tiCredentialsHint: "Only a verified, in-date licence can sign a report.",
+  tiTemplates: "Review the report templates", tiTemplatesHint: "Built-in English and Arabic templates per modality.", tiMachines: "Set each machine's AE title", tiMachinesHint: "So the machine reads its worklist.",
+  tiPatient: "Register a patient", tiPatientHint: "Search first: duplicates are caught.", tiBooking: "Book an examination", tiBookingHint: "Pick a free slot on the calendar.", tiSchedule: "Check today's schedule",
+  tiWorklist: "Open your worklist", tiReporting: "Report your first examination", tiCritical: "Know how critical results work", tiCriticalHint: "They are escalated until someone acknowledges them.",
+  tiBilling: "Review charges and invoices", tiClaims: "Follow insurance claims", tiKpis: "Read the management dashboard",
+  tsOverview: "Today at a glance", tsOverviewBody: "Examinations, turnaround, billing and open critical results for the dates you choose.", tsStaff: "Invite staff", tsStaffBody: "Add a mobile number and a role. The person signs in with Kiorex Passport and is linked the first time.",
+  tsPlan: "Your plan", tsPlanBody: "Your plan, renewal date and payment method. Upgrade here once a price is set.", tsPacs: "Your PACS", tsPacsBody: "Point Kiorly Radiology at your DICOMweb archive. Credentials are stored as secret references only.",
+  tsConnect: "Kiorex marketplace", tsConnectBody: "Finish the steps and send the request. Kiorex reviews it before your centre appears.", tsCredentials: "Staff credentials", tsCredentialsBody: "One administrator enters a licence, a second one verifies it.",
+  tsTemplates: "Report templates", tsTemplatesBody: "Choose a template per modality and language.", tsPatient: "Patients", tsPatientBody: "Search by name, phone or national ID before registering.",
+  tsBooking: "New booking", tsBookingBody: "Choose the patient, the examination and a free slot.", tsCalendar: "The calendar", tsCalendarBody: "Every machine's day; free slots are open to click.",
+  tsSchedule: "Day schedule", tsScheduleBody: "The day's list per machine.", tsWorklist: "Technician worklist", tsWorklistBody: "Examinations waiting to be acquired, in order.",
+  tsReporting: "Reporting worklist", tsReportingBody: "Open an examination, write or choose a template, then sign.", tsCritical: "Critical results", tsCriticalBody: "Raised findings and their acknowledgement.",
+  tsBilling: "Charges and invoices", tsBillingBody: "Filter by status; refunds need a reason.", tsClaims: "Insurance claims", tsClaimsBody: "Claims and their state with each payer.", tsKpis: "Dashboard", tsKpisBody: "Volumes, turnaround and no-shows, exportable.",
+  doc_national_id: "Owner's national ID", doc_commercial_registration: "Commercial registration", doc_tax_registration_card: "Tax registration card", doc_facility_licence: "Facility licence", doc_radiation_safety: "Radiation safety certificate",
+  doc_professional_licence: "Professional licence", doc_commercial_registry_entry: "Commercial registry entry", doc_moh_facility: "Ministry of Health facility record", doc_radiation: "Radiation licence", doc_ems_licence: "Medical services licence", doc_bank_proof: "Proof of bank account",
+  cxTitle: "Kiorex marketplace (Kiorex Connect)", cxHint: "List your centre on Kiorex so patients can find and book it. Finish each step, then send the request; Kiorex reviews it before anything goes live.", cxProgress: "Progress",
+  cxPayout: "Payout label (never a bank account number)", cxSave: "Save", cxTerms: "Accept the Kiorex marketplace terms", cxTermsDone: "Terms accepted.", cxEnrolment: "Enrolment code from Kiorex", cxEmail: "Contact e-mail (optional)",
+  cxSend: "Send the request to Kiorex", cxSendTitle: "Send the request to Kiorex?", cxSendBody: "Kiorex receives your centre's catalogue, licences status and contact. A person at Kiorex reviews it; nothing goes live before that.", cxSent: "Request sent. Kiorex will review it.",
+  cxCredsOnce: "These credentials are shown only once. Store them in your secret manager now; they cannot be shown again.", cxClientKey: "Client key", cxClientSecret: "Client secret", cxWebhookSecret: "Webhook secret",
+  cxPolicy: "What Kiorex will ask for", cxPolicyHint: "Advice from the Kiorex provider policy for imaging centres in your market. It is guidance only: a person at Kiorex decides.", cxDocuments: "Documents", cxCredentials: "Credentials", cxRequired: "Required", cxOptional: "Optional",
+  cxRisk: "Review level", cxDecision: "Kiorex always reviews by hand: nothing is approved automatically.", risk_LOW: "Standard", risk_MEDIUM: "Enhanced", risk_HIGH: "Full review",
+  cxs_STANDALONE: "Not started", cxs_CONSENTED: "In progress", cxs_REQUESTED: "Waiting for Kiorex", cxs_CHANGES_REQUESTED: "Changes requested", cxs_REJECTED: "Not accepted", cxs_APPROVED: "Live on Kiorex", cxs_PAUSED: "Paused",
+  cxt_done: "Done", cxt_action_needed: "To do", cxt_waiting_kiorex: "Waiting for Kiorex", cxt_blocked: "Not yet",
+  cxk_facility: "Branch set up", cxk_catalogue: "Examinations listed", cxk_price_list: "Every examination priced", cxk_licence: "Facility and radiation licences recorded", cxk_payout: "Payout label", cxk_terms: "Marketplace terms", cxk_request: "Request sent", cxk_live: "Live on Kiorex",
+  cxh_licence: "Record each branch's facility licence and radiation licence in Configuration.", cxh_price_list: "Set a price on every examination in your catalogue.",
   paneHead: "Your imaging centre, in one place", paneSub: "Bookings, worklists, reporting and billing, connected to your PACS and to Kiorex.",
   hl1: "Worklists and reporting", hl1d: "Technician and radiologist worklists, structured reports, sign-off.", hl2: "Bookings and reception", hl2d: "Online booking, queue and self check-in.",
   hl3: "Billing and insurance", hl3d: "Invoices, claims and reconciliation.", paneTrust: "Secure sign-in with Kiorex Passport", byKiorexCaps: "By Kiorex", productName: "Kiorly Radiology by Kiorex",
@@ -1297,6 +1333,36 @@ Object.assign(T.ar, {
   subAutoOffTitle: "إيقاف التجديد التلقائي؟", subAutoOffBody: "في نهاية المدة ينتقل المركز إلى باقة لايت المجانية. تبقى بياناتك محفوظة.", subAutoOffOk: "إيقاف",
   subActivated: "تم تفعيل الباقة. أول خصم في نهاية المدة.", subNeedsPayment: "أضف وسيلة دفع قبل نهاية المدة.", perMONTHLY: "شهريًا", perANNUAL: "سنويًا",
   plan_LITE: "لايت (مجانية)", plan_RADIOLOGY_PRO: "راديولوجي برو", st_ACTIVE: "نشط", st_PAST_DUE: "الدفع متأخر", st_SUSPENDED: "موقوف",
+  tourHelp: "البداية", tourChecklist: "البداية", tourRole: "اعرض الدليل لـ", tourProgress: "التقدم", tourDone: "تم", tourGo: "فتح", tourStart: "ابدأ الجولة التعريفية", tourHide: "إخفاء",
+  tourBack: "السابق", tourNext: "التالي", tourFinish: "إنهاء", tourSkip: "تخطي",
+  tourRoleOwner: "المالك", tourRoleAdmin: "المدير", tourRoleReception: "الاستقبال", tourRoleTechnician: "الفني", tourRoleRadiologist: "أخصائي الأشعة", tourRoleFinance: "الحسابات",
+  tiStaff: "ادعُ فريقك", tiStaffHint: "يسجّل كل شخص الدخول بكيوركس باسبورت برقم الهاتف الذي تدعوه به.", tiPacs: "اربط نظام PACS", tiPacsHint: "تُفتح الصور من أرشيفك الخاص.",
+  tiCatalogue: "راجع الفحوصات والأسعار", tiCatalogueHint: "أنشأ التسجيل فحصًا وجهازًا لكل نوع؛ عدّلها.", tiPlan: "اختر باقتك", tiPlanHint: "تبدأ على لايت؛ رقِّ الباقة عندما تكون جاهزًا.",
+  tiConnect: "اعرض مركزك على كيوركس (اختياري)", tiConnectHint: "يجدك المرضى ويحجزون على كيوركس بعد الموافقة.", tiCredentials: "سجّل تراخيص أخصائيي الأشعة", tiCredentialsHint: "لا يوقّع التقرير إلا ترخيص موثّق وساري.",
+  tiTemplates: "راجع قوالب التقارير", tiTemplatesHint: "قوالب عربية وإنجليزية جاهزة لكل نوع فحص.", tiMachines: "حدّد عنوان AE لكل جهاز", tiMachinesHint: "ليقرأ الجهاز قائمة عمله.",
+  tiPatient: "سجّل مريضًا", tiPatientHint: "ابحث أولًا: يُكتشف التكرار.", tiBooking: "احجز فحصًا", tiBookingHint: "اختر موعدًا متاحًا من التقويم.", tiSchedule: "راجع جدول اليوم",
+  tiWorklist: "افتح قائمة عملك", tiReporting: "اكتب تقرير أول فحص", tiCritical: "تعرّف على النتائج الحرجة", tiCriticalHint: "تُصعَّد حتى يؤكد أحد استلامها.",
+  tiBilling: "راجع الرسوم والفواتير", tiClaims: "تابع مطالبات التأمين", tiKpis: "اقرأ لوحة الإدارة",
+  tsOverview: "اليوم في لمحة", tsOverviewBody: "الفحوصات وزمن الإنجاز والفواتير والنتائج الحرجة المفتوحة للتواريخ التي تختارها.", tsStaff: "دعوة الفريق", tsStaffBody: "أضف رقم هاتف ودورًا. يسجّل الشخص الدخول بكيوركس باسبورت ويُربط في أول مرة.",
+  tsPlan: "باقتك", tsPlanBody: "باقتك وموعد التجديد ووسيلة الدفع. رقِّ الباقة من هنا عند تحديد السعر.", tsPacs: "نظام PACS", tsPacsBody: "اربط كيورلي راديولوجي بأرشيف DICOMweb الخاص بك. تُحفظ بيانات الدخول كمراجع أسرار فقط.",
+  tsConnect: "سوق كيوركس", tsConnectBody: "أكمل الخطوات وأرسل الطلب. تراجعه كيوركس قبل ظهور مركزك.", tsCredentials: "اعتمادات الفريق", tsCredentialsBody: "يُدخل مدير الترخيص ويوثّقه مدير ثانٍ.",
+  tsTemplates: "قوالب التقارير", tsTemplatesBody: "اختر قالبًا لكل نوع فحص ولغة.", tsPatient: "المرضى", tsPatientBody: "ابحث بالاسم أو الهاتف أو الرقم القومي قبل التسجيل.",
+  tsBooking: "حجز جديد", tsBookingBody: "اختر المريض والفحص وموعدًا متاحًا.", tsCalendar: "التقويم", tsCalendarBody: "يوم كل جهاز؛ المواعيد المتاحة قابلة للنقر.",
+  tsSchedule: "جدول اليوم", tsScheduleBody: "قائمة اليوم لكل جهاز.", tsWorklist: "قائمة عمل الفني", tsWorklistBody: "الفحوصات المنتظرة للتصوير بالترتيب.",
+  tsReporting: "قائمة التقارير", tsReportingBody: "افتح الفحص، اكتب أو اختر قالبًا، ثم وقّع.", tsCritical: "النتائج الحرجة", tsCriticalBody: "النتائج المُبلغ عنها وتأكيد استلامها.",
+  tsBilling: "الرسوم والفواتير", tsBillingBody: "صفِّ حسب الحالة؛ الاسترداد يحتاج سببًا.", tsClaims: "مطالبات التأمين", tsClaimsBody: "المطالبات وحالتها مع كل جهة دفع.", tsKpis: "اللوحة", tsKpisBody: "الأحجام وزمن الإنجاز والغياب، مع التصدير.",
+  doc_national_id: "الرقم القومي للمالك", doc_commercial_registration: "السجل التجاري", doc_tax_registration_card: "البطاقة الضريبية", doc_facility_licence: "ترخيص المنشأة", doc_radiation_safety: "شهادة الأمان الإشعاعي",
+  doc_professional_licence: "ترخيص مزاولة المهنة", doc_commercial_registry_entry: "قيد السجل التجاري", doc_moh_facility: "سجل المنشأة بوزارة الصحة", doc_radiation: "ترخيص الإشعاع", doc_ems_licence: "ترخيص الخدمات الطبية", doc_bank_proof: "إثبات الحساب البنكي",
+  cxTitle: "سوق كيوركس (كيوركس كونكت)", cxHint: "اعرض مركزك على كيوركس ليجده المرضى ويحجزوا فيه. أكمل كل خطوة ثم أرسل الطلب؛ تراجعه كيوركس قبل أي ظهور.", cxProgress: "التقدم",
+  cxPayout: "اسم حساب التحويل (لا تكتب رقم حساب بنكي)", cxSave: "حفظ", cxTerms: "قبول شروط سوق كيوركس", cxTermsDone: "تم قبول الشروط.", cxEnrolment: "رمز التسجيل من كيوركس", cxEmail: "بريد للتواصل (اختياري)",
+  cxSend: "إرسال الطلب إلى كيوركس", cxSendTitle: "إرسال الطلب إلى كيوركس؟", cxSendBody: "تستلم كيوركس قائمة فحوصات مركزك وحالة التراخيص وبيانات التواصل. يراجعه شخص في كيوركس؛ لا يظهر شيء قبل ذلك.", cxSent: "تم إرسال الطلب. ستراجعه كيوركس.",
+  cxCredsOnce: "هذه البيانات تظهر مرة واحدة فقط. احفظها الآن في مدير الأسرار لديك؛ لا يمكن عرضها مجددًا.", cxClientKey: "مفتاح العميل", cxClientSecret: "سر العميل", cxWebhookSecret: "سر الإشعارات",
+  cxPolicy: "ما ستطلبه كيوركس", cxPolicyHint: "إرشاد من سياسة مقدمي الخدمة في كيوركس لمراكز الأشعة في سوقك. هو إرشاد فقط: القرار لشخص في كيوركس.", cxDocuments: "المستندات", cxCredentials: "الاعتمادات", cxRequired: "مطلوب", cxOptional: "اختياري",
+  cxRisk: "مستوى المراجعة", cxDecision: "تراجع كيوركس دائمًا يدويًا: لا يُعتمد شيء تلقائيًا.", risk_LOW: "عادي", risk_MEDIUM: "مُعزّز", risk_HIGH: "مراجعة كاملة",
+  cxs_STANDALONE: "لم يبدأ", cxs_CONSENTED: "قيد الإعداد", cxs_REQUESTED: "بانتظار كيوركس", cxs_CHANGES_REQUESTED: "مطلوب تعديلات", cxs_REJECTED: "لم يُقبل", cxs_APPROVED: "ظاهر على كيوركس", cxs_PAUSED: "متوقف مؤقتًا",
+  cxt_done: "تم", cxt_action_needed: "مطلوب", cxt_waiting_kiorex: "بانتظار كيوركس", cxt_blocked: "ليس بعد",
+  cxk_facility: "إعداد الفرع", cxk_catalogue: "قائمة الفحوصات", cxk_price_list: "تسعير كل الفحوصات", cxk_licence: "تسجيل ترخيص المنشأة وترخيص الإشعاع", cxk_payout: "اسم حساب التحويل", cxk_terms: "شروط السوق", cxk_request: "إرسال الطلب", cxk_live: "الظهور على كيوركس",
+  cxh_licence: "سجّل ترخيص المنشأة وترخيص الإشعاع لكل فرع من الإعدادات.", cxh_price_list: "حدّد سعرًا لكل فحص في القائمة.",
   paneHead: "مركز الأشعة كله في مكان واحد", paneSub: "الحجوزات وقوائم العمل والتقارير والفواتير، متصلة بنظام PACS الخاص بك وبكيوركس.",
   hl1: "قوائم العمل والتقارير", hl1d: "قوائم عمل الفني وأخصائي الأشعة، تقارير منظمة، واعتماد.", hl2: "الحجوزات والاستقبال", hl2d: "حجز عبر الإنترنت، وطابور، وتسجيل حضور ذاتي.",
   hl3: "الفواتير والتأمين", hl3d: "الفواتير والمطالبات والتسويات.", paneTrust: "تسجيل دخول آمن بكيوركس باسبورت", byKiorexCaps: "من كيوريكس", productName: "كيورلي راديولوجي من كيوريكس",
@@ -1351,6 +1417,11 @@ const quality = initQuality({ api, tr, errText, el, $, toast: note, getToken: ()
 const ops = initOps({ api, tr, errText, el, $, toast: note, getLang: () => lang });
 ris = initRis({ api, tr, errText, el, $, getLang: () => lang, T, show, quality, onSignedOut: () => { token = ""; sessionUi(); } });
 initIntegrations({ api, tr, errText, el, $, show, getLang: () => lang, confirm: (o) => confirmAction(tr, o) });
+connect = initConnect({ api, tr, errText, el, $, confirm: (o) => confirmAction(tr, o) });
+// OB-32: the shared Kiorly guided tour and checklist (KVF), with the Radiology role paths; steps of switched-off features are skipped
+tour = initTour({ content: RADIOLOGY_TOUR, t: tr, getFeatures: async () => (await api("GET", "/v1/features")).flags ?? {}, roleOf: () => radiologyRoleOf((x) => ris?.can?.(x) ?? false), storageKey: "rm_tour", mount: $("#kuitour"),
+  showTab: (k) => document.querySelector(`[data-tab="${k}"]`)?.click() });
+$("#helpbtn").addEventListener("click", () => void tour?.open());
 wireTabs((t) => t.click());
 document.addEventListener("kx-lang", () => { const sel = document.querySelector("[data-tab][aria-selected=true]"); void ris?.refresh[sel?.dataset.tab]?.(); });
 const ppReturn = window.kiorlyPassport?.pending();
