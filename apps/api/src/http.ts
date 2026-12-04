@@ -172,6 +172,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/recalls/stats", ({ p }) => app.recallStats(p));
   add("GET", "/v1/feedback/survey", () => Promise.resolve(app.feedbackSurvey()));
   add("GET", "/v1/feedback", ({ p }) => app.feedbackSummary(p));
+  add("GET", "/v1/terminology/search", ({ p, query }) => app.searchCodes(p, { text: query.get("q") ?? "", lang: query.get("lang") ?? undefined, system: query.get("system") ?? undefined }));
+  add("GET", "/v1/terminology/modalities/:id", ({ p, params }) => app.modalityCode(p, params[0]!));
   add("GET", "/v1/reviews", ({ p, query }) => app.centreReviews(p, { page: query.get("page") ?? undefined, unreplied: query.get("unreplied") ?? undefined }));
   add("PUT", "/v1/reviews/:id/reply", ({ p, params, body }) => app.replyToCentreReview(p, params[0]!, body ?? {}));
   add("POST", "/v1/bookings/:id/feedback", ({ p, params, body }) => app.staffFeedback(p, params[0]!, body ?? {}));
@@ -258,6 +260,12 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/billing/ledger", ({ p, query }) => app.accountantExport(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }));
   add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
   add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));
+  add("POST", "/v1/reconciliation/lines", ({ p, body }) => app.importStatementLines(p, body ?? {}));
+  add("POST", "/v1/reconciliation/run", ({ p, body }) => app.reconcileRun(p, body ?? {}));
+  add("GET", "/v1/reconciliation", ({ p, query }) => app.reconciliationStatus(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
+  add("POST", "/v1/reconciliation/settlements", ({ p, body }) => app.prepareSettlement(p, body ?? {}));
+  add("POST", "/v1/reconciliation/settlements/:id/approve", ({ p, params }) => app.approveSettlement(p, params[0]!));
+  add("POST", "/v1/reconciliation/settlements/:id/release", ({ p, params }) => app.releaseSettlement(p, params[0]!));
   add("GET", "/v1/billing/export", async ({ p }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="charges.csv"' }, Buffer.from(await app.exportChargesCsv(p))));
   add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
   add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));

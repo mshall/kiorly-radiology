@@ -1,4 +1,5 @@
 import type { PacsAdapter } from "@kiorly/radiology-domain";
+import { centreTerminology, sameProcedureVia } from "./terminology.ts";
 import { DomainError, rankPriors } from "@kiorly/radiology-domain";
 import type { ModalityId } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -24,7 +25,7 @@ export function priorsApi(d: Deps, x: { pacsFor?: (orgId: string) => Promise<Pac
         left join lateral (select state, data from report_versions where report_id=r.id and state in ('SIGNED','RELEASED') order by version_no desc limit 1) rv on true
         where e.patient_key=$1 and e.id<>$2 and e.created_at < $3 order by e.created_at desc limit 200`, [cur.patient_key, examId, cur.created_at])).rows;
       const ranked = rankPriors({ examId, modality: cur.modality as ModalityId, procedureCode: cur.code, performedAt: new Date(cur.created_at).toISOString() },
-        rows.map((r) => ({ examId: r.id, modality: r.modality as ModalityId, procedureCode: r.code, performedAt: new Date(r.created_at).toISOString(), hasReport: !!r.report_state })), { includeOther: !!o.includeOther });
+        rows.map((r) => ({ examId: r.id, modality: r.modality as ModalityId, procedureCode: r.code, performedAt: new Date(r.created_at).toISOString(), hasReport: !!r.report_state })), { includeOther: !!o.includeOther, sameProcedure: sameProcedureVia(await centreTerminology(c, p.orgId), p.orgId) }); // E20: same examination through the shared terminology
       const byId = new Map(rows.map((r) => [r.id as string, r]));
       const outside = (await c.query("select id, accession, modality, study_date, origin_institution, description, study_instance_uid, instance_count from outside_studies where org_id=$1 and patient_key=$2 and state='IMPORTED' order by (modality=$3) desc, study_date desc nulls last limit 50", [p.orgId, cur.patient_key, cur.modality])).rows
         .map((r) => ({ source: "OUTSIDE" as const, importId: r.id, accession: r.accession, modality: r.modality, studyDate: r.study_date ? new Date(r.study_date).toLocaleDateString("en-CA") : null, originInstitution: r.origin_institution, description: r.description, studyInstanceUid: r.study_instance_uid, instances: r.instance_count }));
