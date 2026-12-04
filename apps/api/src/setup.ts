@@ -10,7 +10,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -104,6 +104,10 @@ export function setupApi(d: Deps) {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
+    } else if (key === "inventory_kits") {
+      // S10: consumables used per procedure (service code -> stock items and quantities)
+      if (!v || typeof v !== "object" || Array.isArray(v) || Object.values(v).some((lines) => !Array.isArray(lines) || (lines as { sku?: unknown; qty?: unknown }[]).some((l) => typeof l.sku !== "string" || !Number.isInteger(l.qty) || (l.qty as number) < 1)))
+        throw new DomainError("INVALID_CONFIG", "kits: { serviceCode: [{ sku, qty }] }");
     } else if (key === "dsr_policy") {
       // S19: counsel's response and extension periods for data-subject requests in this market
       if (typeof v?.market !== "string" || !Number.isInteger(v.responseDays) || (v.responseDays as number) < 1 || (v.responseDays as number) > 90 || !Number.isInteger(v.extensionDays) || (v.extensionDays as number) < 0 || (v.extensionDays as number) > 90) throw new DomainError("INVALID_CONFIG", "dsr policy: market, responseDays 1-90, extensionDays 0-90");

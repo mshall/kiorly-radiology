@@ -25,7 +25,7 @@ test("MOCK flow: eligibility, pre-authorisation, claim checked, submitted once, 
   const el = await w.app.checkEligibility(rec(), { patientKey: S.patientKey, payerRef: "mockco", planRef: "gold", memberRef: "M-12344", validUntil: "2027-12-31" });
   assert.equal(el.status, "ELIGIBLE");
   const draft = await w.app.createClaim(rec(), { patientKey: S.patientKey, payerRef: "mockco", planRef: "gold", memberRef: "M-12344", idempotencyKey: "claim-ct-0001", items: [{ serviceRef: S.ctService, quantity: 1, amountMinor: 90000 }] });
-  assert.equal(draft.claim.status, "DRAFT"); assert.ok(draft.check.problems.some((x: any) => x.kind === "PREAUTH_MISSING"), "the advisory check names the missing pre-authorisation");
+  assert.equal(draft.claim.status, "DRAFT"); assert.ok(draft.check!.problems.some((x: any) => x.kind === "PREAUTH_MISSING"), "the advisory check names the missing pre-authorisation");
   assert.equal((await w.app.createClaim(rec(), { patientKey: S.patientKey, payerRef: "mockco", idempotencyKey: "claim-ct-0001", items: [] })).replayed, true, "idempotent");
   const pa = await w.app.createPreauth(rec(), { patientKey: S.patientKey, payerRef: "mockco", planRef: "gold", memberRef: "M-12344", items: [{ serviceRef: S.ctService, quantity: 1, amountMinor: 90000 }] });
   await w.app.movePreauthorisation(rec(), pa.preauthId, { to: "SUBMITTED" });
@@ -46,7 +46,7 @@ test("MANUAL payer: rejection needs a code, a corrected claim is linked; denials
   await w.app.claimAction(rec(), c.claim.claimId, "submit");
   await rejectsCode(w.app.claimAction(rec(), c.claim.claimId, "adjudicate", { approvedMinor: [0] }), "INSURANCE_REJECTION_CODE_REQUIRED");
   assert.equal((await w.app.claimAction(rec(), c.claim.claimId, "adjudicate", { approvedMinor: [0], rejectionCode: "NOT-COVERED" })).claim.status, "REJECTED");
-  const re = await w.app.claimAction(rec(), c.claim.claimId, "resubmit", { idempotencyKey: "claim-us-0001-r1" }); assert.ok(re.resubmitted.claimId !== c.claim.claimId);
+  const re = await w.app.claimAction(rec(), c.claim.claimId, "resubmit", { idempotencyKey: "claim-us-0001-r1" }); assert.ok(re.resubmitted!.claimId !== c.claim.claimId);
   const list = await w.app.listClaims(fin()); assert.ok(list.claims.length >= 3); assert.ok(list.denials);
   await rejectsCode(w.app.listClaims(rec()), "FORBIDDEN");
   await w.app.setConfig(adm(), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.insurance_claims"] }, "off");

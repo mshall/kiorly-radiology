@@ -165,6 +165,16 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/forms/:ref/retire", ({ p, params }) => app.retireForm(p, params[0]!));
   add("POST", "/v1/forms/:ref/submissions", ({ p, params, body }) => app.submitFormFor(p, params[0]!, body ?? {}));
   add("GET", "/v1/patients/:key/forms", ({ p, params, query }) => app.patientForms(p, params[0]!, query.get("form") ?? undefined));
+  // S10 consumables (engines inventoryCore: FEFO, never expired or quarantined, kits, reorder)
+  add("POST", "/v1/stock/items", ({ p, body }) => app.defineStockItem(p, body ?? {}));
+  add("POST", "/v1/stock/receive", ({ p, body }) => app.receiveStock(p, body ?? {}));
+  add("POST", "/v1/stock/consume", ({ p, body }) => app.consumeStock(p, body ?? {}));
+  add("POST", "/v1/exams/:id/consume-kit", ({ p, params, body }) => app.consumeKitForExam(p, params[0]!, body?.locationRef));
+  add("POST", "/v1/stock/lots/:id/state", ({ p, params, body }) => app.setLotState(p, params[0]!, body?.state, body?.reason));
+  add("POST", "/v1/stock/lots/:id/adjust", ({ p, params, body }) => app.adjustStock(p, params[0]!, body ?? {}));
+  add("GET", "/v1/stock", ({ p, query }) => app.stockOverview(p, { nearDays: Number(query.get("nearDays") ?? 60) }));
+  add("POST", "/v1/stock/expire", ({ p }) => app.stockOverview(p, { expire: true }));
+  add("GET", "/v1/stock/usage", ({ p, query }) => app.stockUsage(p, query.get("from") ?? "", query.get("to") ?? ""));
   // S06 insurance (MANUAL or MOCK payers; claim rules from the engine)
   add("GET", "/v1/insurance/payers", ({ p }) => app.listPayers(p));
   add("POST", "/v1/insurance/payers", ({ p, body }) => app.upsertPayer(p, body ?? {}));
