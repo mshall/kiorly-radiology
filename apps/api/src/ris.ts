@@ -239,6 +239,15 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
+  /** S21: the released report document for a caller already authorised by its own rule (the referrer portal link); NOT_FOUND unless released. */
+  async function releasedReportDocument(orgId: string, reportId: string, actor: string) {
+    return db.tenant(orgId, async (c) => {
+      const doc = await buildDoc(c, orgId, reportId).catch((e) => { if ((e as DomainError).code === "REPORT_NOT_RELEASED") throw new DomainError("NOT_FOUND", "report"); throw e; });
+      await audit(c, orgId, actor, "REFERRER_REPORT_READ", "report", reportId);
+      return doc;
+    });
+  }
+
   // ================= Patient app: released reports, document, images =================
   async function patientReportOwned(c: Tx, p: Principal, reportId: string) {
     requireRole(p, "PATIENT"); if (!p.patientKey) throw new DomainError("FORBIDDEN", "no patient identity");
@@ -521,5 +530,5 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
 
   return { gatewayListenerStatus, reassignReport, whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
     patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis,
-    onReportReleased, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
+    onReportReleased, releasedReportDocument, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
 }

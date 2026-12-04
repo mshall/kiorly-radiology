@@ -176,6 +176,12 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/dose/alerts", ({ p, query }) => app.doseAlerts(p, { state: query.get("state") ?? undefined }));
   add("POST", "/v1/dose/alerts/:id/review", ({ p, params, body }) => app.reviewDoseAlert(p, params[0]!, body ?? {}));
   add("GET", "/v1/patients/:key/dose", ({ p, params, query }) => app.patientDose(p, params[0]!, query.get("months") ? Number(query.get("months")) : undefined));
+  // S11 equipment register, maintenance, downtime
+  add("GET", "/v1/equipment/board", ({ p }) => app.equipmentBoard(p));
+  add("PUT", "/v1/equipment/:id/asset", ({ p, params, body }) => app.setEquipmentAsset(p, params[0]!, body ?? {}));
+  add("POST", "/v1/equipment/:id/maintenance", ({ p, params, body }) => app.recordEquipmentMaintenance(p, params[0]!, body ?? {}));
+  add("POST", "/v1/equipment/:id/downtime", ({ p, params, body }) => app.openEquipmentDowntime(p, params[0]!, body ?? {}));
+  add("POST", "/v1/equipment/downtime/:id/close", ({ p, params }) => app.closeEquipmentDowntime(p, params[0]!));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
   add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });
@@ -226,6 +232,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/analytics/kpis", ({ p, query }) => app.analyticsKpis(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }));
   add("GET", "/v1/analytics/kpis.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="kpis.csv"' }, Buffer.from(await app.analyticsCsv(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }))));
   add("GET", "/v1/analytics/turnaround", ({ p, query }) => app.turnaround(p, { from: query.get("from") ?? "", to: query.get("to") ?? "" }));
+  add("GET", "/v1/billing/ledger", ({ p, query }) => app.accountantExport(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }));
+  add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
+  add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));
   add("GET", "/v1/billing/export", async ({ p }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="charges.csv"' }, Buffer.from(await app.exportChargesCsv(p))));
   add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
   add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));
@@ -315,6 +324,12 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/public/checkin", async ({ body, headers }) => {
     if (!limiter.allow(`ci:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
     return app.selfCheckin(String(body?.orgId ?? ""), String(body?.branchId ?? ""), String(body?.code ?? ""));
+  }, false);
+  add("POST", "/v1/referrals/:id/referrer-link", ({ p, params, body }) => app.issueReferrerPortalLink(p, params[0]!, body ?? {}));
+  add("POST", "/v1/referrer-links/:id/revoke", ({ p, params }) => app.revokeReferrerPortalLink(p, params[0]!));
+  add("POST", "/v1/public/referrer", async ({ body, headers }) => {
+    if (!limiter.allow(`rf:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    return body?.reportId ? app.referrerPortalReport(String(body?.orgId ?? ""), String(body?.linkId ?? ""), String(body?.secret ?? ""), String(body.reportId)) : app.openReferrerPortal(String(body?.orgId ?? ""), String(body?.linkId ?? ""), String(body?.secret ?? ""));
   }, false);
   add("POST", "/v1/public/shares/open", async ({ body, headers }) => {
     if (!limiter.allow(`sh:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
