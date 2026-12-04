@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as net } from "node:net";
 import type { AddressInfo } from "node:net";
-import { createWorld, buildSite, who, slot, draftFlow } from "./helpers.ts";
+import { createWorld, buildSite, who, slot, draftFlow, openTab, chooseTheme } from "./helpers.ts";
 import type { World } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
 
@@ -42,7 +42,7 @@ test("Schedule tab and report layouts through the browser: day grid, empty day, 
   page.on("console", (m: any) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(m.text()); });
   page.on("pageerror", (e: Error) => problems.push(e.message));
   await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
-  await page.goto(`${base}/app/`); await page.click('[data-tab="schedule"]');
+  await page.goto(`${base}/app/`); await openTab(page, "schedule");
   await page.fill("#schedform [name=date]", "2027-01-11"); await page.click('#schedform button[type=submit]');
   await page.waitForSelector("#schedout table tbody tr");
   assert.equal(await page.locator("#schedout table tbody tr").count(), 3, "two ultrasound bookings and the CT booking of the seeded draft");
@@ -50,7 +50,7 @@ test("Schedule tab and report layouts through the browser: day grid, empty day, 
   await page.click("#lang"); assert.equal(await page.getAttribute("html", "dir"), "rtl"); assert.match(await page.textContent("#schedout"), /نوع الفحص/); await page.click("#lang");
   await page.fill("#schedform [name=date]", "2027-01-12"); await page.click('#schedform button[type=submit]');
   await page.waitForFunction(() => /No bookings/.test(document.querySelector("#schedstatus")?.textContent ?? "")); assert.equal(await page.locator("#schedout table").count(), 0);
-  await page.click('[data-tab="rad"]'); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])"); await page.selectOption("#tplselect", "tplGeneral");
+  await openTab(page, "rad"); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])"); await page.selectOption("#tplselect", "tplGeneral");
   const text = await page.inputValue("#rad [name=content]"); assert.match(text, /Technique:[\s\S]*Findings:[\s\S]*Impression:/); assert.ok(!/normal|no abnormal|unremarkable/i.test(text), "layouts carry no findings");
   assert.deepEqual(problems, []); await context.close();
 });
@@ -59,12 +59,12 @@ for (const [name, opts] of [["light English", { colorScheme: "light", ar: false 
   test(`axe (WCAG 2.1 A/AA + best practice), Schedule and Radiologist tabs: ${name}`, async (ctx) => {
     if (!ok) return ctx.skip("browser tooling not available");
     const { token } = await seeded();
-    const context = await browser.newContext({ bypassCSP: true, colorScheme: opts.colorScheme, viewport: "phone" in opts ? { width: 375, height: 812 } : { width: 1100, height: 900 } }); const page = await context.newPage();
+    const context = await browser.newContext({ bypassCSP: true, colorScheme: opts.colorScheme, viewport: "phone" in opts ? { width: 375, height: 812 } : { width: 1100, height: 900 } }); await chooseTheme(context, opts.colorScheme); const page = await context.newPage();
     await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
     await page.goto(`${base}/app/`); if (opts.ar) await page.click("#lang");
     await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
     for (const tab of ["schedule", "rad"]) {
-      await page.click(`[data-tab="${tab}"]`);
+      await openTab(page, tab);
       if (tab === "schedule") { await page.fill("#schedform [name=date]", "2027-01-11"); await page.click('#schedform button[type=submit]'); await page.waitForSelector("#schedout table tbody tr"); }
       const res = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } }));
       assert.deepEqual(res.violations.map((v: any) => `${tab}: ${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n: any) => n.target.join(" ")).join(" | ")}`), []);

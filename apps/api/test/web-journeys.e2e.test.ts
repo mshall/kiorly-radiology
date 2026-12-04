@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync, mkdirSync } from "node:fs";
 import { createServer as net } from "node:net";
 import type { AddressInfo } from "node:net";
-import { createWorld, buildSite, who, slot, draftFlow, fullFlow } from "./helpers.ts";
+import { createWorld, buildSite, who, slot, draftFlow, fullFlow, openTab, chooseTheme } from "./helpers.ts";
 import { manualIdentity } from "../src/production-adapters.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
@@ -44,7 +44,7 @@ before(async () => {
 after(async () => { await browser?.close(); server?.close(); await w?.close(); });
 
 async function open(token: string, o: { scheme?: string; ar?: boolean; phone?: boolean } = {}) {
-  const context = await browser.newContext({ bypassCSP: true, colorScheme: o.scheme ?? "light", viewport: o.phone ? { width: 375, height: 812 } : { width: 1366, height: 900 } });
+  const context = await browser.newContext({ bypassCSP: true, colorScheme: o.scheme ?? "light", viewport: o.phone ? { width: 375, height: 812 } : { width: 1366, height: 900 } }); await chooseTheme(context, o.scheme ?? "light");
   const page = await context.newPage(); const errors: string[] = []; page.on("pageerror", (e: Error) => errors.push(e.message));
   await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
   await page.goto(`${base}/app/`); if (o.ar) await page.click("#lang");
@@ -60,7 +60,7 @@ async function check(page: any, label: string, found: string[]) {
 const TABS = ["overview", "reception", "patients", "schedule", "tech", "rad", "critical", "billing", "admin", "integrations"];
 async function walk(page: any, tag: string, found: string[], populated: boolean) {
   for (const tab of TABS) {
-    await page.click(`[data-tab="${tab}"]`);
+    await openTab(page, tab);
     if (populated && tab === "reception") { await page.fill("#bkdate", "2027-01-11"); await page.dispatchEvent("#bkdate", "change"); await page.waitForSelector(".bk"); }
     if (populated && tab === "rad") await page.waitForSelector("#radlist .item");
     if (populated && tab === "critical") await page.waitForSelector("#critlist .item");
@@ -91,7 +91,7 @@ test("empty states: a new centre shows guidance (not blank panels) in every work
     try {
       await walk(page, tag, found, false);
       for (const [tab, sel] of [["reception", "#bkcal"], ["rad", "#radlist"], ["critical", "#critlist"], ["tech", "#techlist"], ["billing", "#billlist"]] as const) {
-        await page.click(`[data-tab="${tab}"]`); await page.waitForTimeout(250);
+        await openTab(page, tab); await page.waitForTimeout(250);
         const text = (await page.locator(`#${tab} .empty`).first().textContent().catch(() => "")) ?? "";
         assert.ok(text.trim().length > 10, `${tag} ${tab}: an empty state with guidance (${sel})`);
       }
@@ -115,7 +115,7 @@ test("public report pages (verify, shared) pass axe WCAG 2.2 AA in English and A
   if (!ok) return ctx.skip("browser tooling not available");
   const found: string[] = [];
   for (const locale of ["en-GB", "ar-EG"]) for (const scheme of ["light", "dark"]) for (const phone of [false, true]) {
-    const context = await browser.newContext({ bypassCSP: true, locale, colorScheme: scheme, viewport: phone ? { width: 375, height: 812 } : { width: 1366, height: 900 } }); const page = await context.newPage();
+    const context = await browser.newContext({ bypassCSP: true, locale, colorScheme: scheme, viewport: phone ? { width: 375, height: 812 } : { width: 1366, height: 900 } }); await chooseTheme(context, scheme); const page = await context.newPage();
     for (const path of ["verify.html?code=AAAA-AAAA-AAAA", "shared.html"]) {
       await page.goto(`${base}/app/${path}`); await page.waitForTimeout(250); await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
       await check(page, `public-${path.split(".")[0]}-${locale}-${scheme}${phone ? "-phone" : ""}`, found);

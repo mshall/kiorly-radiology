@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { existsSync, readFileSync } from "node:fs";
 import { createServer as net } from "node:net";
 import type { AddressInfo } from "node:net";
-import { createWorld, buildSite, who, slot, draftFlow, fullFlow } from "./helpers.ts";
+import { createWorld, buildSite, who, slot, draftFlow, fullFlow, openTab, chooseTheme } from "./helpers.ts";
 import { manualIdentity } from "../src/production-adapters.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
@@ -25,7 +25,7 @@ before(async () => {
 after(async () => { await browser?.close(); server?.close(); await w?.close(); });
 
 async function newPage(token: string, o: { colorScheme?: string; ar?: boolean; phone?: boolean; bypassCsp?: boolean } = {}) {
-  const context = await browser.newContext({ bypassCSP: !!o.bypassCsp, colorScheme: o.colorScheme ?? "light", viewport: o.phone ? { width: 375, height: 812 } : { width: 1280, height: 900 } }); const page = await context.newPage(); const problems: string[] = [];
+  const context = await browser.newContext({ bypassCSP: !!o.bypassCsp, colorScheme: o.colorScheme ?? "light", viewport: o.phone ? { width: 375, height: 812 } : { width: 1280, height: 900 } }); await chooseTheme(context, o.colorScheme ?? "light"); const page = await context.newPage(); const problems: string[] = [];
   page.on("console", (m: any) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(m.text()); });
   page.on("pageerror", (e: Error) => problems.push(e.message));
   await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
@@ -46,7 +46,7 @@ test("Bookings calendar: drag a booking to another time, keyboard move, actions,
   const b = await w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("12") });
   await w.app.bookingEvent(recep, b.bookingId, "confirm", `c:${b.bookingId}`); await w.app.bookingEvent(recep, a.bookingId, "confirm", `c:${a.bookingId}`);
   const { context, page, problems } = await newPage(w.tokens.sign(recep, 3600));
-  await page.click('[data-tab="reception"]'); await page.fill("#bkdate", "2027-01-11"); await page.dispatchEvent("#bkdate", "change");
+  await openTab(page, "reception"); await page.fill("#bkdate", "2027-01-11"); await page.dispatchEvent("#bkdate", "change");
   await page.waitForSelector(".bk");
   assert.equal(await page.locator(".bk").count(), 2); assert.equal(await page.locator('.slot[data-time="11:00"] .bk').count(), 1, "09:00 UTC is 11:00 in the centre's Cairo time");
   assert.equal(await page.locator('.slot[data-time="11:00"] .bk').getAttribute("draggable"), "true"); await dropOn(page, a.bookingId, s.us, "15:00");
@@ -76,7 +76,7 @@ test("Reporting through the browser: template, save, sign, release, sealed docum
   await w.app.createTemplate(adm, { modality: "CT", nameEn: "CT head normal", nameAr: "مقطعية مخ", language: "en", technique: "Axial", findings: "No acute abnormality (synthetic).", impression: "Normal (synthetic)." });
   const d = await draftFlow(w, s, "09"); const rad = who.radiologist(s.orgId);
   const { context, page, problems } = await newPage(w.tokens.sign(rad, 3600));
-  await page.click('[data-tab="rad"]'); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])");
+  await openTab(page, "rad"); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])");
   await page.selectOption("#tplserver", { index: 1 }); await page.waitForFunction(() => /Template applied|تم تطبيق/.test(document.querySelector("#toast")?.textContent ?? ""));
   assert.match(await page.inputValue('#radform [name=content]'), /No acute abnormality/);
   await page.click('#radform button[type=submit]'); await page.waitForFunction(() => /Saved|تم الحفظ/.test(document.querySelector("#toast")?.textContent ?? ""));
@@ -106,7 +106,7 @@ test("Pre-exam in the browser: ID checked, safety screening by the radiologist (
   const exState = async () => (await w.db.system((c) => c.query("select state, identity_confirmed from exams where id=$1", [ex.examId]))).rows[0];
   // technologist: ID checked, then screening is refused because the uncovered questions need a physician
   const t = await newPage(w.tokens.sign(who.tech(s.orgId, { permissions: [...who.tech(s.orgId).permissions, "radiology.screen"] }), 3600));
-  await t.page.click('[data-tab="tech"]'); await t.page.waitForSelector("#techlist .item");
+  await openTab(t.page, "tech"); await t.page.waitForSelector("#techlist .item");
   await t.page.click('#techlist button:has-text("ID checked")'); await t.page.waitForFunction(() => /Identity confirmed/.test(document.querySelector("#toast")?.textContent ?? ""));
   assert.equal((await exState()).identity_confirmed, true);
   await t.page.click('#techlist button:has-text("Safety screening")'); await t.page.waitForSelector(`#screen-${ex.examId}`);
@@ -117,18 +117,18 @@ test("Pre-exam in the browser: ID checked, safety screening by the radiologist (
   assert.equal((await exState()).state, "AWAITING_SCREENING", "nothing was cleared by the technologist");
   await t.context.close();
   // radiologist clears it; then the technologist places it on the booked machine and starts it
-  const r = await newPage(w.tokens.sign(who.radiologist(s.orgId), 3600)); await r.page.click('[data-tab="tech"]'); await r.page.waitForSelector("#techlist .item");
+  const r = await newPage(w.tokens.sign(who.radiologist(s.orgId), 3600)); await openTab(r.page, "tech"); await r.page.waitForSelector("#techlist .item");
   await r.page.click('#techlist button:has-text("Safety screening")'); await r.page.selectOption(`#screen-${ex.examId} select[name=pregnancy]`, "NO"); await r.page.fill(`#screen-${ex.examId} input[name=reason]`, "reviewed by radiologist (synthetic)");
   await r.page.click(`#screen-${ex.examId} button[type=submit]`); await r.page.waitForFunction(() => /Screening recorded/.test(document.querySelector("#toast")?.textContent ?? ""));
   assert.equal((await exState()).state, "SCREENED"); await r.context.close();
-  const t2 = await newPage(w.tokens.sign(who.tech(s.orgId), 3600)); await t2.page.click('[data-tab="tech"]'); await t2.page.waitForSelector('#techlist button:has-text("Place on booked machine")');
+  const t2 = await newPage(w.tokens.sign(who.tech(s.orgId), 3600)); await openTab(t2.page, "tech"); await t2.page.waitForSelector('#techlist button:has-text("Place on booked machine")');
   await t2.page.click('#techlist button:has-text("Place on booked machine")'); await t2.page.waitForSelector('#techlist button:has-text("Start examination")');
   await t2.page.click('#techlist button:has-text("Start examination")'); await t2.page.waitForFunction(async () => true);
   for (let i = 0; i < 40 && (await exState()).state !== "IN_PROGRESS"; i++) await new Promise((x) => setTimeout(x, 100));
   assert.equal((await exState()).state, "IN_PROGRESS");
   assert.deepEqual([...t.problems.filter((x: string) => !/status of 422/.test(x)), ...r.problems, ...t2.problems], [], "no console or CSP errors (the technologist's 422 refusal is expected)");
   // Arabic: the screening form reads right to left with Arabic questions
-  const a = await newPage(w.tokens.sign(who.tech(s.orgId), 3600), { ar: true }); await a.page.click('[data-tab="tech"]'); await a.page.waitForSelector("#techlist");
+  const a = await newPage(w.tokens.sign(who.tech(s.orgId), 3600), { ar: true }); await openTab(a.page, "tech"); await a.page.waitForSelector("#techlist");
   assert.equal(await a.page.evaluate(() => document.documentElement.dir), "rtl");
   if (process.env.RM_SCREENSHOT_DIR) await a.page.screenshot({ path: `${process.env.RM_SCREENSHOT_DIR}/console-technician-ar.png`, fullPage: true });
   await a.context.close();
@@ -141,21 +141,21 @@ test("Technician actions, critical result raised and acknowledged, billing invoi
   // technician: an exam waiting at scheduled state
   const t = who.tech(s.orgId);
   const { context, page, problems } = await newPage(w.tokens.sign(t, 3600));
-  await page.click('[data-tab="tech"]'); await page.waitForFunction(() => document.querySelector("#techstatus")?.textContent !== "" || !!document.querySelector("#techlist .empty, #techlist .item"));
+  await openTab(page, "tech"); await page.waitForFunction(() => document.querySelector("#techstatus")?.textContent !== "" || !!document.querySelector("#techlist .empty, #techlist .item"));
   await context.close();
   // radiologist raises a critical result in the UI, acknowledges it in the Critical tab
   const rad = who.radiologist(s.orgId); const r2 = await newPage(w.tokens.sign(rad, 3600));
-  await r2.page.click('[data-tab="rad"]'); await r2.page.waitForFunction(() => document.querySelector("#radstatus") !== null);
+  await openTab(r2.page, "rad"); await r2.page.waitForFunction(() => document.querySelector("#radstatus") !== null);
   const f2 = await draftFlow(w, s, "11"); await w.app.saveReportDraft(f2.rad, f2.reportId, { language: "en", technique: "t", findings: "f (synthetic)", impression: "i (synthetic)" });
   await r2.page.click("#radrefresh"); await r2.page.click("#radlist .item"); await r2.page.waitForSelector("#radeditor:not([hidden])");
   await r2.page.click("#recrit"); await r2.page.fill('#critform [name=description]', "pneumothorax (synthetic)"); await r2.page.fill('#critform [name=responsible]', rad.userId); await r2.page.click('#critform button[type=submit]');
   await r2.page.waitForFunction(() => /Critical result sent|تم إرسال/.test(document.querySelector("#toast")?.textContent ?? ""));
-  await r2.page.click('[data-tab="critical"]'); await r2.page.waitForSelector("#critlist .item"); assert.match(await r2.page.textContent("#critlist"), /pneumothorax/);
+  await openTab(r2.page, "critical"); await r2.page.waitForSelector("#critlist .item"); assert.match(await r2.page.textContent("#critlist"), /pneumothorax/);
   await r2.page.click("#critlist .item button"); await r2.page.waitForFunction(() => /Acknowledged|تم تأكيد/.test(document.querySelector("#critlist")?.textContent ?? ""));
   assert.deepEqual(r2.problems, []); await r2.context.close();
   // admin: overview cards, billing invoice
   const a = await newPage(w.tokens.sign(adm, 3600)); await a.page.waitForSelector("#ovcards .kpi"); assert.ok((await a.page.locator("#ovcards .kpi").count()) >= 5);
-  await a.page.click('[data-tab="billing"]'); await a.page.waitForSelector("#billout table tbody tr"); await a.page.click("#billout tbody tr button >> nth=0");
+  await openTab(a.page, "billing"); await a.page.waitForSelector("#billout table tbody tr"); await a.page.click("#billout tbody tr button >> nth=0");
   await a.page.waitForFunction(() => /Invoice/.test(document.querySelector("#toast")?.textContent ?? "")); assert.match(await toastText(a.page), /-2027-\d{6}/);
   assert.deepEqual(a.problems, []); await a.context.close(); assert.deepEqual(problems, []);
 });
@@ -163,7 +163,7 @@ test("Technician actions, critical result raised and acknowledged, billing invoi
 test("Templates, release policy, machines and onboarding screens", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ui_cfg" }); const adm = who.admin(s.orgId);
-  const { context, page, problems } = await newPage(w.tokens.sign(adm, 3600)); await page.click('[data-tab="admin"]');
+  const { context, page, problems } = await newPage(w.tokens.sign(adm, 3600)); await openTab(page, "admin");
   await page.fill('#tplform [name=nameEn]', "US abdomen normal"); await page.selectOption('#tplform [name=modality]', "US"); await page.fill('#tplform [name=findings]', "Normal (synthetic)."); await page.click('#tplform button[type=submit]');
   await page.waitForSelector("#tpladmin .item"); assert.match(await page.textContent("#tpladmin"), /US abdomen normal/);
   await page.check('#polform [name=peerReviewRequired]'); await page.fill('#polform [name=reason]', "quality policy"); await Promise.all([page.waitForResponse((r: any) => r.url().includes("/v1/config/release_policy") && r.request().method() === "PUT"), page.click('#polform button[type=submit]')]);
@@ -171,7 +171,7 @@ test("Templates, release policy, machines and onboarding screens", async (ctx) =
   await page.fill('#machlist input >> nth=0', "CT_ROOM_9"); await Promise.all([page.waitForResponse((r: any) => r.url().includes("/dicom") && r.request().method() === "PUT"), page.click('#machlist button >> nth=0')]);
   assert.ok((await w.app.catalog(adm)).equipment.some((e: any) => e.ae_title === "CT_ROOM_9"));
   await context.close();
-  const k = await newPage(w.tokens.sign(who.kiorly(s.orgId), 3600)); await k.page.click('[data-tab="admin"]'); const id = `ui_onb_${Date.now() % 1e6}`;
+  const k = await newPage(w.tokens.sign(who.kiorly(s.orgId), 3600)); await openTab(k.page, "admin"); const id = `ui_onb_${Date.now() % 1e6}`;
   await k.page.fill('#onbform [name=id]', id); await k.page.fill('#onbform [name=orgCode]', "UIO"); await k.page.fill('#onbform [name=name]', "Delta Imaging"); await k.page.click('#onbform button[type=submit]');
   await k.page.waitForFunction(() => /Centre created|تم إنشاء/.test(document.querySelector("#onbok")?.textContent ?? "")); assert.equal((await w.app.catalog(who.admin(id))).services.length, 2);
   assert.deepEqual(problems, []); await k.context.close();
@@ -188,7 +188,7 @@ for (const [name, opts] of [["light English", { colorScheme: "light" }], ["dark 
     const { context, page } = await newPage(w.tokens.sign(full, 3600), { ...(opts as any), bypassCsp: true });
     await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
     for (const tab of ["overview", "reception", "tech", "rad", "critical", "billing", "admin"]) {
-      await page.click(`[data-tab="${tab}"]`);
+      await openTab(page, tab);
       if (tab === "reception") { await page.fill("#bkdate", "2027-01-11"); await page.dispatchEvent("#bkdate", "change"); await page.waitForSelector(".bk"); await page.click(".bk"); await page.waitForSelector("#bkdetail:not([hidden])"); }
       if (tab === "rad") { await page.waitForSelector("#radlist .item"); await page.click("#radlist .item"); await page.waitForSelector("#radeditor:not([hidden])"); }
       if (tab === "critical") await page.waitForSelector("#critlist .item");
@@ -205,7 +205,7 @@ for (const [name, opts] of [["light English", { colorScheme: "light" }], ["dark 
 test("public pages pass axe in English and Arabic", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
   for (const locale of ["en-GB", "ar-EG"]) for (const scheme of ["light", "dark"]) {
-    const context = await browser.newContext({ bypassCSP: true, locale, colorScheme: scheme }); const page = await context.newPage();
+    const context = await browser.newContext({ bypassCSP: true, locale, colorScheme: scheme }); await chooseTheme(context, scheme); const page = await context.newPage();
     for (const path of ["verify.html?code=AAAA-AAAA-AAAA", "shared.html"]) {
       await page.goto(`${base}/app/${path}`); await page.waitForTimeout(250); await page.addScriptTag({ content: readFileSync(AXE!, "utf8") });
       const res = await page.evaluate(async () => (window as any).axe.run(document, { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"] } }));

@@ -17,6 +17,7 @@ import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
 import type { Deps } from "./deps.ts";
+import { staffSignIn } from "./staff-signin.ts";
 
 /** Application facade: one object, used by HTTP, workers and tests. No presentation logic lives here or above. */
 export function buildApp(d0: Deps) {
@@ -45,7 +46,9 @@ export function buildApp(d0: Deps) {
   const partner = partnerApi(d, { createBooking: clinical.createBooking, bookingEvent: bookingEvent as never, acceptReferralIntake: inbox.acceptReferralIntake as never, deliverInbound: inbox.deliverInbound as never, patientReport: (p, id) => ris.patientReport(p, id) as never }, d.partnerVerify ?? passportVerifier(d.partnerTrust ?? null));
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice };
+  return { ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
+    /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
+    staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }
 export type App = ReturnType<typeof buildApp>;
 export type { Deps };

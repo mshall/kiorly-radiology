@@ -101,6 +101,7 @@ small, .small { font-size: .8125rem; }
 .side a[aria-current="page"], .side button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .side a[aria-current="page"]::before, .side button[aria-selected="true"]::before { content: ""; position: absolute; inset-block: 8px; inset-inline-start: -.65rem; inline-size: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 [dir="rtl"] .side a[aria-current="page"]::before, [dir="rtl"] .side button[aria-selected="true"]::before { border-radius: 3px 0 0 3px; }
+.side-list { display: flex; flex-direction: column; gap: 2px; }
 .side .grp { padding: 1rem .75rem .35rem; font-size: .6875rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--subtle); }
 main { min-inline-size: 0; padding: 1.5rem clamp(1rem, 3vw, 2.25rem) 4rem; outline: none; }
 main:focus { outline: none; }

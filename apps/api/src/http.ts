@@ -52,9 +52,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   const B = (x: any, k: string) => x?.[k];
 
   // Staff sign-in through Kiorex Passport (staff-signin.ts): what the sign-in page offers, the code exchange, and staff links for centre admins
-  add("GET", "/v1/auth/config", async () => (opts.staff ? opts.staff.config(!!opts.devLogin) : { passport: { enabled: false, reason: "NOT_CONFIGURED" }, devLogin: !!opts.devLogin }), false);
-  if (opts.staff) {
-    const st = opts.staff;
+  // Without opts.staff (tests, tools) the staff links still work and Passport reports NOT_CONFIGURED
+  {
+    const st = opts.staff ?? app.staffLinks;
+    add("GET", "/v1/auth/config", () => st.config(!!opts.devLogin), false);
     add("POST", "/v1/auth/passport", ({ body }) => st.signIn(body ?? {}), false);
     add("GET", "/v1/staff", ({ p }) => st.list(p));
     add("POST", "/v1/staff", ({ p, body }) => st.invite(p, body ?? {}));

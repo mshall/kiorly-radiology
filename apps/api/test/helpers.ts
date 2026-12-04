@@ -129,3 +129,13 @@ export async function draftFlow(w: World, s: Site, hh: string) {
   const rep = await w.app.assignReport(f.rad, f.examId, f.rad.userId);
   return { ...f, reportId: rep.reportId as string, studyUid: study };
 }
+
+/** Browser tests: open a workspace tab the way a person does (on a phone the side navigation is a drawer behind the menu button). */
+export async function openTab(page: any, name: string): Promise<void> {
+  if (await page.isVisible("#menubtn") && (await page.getAttribute("#menubtn", "aria-expanded")) !== "true") await page.click("#menubtn");
+  await page.click(`[data-tab="${name}"]`);
+}
+/** Browser tests: the staff web follows the theme the person chose (saved), never the operating system; "dark" contexts save that choice first. */
+export async function chooseTheme(context: any, scheme: string | undefined): Promise<void> {
+  await context.addInitScript((s: string) => { try { localStorage.setItem("rm_theme", s === "dark" ? "dark" : "light"); } catch { /* storage blocked */ } }, scheme ?? "light");
+}
