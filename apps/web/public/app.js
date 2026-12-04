@@ -84,6 +84,16 @@ Object.assign(T.en, {
   dsStart: "Start",
   dsExport: "Export file",
   dsIdMethod: "How identity was checked",
+  rvTitle: "Patient reviews on Kiorex",
+  rvHint: "Reviews patients left for this centre on Kiorex. Your reply is public on the centre's profile; do not mention health details.",
+  rvNone: "No reviews yet.",
+  rvNotConfigured: "Replies to Kiorex reviews are not set up on this server yet.",
+  rvPending: "The comment is waiting for moderation.",
+  rvYourReply: "Your reply",
+  rvReply: "Reply",
+  rvSend: "Send reply",
+  rvEdit: "Update reply",
+  rvRephrase: "Kiorex asks you to rephrase this reply.",
 });
 Object.assign(T.ar, {
   ops: "العمليات",
@@ -154,6 +164,16 @@ Object.assign(T.ar, {
   dsStart: "بدء",
   dsExport: "ملف التصدير",
   dsIdMethod: "طريقة التحقق من الهوية",
+  rvTitle: "تقييمات المرضى على Kiorex",
+  rvHint: "تقييمات تركها المرضى لهذا المركز على Kiorex. ردك يظهر للعامة على صفحة المركز؛ لا تذكر أي تفاصيل صحية.",
+  rvNone: "لا توجد تقييمات بعد.",
+  rvNotConfigured: "الرد على تقييمات Kiorex غير مُعدّ على هذا الخادم بعد.",
+  rvPending: "التعليق في انتظار المراجعة.",
+  rvYourReply: "ردك",
+  rvReply: "الرد",
+  rvSend: "إرسال الرد",
+  rvEdit: "تحديث الرد",
+  rvRephrase: "تطلب Kiorex إعادة صياغة هذا الرد.",
 });
 Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",

@@ -36,3 +36,4 @@ export * from "./outbox-emit.ts";
 export * from "./vertical-api.ts";
 export * from "./inbox-api.ts";
 export * from "./pay-intent.ts";
+export * from "./reviews-client.ts";

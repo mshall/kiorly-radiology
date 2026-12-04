@@ -76,6 +76,27 @@ export function initOps({ api, tr, errText, el, $, toast, getLang }) {
     try { await api("POST", "/v1/data-requests", { patientKey: f.patientKey.trim(), kind: f.kind }); ev.target.reset(); toast(tr("done")); await loadRequests(); } catch (e) { $("#opdserr").textContent = errText(e); }
   });
 
-  const loadAll = () => Promise.all([loadForms(), loadClaims(), loadStock(), loadRequests()]);
+  // ---------------------------------------------------------------- S08 replies to the centre's Kiorex reviews
+  async function loadReviews() {
+    const box = $("#oplreviews"); if (!box) return;
+    let r; try { r = await api("GET", "/v1/reviews?unreplied=false"); } catch (e) { box.replaceChildren(el("p", errText(e), "hint")); return; }
+    if (r.configured === false) return empty(box, "rvNotConfigured");
+    if (!r.items.length) return empty(box, "rvNone");
+    box.replaceChildren(...r.items.map((v) => {
+      const row = el("div", "", "item stack");
+      row.append(el("strong", `${"★".repeat(Math.max(0, Math.min(5, v.overall)))}${"☆".repeat(5 - Math.max(0, Math.min(5, v.overall)))} · ${String(v.createdAt).slice(0, 10)}${v.author ? ` · ${v.author}` : ""}`));
+      if (v.comment) { const q = el("p", v.comment); q.dir = "auto"; row.append(q); } else if (v.commentPending) row.append(el("p", tr("rvPending"), "hint"));
+      if (v.reply) { const q = el("p", `${tr("rvYourReply")}: ${v.reply.text}`, "hint"); q.dir = "auto"; row.append(q); }
+      const id = `rvt-${v.id}`; const lab = el("label", ""); const ta = el("textarea"); ta.id = id; ta.rows = 2; ta.maxLength = 1000; ta.value = v.reply?.text ?? ""; lab.append(el("span", tr("rvReply")), ta);
+      const err = el("p", "", "err"); err.setAttribute("role", "alert");
+      row.append(lab, err, btn(tr(v.reply ? "rvEdit" : "rvSend"), async () => {
+        err.textContent = "";
+        try { await api("PUT", `/v1/reviews/${encodeURIComponent(v.id)}/reply`, { text: ta.value }); toast(tr("done")); await loadReviews(); }
+        catch (e) { err.textContent = (e?.data?.error ?? e?.data?.code) === "REPLY_NEEDS_REPHRASE" ? tr("rvRephrase") : errText(e); }
+      }));
+      return row;
+    }));
+  }
+  const loadAll = () => Promise.all([loadForms(), loadClaims(), loadStock(), loadRequests(), loadReviews()]);
   return { loadAll };
 }

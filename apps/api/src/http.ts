@@ -8,7 +8,7 @@ import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
 import { requestStats } from "@kiorex/engines";
 
-const STATUS: Record<string, number> = {
+const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
   UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
@@ -167,6 +167,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/recalls/stats", ({ p }) => app.recallStats(p));
   add("GET", "/v1/feedback/survey", () => Promise.resolve(app.feedbackSurvey()));
   add("GET", "/v1/feedback", ({ p }) => app.feedbackSummary(p));
+  add("GET", "/v1/reviews", ({ p, query }) => app.centreReviews(p, { page: query.get("page") ?? undefined, unreplied: query.get("unreplied") ?? undefined }));
+  add("PUT", "/v1/reviews/:id/reply", ({ p, params, body }) => app.replyToCentreReview(p, params[0]!, body ?? {}));
   add("POST", "/v1/bookings/:id/feedback", ({ p, params, body }) => app.staffFeedback(p, params[0]!, body ?? {}));
   add("POST", "/v1/me/bookings/:id/feedback", ({ p, params, body }) => app.myFeedback(p, params[0]!, body ?? {}));
   add("POST", "/v1/complaints/:id/move", ({ p, params, body }) => app.moveComplaint(p, params[0]!, body ?? {}));

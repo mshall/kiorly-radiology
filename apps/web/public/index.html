@@ -193,6 +193,9 @@
       <div class="row"><label class="grow"><span data-i="skLot">Lot number</span><input name="lotNo" dir="ltr"></label><label class="grow"><span data-i="skExpires">Expires on</span><input name="expiresOn" type="date"></label></div>
       <p id="opstockerr" class="err" role="alert"></p><div class="row"><button type="submit" class="btn primary" data-i="skReceive">Receive</button><button type="button" id="opstockexpire" class="btn ghost" data-i="skExpire">Write off expired lots</button></div></form>
     <div id="oplstock" class="stack" aria-live="polite"></div>
+    <h2 data-i="rvTitle">Patient reviews on Kiorex</h2>
+    <p class="hint" data-i="rvHint">Reviews patients left for this centre on Kiorex. Your reply is public on the centre's profile; do not mention health details.</p>
+    <div id="oplreviews" class="stack" aria-live="polite"></div>
     <h2 data-i="dsTitle">Data requests</h2>
     <form id="opdsform" class="card stack"><div class="row"><label class="grow"><span data-i="dsPatient">Patient key</span><input name="patientKey" required dir="ltr" autocomplete="off"></label>
       <label class="grow"><span data-i="dsKind">Request</span><select name="kind"><option value="ACCESS" data-i="dk_ACCESS">Access</option><option value="PORTABILITY" data-i="dk_PORTABILITY">Portability</option><option value="CORRECTION" data-i="dk_CORRECTION">Correction</option><option value="ERASURE" data-i="dk_ERASURE">Erasure</option><option value="OBJECTION" data-i="dk_OBJECTION">Objection</option></select></label></div>
