@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 /** Static checks for the Integrations workspace (no browser): strict CSP, bilingual completeness, every API error code has a message, secrets never rendered. */
 const WEB = new URL("../../web/public/", import.meta.url), SRC = new URL("../src/", import.meta.url), AD = new URL("../../../packages/adapters/src/", import.meta.url);
-const html = readFileSync(new URL("index.html", WEB), "utf8"), app = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), ix = readFileSync(new URL("integrations.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8");
+const html = readFileSync(new URL("index.html", WEB), "utf8"), app = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), ix = readFileSync(new URL("integrations.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8") + "\n" + readFileSync(new URL("kiorly-ui.css", WEB), "utf8");
 const keys = (lang: "en" | "ar") => { const out = new Set<string>(); for (const m of app.matchAll(new RegExp(`(?:${lang}:\\s*\\{|Object\\.assign\\(T\\.${lang},\\s*\\{)([\\s\\S]*?)\\}\\)?[,;]?\\s*(?:\\n|$)`, "g"))) for (const k of m[1]!.matchAll(/([A-Za-z_][A-Za-z0-9_]*):\s*"/g)) out.add(k[1]!); return out; };
 const en = keys("en"), ar = keys("ar");
 
@@ -39,6 +39,8 @@ test("accessibility structure of the Integrations section: labelled controls, li
   assert.ok(/role="status"/.test(sec) && /aria-live="polite"/.test(sec));
   for (const m of sec.matchAll(/<input[^>]*?(?:name|id)="(\w+)"/g)) assert.ok(new RegExp(`<label[^>]*>[\\s\\S]{0,400}?(?:name|id)="${m[1]}"`).test(sec), `label for ${m[1]}`);
   assert.ok(/<button role="tab" data-tab="integrations"/.test(html));
-  assert.ok(/prefers-color-scheme:dark/.test(css) && /min-height:44px/.test(css));
+  // 4 Dec 2026 (product decision): light theme by default; the dark theme (neutral grey) is the person's choice, never the operating system's; 44px targets on touch screens
+  assert.ok(/:root\[data-theme="dark"\]/.test(css) && !/prefers-color-scheme/.test(css), "a dark theme exists and is never chosen from the operating system");
+  assert.ok(/@media \(pointer: coarse\)[\s\S]*min-block-size: 44px/.test(css), "44px targets on touch screens");
   assert.equal(/margin-left|margin-right|padding-left|padding-right|text-align:\s*(left|right)/.test(css + ix), false, "logical properties only (RTL)");
 });

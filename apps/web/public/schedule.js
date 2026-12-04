@@ -13,7 +13,7 @@ export function initSchedule({ api, tr, errText, el, $, getLang }) {
   const form = $("#schedform"), status = $("#schedstatus"), out = $("#schedout");
   form.elements.date.value = today();
   let rows = null;
-  const fmt = (v) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" }).format(new Date(v));
+  const fmt = (v) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "UTC" }).format(new Date(v));
   function render() {
     out.replaceChildren(); if (!rows) return;
     if (!rows.length) { status.textContent = tr("schedNone"); return; }

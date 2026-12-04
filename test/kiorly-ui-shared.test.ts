@@ -1,0 +1,35 @@
+// Kiorly staff web design system (4 Dec 2026): one stylesheet shared byte for byte by Radiology and Dental; light theme by default, the dark theme is a neutral
+// grey chosen by the person (never the operating system's setting); brand fonts served locally (strict CSP, no third-party origin).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+
+const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url), den = (f: string) => new URL(`../apps/dental-web/public/${f}`, import.meta.url);
+
+test("kiorly-ui.css and theme.js are identical in both apps", () => {
+  for (const f of ["kiorly-ui.css", "theme.js"]) assert.equal(readFileSync(rad(f), "utf8"), readFileSync(den(f), "utf8"), `${f} differs between Radiology and Dental`);
+});
+
+test("light theme by default: the pages start light, theme.js applies dark only when it was chosen, no CSS follows the operating system", () => {
+  for (const u of [rad, den]) {
+    const html = readFileSync(u("index.html"), "utf8");
+    assert.match(html, /<html[^>]*data-theme="light"/); assert.match(html, /<script src="theme\.js"><\/script>[\s\S]*<link rel="stylesheet" href="kiorly-ui\.css">/);
+  }
+  const js = readFileSync(rad("theme.js"), "utf8"); assert.match(js, /t === "dark" \? "dark" : "light"/); assert.doesNotMatch(js, /prefers-color-scheme/);
+  for (const u of [rad, den]) assert.doesNotMatch(readFileSync(u("app.css"), "utf8") + readFileSync(u("kiorly-ui.css"), "utf8"), /prefers-color-scheme/);
+});
+
+test("the dark theme is a neutral grey, not blue", () => {
+  const css = readFileSync(rad("kiorly-ui.css"), "utf8");
+  const dark = /:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
+  for (const k of ["--bg", "--surface", "--surface-2", "--line"]) {
+    const hex = new RegExp(`${k}: (#[0-9a-f]{6})`).exec(dark)?.[1]; assert.ok(hex, `${k} is set`);
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex!.slice(i, i + 2), 16));
+    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8 && b - r <= 6, `${k} ${hex} is grey (no blue cast)`);
+  }
+});
+
+test("brand fonts are served locally with their licence", () => {
+  for (const u of [rad, den]) for (const f of ["plus-jakarta-sans-400", "plus-jakarta-sans-600", "ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
+  for (const u of [rad, den]) assert.ok(existsSync(u("fonts/OFL.txt")));
+});

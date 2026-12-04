@@ -11,8 +11,9 @@ const NAV = [
   ["billing", "billing", "dental.billing.view"], ["lab", "lab", "dental.lab.manage"], ["sterilization", "steril", "dental.sterilization.manage"], ["reports", "reports", "dental.admin"], ["settings", "settings", "dental.admin"],
 ];
 
-function theme() { const saved = (() => { try { return localStorage.getItem("kd_theme"); } catch { return null; } })(); document.documentElement.dataset.theme = saved ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
-function toggleTheme() { const cur = document.documentElement.dataset.theme ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); const next = cur === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("kd_theme", next); } catch { /* optional */ } }
+function theme() { /* light by default; dark only when the person chose it (theme.js applied it before paint) */ const saved = (() => { try { return localStorage.getItem("kd_theme"); } catch { return null; } })(); document.documentElement.dataset.theme = saved === "dark" ? "dark" : "light"; syncThemeBtn(); }
+function syncThemeBtn() { const dark = document.documentElement.dataset.theme === "dark"; const b = document.getElementById("themeBtn"); if (b) { b.setAttribute("aria-pressed", String(dark)); b.setAttribute("aria-label", t(dark ? "theme.light" : "theme.dark")); } }
+function toggleTheme() { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("kd_theme", next); } catch { /* storage blocked */ } syncThemeBtn(); }
 
 async function bootstrap() {
   const me = await get("/v1/mobile/bootstrap"); app.me = me;
@@ -53,12 +54,17 @@ async function showLogin() {
   $("#root").hidden = true; const box = clear($("#login")); box.hidden = false;
   let orgs = []; let dev = true; try { orgs = (await api("GET", "/v1/auth/dev-orgs")).orgs; } catch { dev = false; }
   const org = select(orgs.map((o) => [o.slug, o.name]), orgs[0]?.slug); const role = select([["dentist", t("role.dentist")], ["hygienist", t("role.hygienist")], ["assistant", t("role.assistant")], ["admin", t("role.admin")], ["frontdesk", t("role.frontdesk")], ["billing", t("role.billing")]]);
-  const card = h("div", { class: "card stack" }, h("div", { class: "brand" }, h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))), h("h1", { id: "login-h" }, t("login.title")));
-  card.append(h("button", { class: "btn", disabled: true, "aria-describedby": "passport-note" }, t("login.passport")), h("p", { class: "hint", id: "passport-note" }, t("login.passportNote")));
-  if (dev) card.append(h("hr"), h("p", { class: "banner warn", role: "note" }, t("login.devOnly")), field(t("login.org"), org), field(t("login.role"), role),
-    h("button", { class: "btn ocean", onClick: async () => { try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: org.value, role: role.value }); session.set(r.token); location.reload(); } catch (e) { toast(e.friendly, "bad"); } } }, t("login.signIn")));
-  const lb = h("button", { class: "btn ghost", onClick: () => { setLang(lang() === "ar" ? "en" : "ar"); showLogin(); } }, lang() === "ar" ? "English" : "العربية");
-  box.append(h("div", { class: "stack" }, card, h("div", { class: "row" }, lb)));
+  const mark = $(".top .mark")?.cloneNode(true);
+  const card = h("section", { class: "login-card", "aria-labelledby": "login-h" },
+    h("div", { class: "brand" }, ...(mark ? [mark] : []), h("span", { class: "brand-text" }, h("b", {}, "Kiorly Dental"), h("small", {}, t("byKiorex")))),
+    h("h1", { id: "login-h" }, t("login.title")), h("p", { class: "lead" }, t("login.lead")));
+  card.append(h("button", { class: "btn block", disabled: true, "aria-describedby": "passport-note" }, t("login.passport")), h("p", { class: "hint", id: "passport-note" }, t("login.passportNote")));
+  if (dev) card.append(h("div", { class: "login-divider" }, t("login.testTitle")), h("p", { class: "banner warn", role: "note" }, t("login.devOnly")),
+    h("div", { class: "form" }, field(t("login.org"), org), field(t("login.role"), role),
+      h("button", { class: "btn secondary block", onClick: async () => { try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: org.value, role: role.value }); session.set(r.token); location.reload(); } catch (e) { toast(e.friendly, "bad"); } } }, t("login.signIn"))));
+  const lb = h("button", { class: "btn ghost sm", lang: lang() === "ar" ? "en" : "ar", onClick: () => { setLang(lang() === "ar" ? "en" : "ar"); applyI18n(); showLogin(); } }, lang() === "ar" ? "English" : "العربية");
+  const tb = h("button", { class: "btn ghost sm", onClick: () => { toggleTheme(); } }, t("theme"));
+  box.append(card, h("div", { class: "login-foot" }, h("span", {}, "© Kiorex"), h("div", { class: "row" }, tb, lb)));
 }
 
 theme(); initLang(); applyI18n();

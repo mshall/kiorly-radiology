@@ -638,7 +638,22 @@ Object.assign(T.ar, {
   e_ITEM_ALREADY_FULFILLED: "تم تنفيذ هذا البند بالفعل.",
   e_ALREADY_EXPIRED: "انتهت صلاحية هذا.",
 });
+Object.assign(T.en, {
+  brandProduct: "Radiology", byKiorex: "by Kiorex", theme: "Theme", themeDark: "Switch to dark theme", themeLight: "Switch to light theme", menu: "Menu",
+  loginTitle: "Sign in to Kiorly Radiology", loginLead: "Bookings, worklists, reporting and billing for your imaging centre, in one place.",
+  loginPassport: "Sign in with Kiorex Passport", loginPassportNote: "Passport sign-in is switched on when the Passport client is registered for this environment. Until then it is unavailable.",
+  loginTest: "Test sign-in", loginDevOnly: "Development sign-in: shown only on test environments, never in production.", loginOrg: "Imaging centre", loginRole: "Role", loginSignIn: "Sign in (test)",
+  loginToken: "Use an access token", roleRadiologist: "Radiologist", roleTechnician: "Technician", roleReception: "Reception", roleAdmin: "Administrator", loginFailed: "Sign-in failed. Try again.",
+});
+Object.assign(T.ar, {
+  brandProduct: "للأشعة", byKiorex: "من كيوريكس", theme: "المظهر", themeDark: "التبديل إلى المظهر الداكن", themeLight: "التبديل إلى المظهر الفاتح", menu: "القائمة",
+  loginTitle: "تسجيل الدخول إلى كيورلي للأشعة", loginLead: "الحجوزات وقوائم العمل والتقارير والفواتير لمركز الأشعة في مكان واحد.",
+  loginPassport: "الدخول عبر كيوريكس باسبورت", loginPassportNote: "يُفعَّل الدخول عبر الباسبورت عند تسجيل تطبيق الباسبورت لهذه البيئة. حتى ذلك الحين لا يتوفر.",
+  loginTest: "دخول تجريبي", loginDevOnly: "دخول للتطوير: يظهر في بيئات الاختبار فقط، ولا يظهر في الإنتاج أبدًا.", loginOrg: "مركز الأشعة", loginRole: "الدور", loginSignIn: "دخول (تجريبي)",
+  loginToken: "استخدام رمز دخول", roleRadiologist: "أخصائي أشعة", roleTechnician: "فني أشعة", roleReception: "الاستقبال", roleAdmin: "المسؤول", loginFailed: "تعذّر تسجيل الدخول. حاول مرة أخرى.",
+});
 let lang = "en", token = "";
+try { const l = localStorage.getItem("rm_lang"); if (l === "ar" || l === "en") lang = l; } catch { /* storage may be blocked */ }
 try { token = sessionStorage.getItem("rm_token") ?? ""; } catch { /* storage may be blocked */ }
 const $ = (s, r = document) => r.querySelector(s);
 const out = $("#out");
@@ -648,7 +663,8 @@ function applyLang() {
   document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
   for (const el of document.querySelectorAll("[data-i]")) { const t = T[lang][el.dataset.i]; if (t) el.textContent = t; }
   for (const el of document.querySelectorAll("[data-ia]")) { const t = T[lang][el.dataset.ia]; if (t) el.setAttribute("aria-label", t); }
-  $("#lang").textContent = lang === "ar" ? "English" : "العربية"; $("#lang").lang = lang === "ar" ? "en" : "ar";
+  for (const b of [$("#lang"), $("#loginlang")]) { b.textContent = lang === "ar" ? "English" : "العربية"; b.lang = lang === "ar" ? "en" : "ar"; }
+  syncTheme();
   document.dispatchEvent(new CustomEvent("kx-lang"));
 }
 async function api(method, path, body, headers = {}) {
@@ -662,11 +678,29 @@ const run = async (fn) => { try { show(await fn()); note(T[lang].done ?? "Done")
 if (new URLSearchParams(location.search).get("debug") === "1") $("#techlog").hidden = false;
 const iso = (v) => new Date(v).toISOString();
 
-$("#lang").addEventListener("click", () => { lang = lang === "en" ? "ar" : "en"; applyLang(); });
-const sessionUi = () => { $("#authbox").hidden = !!token; $("#signout").hidden = !token; };
+const setLang = () => { lang = lang === "en" ? "ar" : "en"; try { localStorage.setItem("rm_lang", lang); } catch { /* optional */ } applyLang(); };
+$("#lang").addEventListener("click", setLang); $("#loginlang").addEventListener("click", setLang);
+// Theme: light by default; dark only when the person chose it (theme.js applied the saved choice before the first paint)
+function syncTheme() { const dark = document.documentElement.dataset.theme === "dark"; const b = $("#themebtn"); b.setAttribute("aria-pressed", String(dark)); b.setAttribute("aria-label", T[lang][dark ? "themeLight" : "themeDark"]); }
+const toggleTheme = () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("rm_theme", next); } catch { /* optional */ } syncTheme(); };
+$("#themebtn").addEventListener("click", toggleTheme); $("#logintheme").addEventListener("click", toggleTheme);
+// Phone: the side navigation is a drawer
+const nav = $("#sidenav"), menuBtn = $("#menubtn");
+menuBtn.addEventListener("click", () => { const o = nav.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", String(o)); });
+// Sign-in page until there is a session; the app after
+const sessionUi = () => { $("#login").hidden = !!token; $("#app").hidden = !token; $("#signout").hidden = !token; if (!token) void loadDevLogin(); };
+async function loadDevLogin() { // test environments only: the API answers 404 in production
+  try { const r = await fetch("/v1/auth/dev-orgs"); if (!r.ok) return; const { orgs } = await r.json(); if (!orgs?.length) return;
+    $("#devorg").replaceChildren(...orgs.map((o) => Object.assign(document.createElement("option"), { value: o.slug, textContent: o.name }))); $("#devlogin").hidden = false; } catch { /* no test sign-in here */ }
+}
+$("#devgo").addEventListener("click", async () => {
+  try { const r = await api("POST", "/v1/auth/dev-login", { orgSlug: $("#devorg").value, role: $("#devrole").value }); token = r.token; try { sessionStorage.setItem("rm_token", token); } catch { /* optional */ } sessionUi(); void ris?.refresh.overview(); }
+  catch { note(T[lang].loginFailed, true); }
+});
 $("#signout").addEventListener("click", () => { token = ""; try { sessionStorage.removeItem("rm_token"); } catch {} location.hash = ""; location.reload(); });
 $("#save").addEventListener("click", () => { token = $("#token").value.trim(); try { sessionStorage.setItem("rm_token", token); } catch {} $("#token").value = ""; $("#who").textContent = token ? T[lang].ready : ""; sessionUi(); void ris?.refresh.overview(); });
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => {
+  nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false");
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
   void ris?.refresh[tab.dataset.tab]?.();
 });

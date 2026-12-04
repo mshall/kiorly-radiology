@@ -27,8 +27,8 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   const toast = (msg, bad) => { const t = $("#toast"); t.textContent = msg; t.className = bad ? "toast bad" : "toast"; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 5000); };
   const fail = (e) => toast(errText(e), true);
   const can = (p) => !!me?.permissions?.includes(p);
-  const money = (minor) => new Intl.NumberFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { style: "currency", currency: "EGP" }).format(Number(minor) / 100);
-  const when = (iso) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const money = (minor) => new Intl.NumberFormat(getLang() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { style: "currency", currency: "EGP" }).format(Number(minor) / 100);
+  const when = (iso) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
   const state = (s) => tr("st_" + s) === "st_" + s ? s.replace(/_/g, " ").toLowerCase() : tr("st_" + s);
   const tone = (s) => (["COMPLETED", "RELEASED", "SIGNED", "PAID", "CHECKED_IN", "MATCHED", "ACQUIRED", "QC_PASSED"].includes(s) ? "ok" : ["NO_SHOW", "CANCELLED", "TRANSFER_FAILED", "INCOMPLETE", "QC_FAILED", "STUDY_HOLD", "REJECTED"].includes(s) ? "bad" : ["IN_REVIEW", "IN_PROGRESS", "DRAFT", "SCREENING_HOLD", "IDENTITY_HOLD"].includes(s) ? "warn" : "info");
   const tag = (s) => el("span", state(s), `tag ${tone(s)}`);

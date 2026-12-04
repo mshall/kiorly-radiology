@@ -6,7 +6,7 @@ FROM nginxinc/nginx-unprivileged:1.27.5-alpine
 COPY ops/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/public /usr/share/nginx/html/app
 ENV API_UPSTREAM=radiology-api:4600
-ENV WEB_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+ENV WEB_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 # Only the two variables above are substituted; nginx's own $uri, $host and similar are left alone.
 ENV NGINX_ENVSUBST_FILTER="^(API_UPSTREAM|WEB_CSP)$"
 EXPOSE 8080

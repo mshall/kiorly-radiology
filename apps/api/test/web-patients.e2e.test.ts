@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 /** The static Patients workspace (look up, register, Kiorex Passport scan): strict-CSP compatible, EN and AR in step, every data-i key defined. No browser needed. */
 const WEB = new URL("../../web/public/", import.meta.url);
 // js = app.js plus ux.js, which carries the shared EN/AR strings (UX audit)
-const html = readFileSync(new URL("index.html", WEB), "utf8"), js = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8");
+const html = readFileSync(new URL("index.html", WEB), "utf8"), js = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8") + "\n" + readFileSync(new URL("kiorly-ui.css", WEB), "utf8");
 const keysOf = (src: string, lang: "en" | "ar") => {
   const out = new Set<string>();
   for (const m of src.matchAll(new RegExp(`(?:${lang}:\\s*\\{|Object\\.assign\\(T\\.${lang},\\s*\\{)([\\s\\S]*?)\\}\\)?[,;]?\\s*(?:\\n|$)`, "g"))) for (const k of m[1]!.matchAll(/([A-Za-z_][A-Za-z0-9_]*):\s*"/g)) out.add(k[1]!);
@@ -31,6 +31,6 @@ test("accessibility structure: labelled controls, live regions, keyboard-operabl
   const patients = html.slice(html.indexOf('id="patients"'), html.indexOf('id="tech"'));
   assert.ok(/role="status"/.test(patients) && /aria-live="polite"/.test(patients));
   for (const m of patients.matchAll(/<input[^>]*name="(\w+)"/g)) assert.ok(new RegExp(`<label[^>]*>[\\s\\S]*?name="${m[1]}"`).test(patients), `label for ${m[1]}`);
-  assert.ok(/<video[^>]*aria-label=/.test(patients)); assert.ok(/prefers-color-scheme:dark/.test(css)); assert.ok(/min-height:44px/.test(css));
+  assert.ok(/<video[^>]*aria-label=/.test(patients)); assert.ok(/:root\[data-theme="dark"\]/.test(css) && !/prefers-color-scheme/.test(css)); assert.ok(/@media \(pointer: coarse\)[\s\S]*min-block-size: 44px/.test(css)); // 4 Dec 2026: light by default, dark by choice; 44px on touch
   assert.ok(/documentElement\.dir = lang === "ar" \? "rtl" : "ltr"/.test(js));
 });
