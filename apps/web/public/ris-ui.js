@@ -45,7 +45,10 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
 
   // ---------------- Overview ----------------
   async function overview() {
-    const status = $("#ovstatus"), cards = $("#ovcards"), attn = $("#ovattn"); status.textContent = ""; cards.replaceChildren(); attn.replaceChildren();
+    // two refreshes can overlap (start-up and tab selection): each builds its own cards and attention list and only the latest one is shown
+    const run = (overview.run = (overview.run ?? 0) + 1);
+    const status = $("#ovstatus"), cardsEl = $("#ovcards"), attnEl = $("#ovattn"); status.textContent = "";
+    const cards = document.createDocumentFragment(), attn = document.createElement("ul");
     if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
     const from = $("#ovfrom").value || ymd(new Date(Date.now() - 6 * 864e5)), to = $("#ovto").value || ymd(new Date()); $("#ovfrom").value = from; $("#ovto").value = to;
     const card = (label, value, alert) => { const c = el("div", undefined, alert ? "kpi alert" : "kpi"); c.append(el("b", String(value)), el("span", label)); cards.append(c); };
@@ -61,8 +64,10 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       for (const c of open) { const li = el("li", undefined, "cand"); li.append(el("span", tr("critical"), "tag bad"), el("span", c.accession, "mono"), el("span", c.description)); if (c.manual_fallback) li.append(el("span", tr("critPhone"), "tag bad")); const go = el("button", tr("openCritical"), "ghost go"); go.type = "button"; go.addEventListener("click", () => document.querySelector("[data-tab=critical]").click()); li.append(go); attn.append(li); }
       if (can("radiology.sign")) { const q = await api("GET", "/v1/reviews/queue"); card(tr("kReview"), q.length); }
       if (!attn.children.length) attn.append(el("li", tr("emptyOverview"), "hint"));
+      if (run !== overview.run) return;
+      cardsEl.replaceChildren(cards); attnEl.replaceChildren(...attn.childNodes);
       status.textContent = `${from} - ${to}`;
-    } catch (e) { status.textContent = errText(e); }
+    } catch (e) { if (run === overview.run) status.textContent = errText(e); }
   }
   $("#ovrefresh").addEventListener("click", overview);
 

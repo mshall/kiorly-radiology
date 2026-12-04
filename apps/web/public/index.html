@@ -4,19 +4,37 @@
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#4338ca">
+<meta name="theme-color" content="#3730A3">
 <script src="theme.js"></script>
 <title>Kiorly Radiology</title>
-<link rel="icon" href="logo.svg" type="image/svg+xml">
-<link rel="preload" href="fonts/plus-jakarta-sans-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="brand/radiology/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="brand/radiology/favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="apple-touch-icon" href="brand/radiology/apple-touch-icon.png">
+<link rel="preload" href="brand/fonts/Jost_500Medium.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="kiorly-ui.css">
 <link rel="stylesheet" href="app.css">
 </head>
-<body>
+<body data-product="radiology">
 <a class="skip" href="#content" data-i="skip">Skip to content</a>
-<div id="login" class="login" hidden>
+<div id="login" class="login kui-login" hidden>
+  <aside class="kui-pane" aria-labelledby="bp-h">
+    <span class="kui-lockup kui-pane-lockup"><img class="lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="48"><img class="lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="48"></span>
+    <div class="kui-pane-inner">
+      <h2 id="bp-h" class="kui-pane-head" data-i="paneHead">Your imaging centre, in one place</h2>
+      <p class="kui-pane-sub" data-i="paneSub">Bookings, worklists, reporting and billing, connected to your PACS and to Kiorex.</p>
+      <ul class="kui-hl">
+        <li><span class="kui-hico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5"/></svg></span><span class="kui-htxt"><strong data-i="hl1">Worklists and reporting</strong><span data-i="hl1d">Technician and radiologist worklists, structured reports, sign-off.</span></span></li>
+        <li><span class="kui-hico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="4.5" width="18" height="16" rx="2"/><path d="M3 9.5h18M8 3v3M16 3v3"/></svg></span><span class="kui-htxt"><strong data-i="hl2">Bookings and reception</strong><span data-i="hl2d">Online booking, queue and self check-in.</span></span></li>
+        <li><span class="kui-hico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg></span><span class="kui-htxt"><strong data-i="hl3">Billing and insurance</strong><span data-i="hl3d">Invoices, claims and reconciliation.</span></span></li>
+      </ul>
+      <p class="kui-pane-trust"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span data-i="paneTrust">Secure sign-in with Kiorex Passport</span></p>
+    </div>
+    <svg class="kui-pane-pulse" viewBox="0 0 640 120" preserveAspectRatio="none" aria-hidden="true"><path pathLength="1" d="M0 84H210l18-2 14-44 18 84 18-66 14 28H640"/></svg>
+    <p class="kui-pane-by" data-i="byKiorexCaps">By Kiorex</p>
+  </aside>
+  <div class="kui-login-main">
   <section class="login-card" aria-labelledby="login-h">
-    <div class="brand"><img src="logo.svg" alt="" width="32" height="32"><span class="brand-text"><b>Kiorly</b> <span data-i="brandProduct">Radiology</span><small data-i="byKiorex">by Kiorex</small></span></div>
+    <span class="kui-lockup kui-card-lockup"><img class="lk-c lk-en" src="brand/radiology-lockup.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/radiology-lockup-ar.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="40"><span class="sr" data-i="productName">Kiorly Radiology by Kiorex</span></span>
     <h1 id="login-h" data-i="loginTitle">Sign in to Kiorly Radiology</h1>
     <p class="lead" data-i="loginLead">Bookings, worklists, reporting and billing for your imaging centre, in one place.</p>
     <button type="button" id="ppbtn" class="btn primary block" disabled aria-describedby="ppnote" data-i="loginPassport">Sign in with Kiorex Passport</button>
@@ -56,11 +74,12 @@
     </details>
   </section>
   <div class="login-foot"><span>© Kiorex</span><div class="row"><button type="button" class="btn ghost sm" id="logintheme" data-i="theme">Theme</button><button type="button" class="btn ghost sm" id="loginlang" lang="ar">العربية</button></div></div>
+  </div>
 </div>
 <div id="app" class="shell" hidden>
 <header class="top">
   <button class="icon-btn menu-btn" id="menubtn" type="button" aria-expanded="false" aria-controls="sidenav" data-ia="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand" href="#"><img src="logo.svg" alt="" width="32" height="32"><span class="brand-text"><b>Kiorly</b> <span data-i="brandProduct">Radiology</span><small data-i="byKiorex">by Kiorex</small></span></a>
+  <a class="brand kui-lockup" href="#"><img class="lk-c lk-en" src="brand/radiology-lockup.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/radiology-lockup-ar.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="40"><span class="sr" data-i="productName">Kiorly Radiology by Kiorex</span></a>
   <span class="spacer"></span>
   <span id="orgchip" class="chip" hidden></span>
   <span id="whochip" class="chip" role="status"></span>

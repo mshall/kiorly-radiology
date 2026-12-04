@@ -8,7 +8,7 @@ const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url);
 
 test("the KVF pack ships the shared design system files (kiorly-dental serves them from the package)", () => {
   const pack = readFileSync(new URL("../scripts/pack-kvf.ts", import.meta.url), "utf8");
-  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js", "fonts"]) { assert.ok(pack.includes(`"${f}"`), `${f} is packed`); assert.ok(existsSync(rad(f)), f); }
+  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js", "fonts", "brand"]) { assert.ok(pack.includes(`"${f}"`), `${f} is packed`); assert.ok(existsSync(rad(f)), f); }
 });
 
 test("light theme by default: the pages start light, theme.js applies dark only when it was chosen, no CSS follows the operating system", () => {
@@ -31,8 +31,11 @@ test("the dark theme is a neutral grey, not blue", () => {
 });
 
 test("brand fonts are served locally with their licence", () => {
-  for (const u of [rad]) for (const f of ["plus-jakarta-sans-400", "plus-jakarta-sans-600", "ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
-  for (const u of [rad]) assert.ok(existsSync(u("fonts/OFL.txt")));
+  // Kiorly type (_brand, founder 28 Nov 2026): Jost + IBM Plex Sans Arabic; Plus Jakarta Sans is the Kiorex face and is not shipped here
+  for (const u of [rad]) for (const f of ["ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
+  for (const u of [rad]) for (const f of ["Jost_400Regular", "Jost_500Medium", "Jost_600SemiBold"]) assert.ok(existsSync(u(`brand/fonts/${f}.ttf`)), f);
+  for (const u of [rad]) { assert.ok(existsSync(u("fonts/OFL.txt"))); assert.ok(existsSync(u("brand/fonts/OFL.txt"))); }
+  assert.match(readFileSync(rad("kiorly-ui.css"), "utf8"), /--font: "Jost", "IBM Plex Sans Arabic"/); assert.doesNotMatch(readFileSync(rad("kiorly-ui.css"), "utf8"), /Plus Jakarta/);
 });
 
 test("Passport sign-in in the browser: PKCE S256 with state and nonce; the code is only handed to the product API, never exchanged in the page", () => {

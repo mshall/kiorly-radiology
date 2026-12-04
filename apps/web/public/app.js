@@ -1282,6 +1282,9 @@ Object.assign(T.en, {
   subAutoOffTitle: "Turn automatic renewal off?", subAutoOffBody: "At the end of the period the centre moves to the free Lite plan. Your data is kept.", subAutoOffOk: "Turn off",
   subActivated: "Plan activated. The first charge is at the end of the period.", subNeedsPayment: "Add a payment method before the period ends.", perMONTHLY: "per month", perANNUAL: "per year",
   plan_LITE: "Lite (free)", plan_RADIOLOGY_PRO: "Radiology Pro", st_ACTIVE: "Active", st_PAST_DUE: "Payment overdue", st_SUSPENDED: "Suspended",
+  paneHead: "Your imaging centre, in one place", paneSub: "Bookings, worklists, reporting and billing, connected to your PACS and to Kiorex.",
+  hl1: "Worklists and reporting", hl1d: "Technician and radiologist worklists, structured reports, sign-off.", hl2: "Bookings and reception", hl2d: "Online booking, queue and self check-in.",
+  hl3: "Billing and insurance", hl3d: "Invoices, claims and reconciliation.", paneTrust: "Secure sign-in with Kiorex Passport", byKiorexCaps: "By Kiorex", productName: "Kiorly Radiology by Kiorex",
   e_NO_ACTIVE_PRICE: "This plan has no price in your market yet. Kiorly will confirm it.", e_PLAN_REQUIRED: "Choose a paid plan.", e_ALREADY_PAID: "The centre is already on a paid plan.", e_PAN_NOT_ACCEPTED: "Card numbers are never entered here.",
 });
 Object.assign(T.ar, {
@@ -1294,6 +1297,9 @@ Object.assign(T.ar, {
   subAutoOffTitle: "إيقاف التجديد التلقائي؟", subAutoOffBody: "في نهاية المدة ينتقل المركز إلى باقة لايت المجانية. تبقى بياناتك محفوظة.", subAutoOffOk: "إيقاف",
   subActivated: "تم تفعيل الباقة. أول خصم في نهاية المدة.", subNeedsPayment: "أضف وسيلة دفع قبل نهاية المدة.", perMONTHLY: "شهريًا", perANNUAL: "سنويًا",
   plan_LITE: "لايت (مجانية)", plan_RADIOLOGY_PRO: "راديولوجي برو", st_ACTIVE: "نشط", st_PAST_DUE: "الدفع متأخر", st_SUSPENDED: "موقوف",
+  paneHead: "مركز الأشعة كله في مكان واحد", paneSub: "الحجوزات وقوائم العمل والتقارير والفواتير، متصلة بنظام PACS الخاص بك وبكيوركس.",
+  hl1: "قوائم العمل والتقارير", hl1d: "قوائم عمل الفني وأخصائي الأشعة، تقارير منظمة، واعتماد.", hl2: "الحجوزات والاستقبال", hl2d: "حجز عبر الإنترنت، وطابور، وتسجيل حضور ذاتي.",
+  hl3: "الفواتير والتأمين", hl3d: "الفواتير والمطالبات والتسويات.", paneTrust: "تسجيل دخول آمن بكيوركس باسبورت", byKiorexCaps: "من كيوريكس", productName: "كيورلي راديولوجي من كيوريكس",
   e_NO_ACTIVE_PRICE: "لا يوجد سعر لهذه الباقة في سوقك بعد. ستؤكده كيورلي.", e_PLAN_REQUIRED: "اختر باقة مدفوعة.", e_ALREADY_PAID: "المركز على باقة مدفوعة بالفعل.", e_PAN_NOT_ACCEPTED: "لا تُدخل أرقام البطاقات هنا أبدًا.",
 });
 /** Hides every section whose feature is off for this centre (GA: base modules are on unless the centre switched them off; gated ones stay hidden). */
