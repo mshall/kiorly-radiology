@@ -32,3 +32,4 @@ export * from "./queue.ts";
 export * from "./staff-access.ts";
 export * from "./audit-chain-store.ts";
 export * from "./outbox-emit.ts";
+export * from "./vertical-api.ts";

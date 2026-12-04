@@ -22,6 +22,7 @@ import { credentialsApi } from "./credentials.ts";
 import { followupsApi } from "./followups.ts";
 import { priorsApi } from "./priors.ts";
 import { holdsApi } from "./holds.ts";
+import { verticalApi } from "./vertical.ts";
 import { analyticsApi } from "./analytics.ts";
 import { formsApi } from "./forms.ts";
 import { dataProtectionApi } from "./data-protection.ts";
@@ -56,9 +57,13 @@ export function buildApp(d0: Deps) {
   const partner = partnerApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, createBooking: clinical.createBooking, bookingEvent: bookingEvent as never, acceptReferralIntake: inbox.acceptReferralIntake as never, deliverInbound: inbox.deliverInbound as never, patientReport: (p, id) => ris.patientReport(p, id) as never }, d.partnerVerify ?? passportVerifier(d.partnerTrust ?? null));
   const mobile = mobileApi(d.db, d.now);
   const mobileFacade = { mobileBootstrap: mobile.bootstrap, mobileDevOrgs: mobile.devOrgs, mobileDevLogin: (orgId: string, role: string) => mobile.devLogin(orgId, role, (pr) => d.tokens.sign(pr, 8 * 3600)) };
-  return { ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
+  const forms = formsApi(d); const ins = insuranceApi(d);
+  // contracts 1.57.0 /vertical/v1 (KVF router): Kiorex's patient-side reads and holds, forms and insurance status
+  const vertical = verticalApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, getBookingHold: holds.getBookingHold as never, createBooking: clinical.createBooking as never,
+    bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never });
+  return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queueApi(d), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
-    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d), ...holds, ...analyticsApi(d), ...formsApi(d), ...dataProtectionApi(d), ...insuranceApi(d), ...inventoryApi(d),
+    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d), ...holds, ...analyticsApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }
 export type App = ReturnType<typeof buildApp>;

@@ -338,6 +338,12 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
       const url = new URL(req.url ?? "/", "http://x");
       if (req.method === "GET" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) return await serveStatic(url.pathname, res);
       if (opts.identityEnabled === false && url.pathname.startsWith("/v1/patients/identity/")) return send(res, 503, { error: "IDENTITY_NOT_CONFIGURED", message: "patient identity is switched off until RM_IDENTITY_KEY is configured" });
+      if (url.pathname.startsWith("/vertical/v1/")) { // contracts 1.57.0: signed over the raw bytes, answered in the contract's own error shape
+        counted = true; const chunks: Buffer[] = []; let size = 0;
+        for await (const ch of req) { size += (ch as Buffer).length; if (size > 2 * 1024 * 1024) return send(res, 413, { code: "TOO_LARGE", message: "body too large" }); chunks.push(ch as Buffer); }
+        const out = await app.verticalRequest({ method: req.method ?? "GET", path: url.pathname.slice("/vertical/v1".length), query: url.searchParams, headers: req.headers, rawBody: Buffer.concat(chunks).toString() });
+        bump(`${Math.floor(out.status / 100)}xx`); return send(res, out.status, out.body);
+      }
       const route = routes.find((r) => r.method === req.method && r.re.test(url.pathname));
       if (!route) return send(res, 404, { error: "NOT_FOUND" });
       counted = !/^\/(healthz|readyz|metrics)$/.test(url.pathname); // probes and scrapes are not user traffic

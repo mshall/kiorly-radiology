@@ -52,7 +52,7 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
   // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },

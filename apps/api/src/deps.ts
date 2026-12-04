@@ -28,6 +28,8 @@ export interface Deps {
   commsMode?: (orgId: string) => Promise<"off" | "shadow" | "primary">;
   /** HMAC key for the National ID blind index (RM_IDENTITY_KEY, 16+ characters). Optional: without it a National ID is refused with NATIONAL_ID_NOT_CONFIGURED. */
   identityKey?: string;
+  /** contracts 1.57.0 /vertical/v1: the Kiorex clients allowed to call (client key and HMAC secret by value from a secret reference). Empty = every call answers 401. */
+  verticalClients?: import("./vertical.ts").VerticalClient[];
   /** S17: the TrueType font for shaped PDFs (RM_PDF_FONT_PATH, parsed by the engine). Absent = Latin-only PDF plus the printable HTML. */
   pdfFont?: import("@kiorex/engines").pdfDocument.Font;
   /** Kiorex Passport scan (provider side). Absent = the in-process mock (KIOREX_PASSPORT_MODE=mock is the default). `conn` returns the registered RADIOLOGY partner credentials for real mode. */

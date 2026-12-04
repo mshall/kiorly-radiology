@@ -1,0 +1,49 @@
+// contracts 1.57.0 /vertical/v1 served by Radiology through the KVF router, over HTTP with the real marketplace HMAC: providers, services, slots, a hold
+// confirmed into a booking, forms due and a form submitted from the app; unknown clients, replays and unreachable centres refused; unserved routes say so.
+import test, { before, after } from "node:test";
+import assert from "node:assert/strict";
+import type { AddressInfo } from "node:net";
+import { signKiorlyRequest } from "@kiorex/contracts";
+import { buildSite, createWorld, who } from "./helpers.ts";
+import type { World, Site } from "./helpers.ts";
+import { buildServer } from "../src/http.ts";
+
+const KEY = "kx_rad_vertical", SECRET = "vertical-secret-0123456789abcdef";
+let w: World; let S: Site; let T: Site; let base = ""; let srv: ReturnType<typeof buildServer>;
+before(async () => {
+  w = await createWorld(() => ({ verticalClients: [{ clientKey: KEY, secret: SECRET }] }) as never);
+  S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "vx" }); T = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "vy" });
+  await w.app.setConfig(who.kiorly(S.orgId), "walk_in_modalities", ["US"], "ultrasound self-booking");
+  srv = buildServer(w.app, w.tokens); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r())); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
+});
+after(async () => { srv?.close(); await w?.close(); });
+async function call(method: string, path: string, o: { body?: unknown; org?: string; key?: string; secret?: string; reuse?: Record<string, string> } = {}) {
+  const raw = o.body === undefined ? undefined : JSON.stringify(o.body);
+  const sig = o.reuse ?? signKiorlyRequest({ clientKey: o.key ?? KEY, clientSecret: o.secret ?? SECRET, method, path: `/vertical/v1${path.split("?")[0]}`, ...(raw ? { body: raw } : {}) }).headers;
+  const r = await fetch(`${base}/vertical/v1${path}`, { method, headers: { "content-type": "application/json", ...sig, ...(o.org ? { "X-Kiorly-Org-Ref": o.org } : {}) }, ...(raw ? { body: raw } : {}) });
+  return { status: r.status, body: await r.json() as any, headers: sig };
+}
+
+test("providers, services and slots for a connected centre; unknown client, replayed nonce and an unconnected centre are refused", async () => {
+  const pr = await call("GET", "/providers?product=RADIOLOGY"); assert.equal(pr.status, 200); assert.ok(pr.body.items.some((p: any) => p.orgRef === S.orgId)); assert.ok(!pr.body.items.some((p: any) => p.orgRef === T.orgId));
+  assert.equal((await call("GET", "/providers", { key: "stranger", secret: "nope" })).status, 401);
+  const once = await call("GET", "/providers"); assert.equal((await call("GET", "/providers", { reuse: once.headers })).status, 401, "a replayed nonce is refused");
+  const sv = await call("GET", "/services", { org: S.orgId }); assert.equal(sv.status, 200);
+  const us = sv.body.items.find((x: any) => x.serviceRef === S.usService); assert.equal(us.selfBookable, true); assert.equal(sv.body.items.find((x: any) => x.serviceRef === S.ctService).selfBookable, false, "CT needs a referral");
+  assert.equal((await call("GET", "/services", { org: T.orgId })).status, 403);
+  const sl = await call("GET", `/slots?serviceRef=${S.usService}&from=2027-01-12T06:00:00Z&to=2027-01-12T09:00:00Z`, { org: S.orgId }); assert.equal(sl.status, 200); assert.ok(sl.body.items.length > 0);
+});
+
+test("a hold from the app confirmed into a booking; forms due listed and filled from the app; plans are not Radiology's", async () => {
+  const at = "2027-01-12T07:00:00.000Z";
+  const h = await call("POST", "/holds", { org: S.orgId, body: { holdRef: "kx-hold-1", product: "RADIOLOGY", orgRef: S.orgId, serviceRef: S.usService, startsAt: at, endsAt: "2027-01-12T07:30:00.000Z", channel: "KIOREX_APP", patientRef: S.patientKey } });
+  assert.equal(h.status, 201, JSON.stringify(h.body)); assert.equal(h.body.status, "HELD");
+  const c = await call("POST", `/holds/${h.body.holdId}/confirm`, { org: S.orgId, body: {} }); assert.equal(c.status, 200, JSON.stringify(c.body)); assert.equal(c.body.status, "CONFIRMED"); assert.ok(c.body.bookingRef);
+  await w.app.saveFormDraft(who.admin(S.orgId), { templateRef: "us-prep", kind: "QUESTIONNAIRE", title: { en: "Before your ultrasound", ar: "قبل الأشعة التلفزيونية" }, fields: [{ id: "fasted", kind: "YES_NO", label: { en: "Have you fasted?", ar: "هل أنت صائم؟" }, required: true }] });
+  await w.app.publishForm(who.admin(S.orgId), "us-prep", {});
+  const due = await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId }); assert.equal(due.status, 200); const f = due.body.items.find((x: any) => x.templateRef === "us-prep");
+  assert.equal(f.reason, "BEFORE_VISIT"); assert.ok(f.dueBy, "due before the booked visit");
+  const sub = await call("POST", "/forms/templates/us-prep/submissions", { org: S.orgId, body: { patientRef: S.patientKey, answers: { fasted: true } } }); assert.equal(sub.status, 201, JSON.stringify(sub.body)); assert.match(sub.body.answersSha256, /^[a-f0-9]{64}$/);
+  assert.ok(!(await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId })).body.items.some((x: any) => x.templateRef === "us-prep"), "filled: no longer due");
+  const pl = await call("GET", `/patients/${S.patientKey}/plans`, { org: S.orgId }); assert.equal(pl.status, 404); assert.equal(pl.body.code, "ROUTE_NOT_SERVED");
+});
