@@ -63,6 +63,7 @@ export function reconciliationApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       await c.query("select pg_advisory_xact_lock(hashtext($1))", [`recon:${p.orgId}`]);
       const ledger = await ledgerSide(c, p.orgId, from, to, true), lines = await lineSide(c, p.orgId, from, to, true);
+      await d.reconBarrier?.(); // tests only: hold every parallel run here so they would all read the same unmatched set (the lock above makes them take turns)
       const r = reconcile.reconcile(ledger, lines, tol); const runId = randomUUID(); let recorded = 0;
       for (const m of r.matches) {
         const a = ledger.find((x) => x.id === m.ledgerId)!, b = lines.find((x) => x.id === m.lineId)!;

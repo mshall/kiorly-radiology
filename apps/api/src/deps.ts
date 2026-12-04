@@ -24,6 +24,8 @@ export interface Deps {
   billingMode?: () => string | undefined; chargeSavedMethod?: import("@kiorly/commerce-kernel").KiorlyPayChargeSavedMethod | null; saasOrgId?: string; subscriptionPolicyJson?: string; billing?: import("@kiorly/commerce-kernel").BillingChargePort;
   /** E20 Playbook feed (contracts 1.70.0 RAD_LOINC_PLAYBOOK): the platform origin and this product's credential (reference-sync feedConn); absent = not configured. Tests inject the fetch. */
   referenceFeed?: import("./reference-sync.ts").FeedConn | null; referenceFetch?: typeof fetch;
+  /** Tests only: awaited by a reconciliation run after it has read both sides and before it records matches (a barrier that proves the concurrency guard). */
+  reconBarrier?: () => Promise<void>;
   /** G-XP-01: the Passport the partner API trusts (issuer, audience, JWKS URL, allow-listed clients). Absent = every partner call answers 503 PARTNER_API_NOT_CONFIGURED. */
   partnerTrust?: import("./passport-token.ts").PassportTrust | null;
   /** Tests only: an injected verifier (the real one is built from partnerTrust). */
