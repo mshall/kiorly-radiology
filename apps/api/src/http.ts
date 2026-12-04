@@ -182,6 +182,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/equipment/:id/maintenance", ({ p, params, body }) => app.recordEquipmentMaintenance(p, params[0]!, body ?? {}));
   add("POST", "/v1/equipment/:id/downtime", ({ p, params, body }) => app.openEquipmentDowntime(p, params[0]!, body ?? {}));
   add("POST", "/v1/equipment/downtime/:id/close", ({ p, params }) => app.closeEquipmentDowntime(p, params[0]!));
+  // R06 outside imaging import
+  add("POST", "/v1/outside-imports", ({ p, body }) => app.startOutsideImport(p, body ?? {}));
+  add("POST", "/v1/outside-imports/:id/instances", ({ p, params, body }) => app.addOutsideInstances(p, params[0]!, body ?? {}));
+  add("POST", "/v1/outside-imports/:id/finish", ({ p, params, body }) => app.finishOutsideImport(p, params[0]!, body ?? {}));
+  add("GET", "/v1/patients/:key/outside-studies", ({ p, params }) => app.patientOutsideStudies(p, params[0]!));
   add("GET", "/v1/me/reports/list", ({ p }) => app.patientReportList(p));
   add("GET", "/v1/me/reports/:id", ({ p, params }) => app.patientReport(p, params[0]!));
   add("GET", "/v1/me/reports/:id/document", async ({ p, params }) => { const o = await app.patientDocument(p, params[0]!); return new RawResponse(200, { "content-type": o.contentType, "content-security-policy": DOC_CSP }, o.body); });

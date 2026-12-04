@@ -25,7 +25,9 @@ export function priorsApi(d: Deps) {
       const ranked = rankPriors({ examId, modality: cur.modality as ModalityId, procedureCode: cur.code, performedAt: new Date(cur.created_at).toISOString() },
         rows.map((r) => ({ examId: r.id, modality: r.modality as ModalityId, procedureCode: r.code, performedAt: new Date(r.created_at).toISOString(), hasReport: !!r.report_state })), { includeOther: !!o.includeOther });
       const byId = new Map(rows.map((r) => [r.id as string, r]));
-      return { examId, priors: ranked.map((x) => { const r = byId.get(x.examId)!; return { ...x, accession: r.accession, studies: r.studies, ...(r.report_state ? { reportId: r.report_id, reportState: r.report_state, signedAt: r.signed_at, impression: r.impression } : {}) }; }) };
+      const outside = (await c.query("select id, accession, modality, study_date, origin_institution, description, study_instance_uid, instance_count from outside_studies where org_id=$1 and patient_key=$2 and state='IMPORTED' order by (modality=$3) desc, study_date desc nulls last limit 50", [p.orgId, cur.patient_key, cur.modality])).rows
+        .map((r) => ({ source: "OUTSIDE" as const, importId: r.id, accession: r.accession, modality: r.modality, studyDate: r.study_date ? new Date(r.study_date).toLocaleDateString("en-CA") : null, originInstitution: r.origin_institution, description: r.description, studyInstanceUid: r.study_instance_uid, instances: r.instance_count }));
+      return { examId, outside, priors: ranked.map((x) => { const r = byId.get(x.examId)!; return { ...x, accession: r.accession, studies: r.studies, ...(r.report_state ? { reportId: r.report_id, reportState: r.report_state, signedAt: r.signed_at, impression: r.impression } : {}) }; }) };
     });
   }
   return { examPriors };

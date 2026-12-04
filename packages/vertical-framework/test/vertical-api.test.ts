@@ -9,7 +9,7 @@ import type { VerticalPorts, VerticalRequest } from "../src/index.ts";
 
 const contracts = createRequire(import.meta.url)("@kiorex/contracts") as { signKiorlyRequest(i: Record<string, unknown>): { headers: Record<string, string> }; verifyKiorlyRequest(i: Record<string, unknown>): { ok: boolean } };
 const SECRET = "vertical-test-secret-0123456789";
-const off = new Set<string>(); const holds: string[] = [];
+const off = new Set<string>(); const holds: string[] = []; const answered = new Map<string, string>();
 const ports: VerticalPorts = {
   product: "RADIOLOGY",
   async authenticate(r) { if (!contracts.verifyKiorlyRequest({ headers: r.headers, method: r.method, path: `/vertical/v1${r.path}`, body: r.rawBody || undefined, secret: SECRET }).ok) throw new Error("bad"); return { clientKey: "kx_radiology" }; },
@@ -21,6 +21,7 @@ const ports: VerticalPorts = {
   async formsDue() { return [{ templateRef: "mri-safety", version: 2, kind: "QUESTIONNAIRE", title: "MRI safety", reason: "BEFORE_VISIT" }]; },
   async createHold(_o, h) { holds.push(h.holdRef); return { holdId: "hold_1", status: "HELD", expiresAt: "2027-01-10T08:10:00.000Z" }; },
   async confirmHold() { const e = new Error("the hold ran out") as Error & { code: string }; e.code = "HOLD_EXPIRED"; throw e; },
+  async recordSurveyResponse(_o, ref, r) { if (answered.has(ref)) { if (answered.get(ref) === r.responseId) return { recorded: true, replayed: true }; const e = new Error("answered") as Error & { code: string }; e.code = "ALREADY_ANSWERED"; throw e; } answered.set(ref, r.responseId); return { recorded: true, replayed: false }; },
 };
 function req(method: string, path: string, o: { body?: unknown; org?: string; query?: string; sign?: boolean } = {}): VerticalRequest {
   const rawBody = o.body === undefined ? "" : JSON.stringify(o.body);
@@ -56,4 +57,15 @@ test("forms due, holds (1.56.0 routes may name the organisation in the body), do
   const n = await handleVerticalRequest(req("GET", "/patients/pk_1/plans", { org: "org_a" }), ports); assert.equal(n.status, 404); assert.equal((n.body as { code: string }).code, "ROUTE_NOT_SERVED");
   assert.equal((await handleVerticalRequest(req("GET", "/nowhere"), ports)).status, 404);
   assert.equal((await handleVerticalRequest({ ...req("POST", "/holds", { org: "org_a" }), rawBody: "[1]" }, ports)).status, 401, "a body that was not signed never reaches the router");
+});
+
+test("1.63.0 survey answers: organisation header and feedback flag, strict body, one answer per survey (same responseId replays, another is 409)", async () => {
+  const body = { responseId: "resp-0001", nps: 9, comment: "kind staff", answeredAt: "2027-01-12T10:00:00.000Z" };
+  assert.equal((await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body }), ports)).status, 400, "header required");
+  off.add("org_a:radiology.feedback"); const o = await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body, org: "org_a" }), ports); off.delete("org_a:radiology.feedback");
+  assert.equal(o.status, 403); assert.equal((o.body as { key: string }).key, "radiology.feedback");
+  for (const b of [{ ...body, nps: 11 }, { ...body, responseId: "short" }, { ...body, extra: 1 }, { ...body, answeredAt: "yesterday" }]) assert.equal((await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body: b, org: "org_a" }), ports)).status, 400);
+  const ok = await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body, org: "org_a" }), ports); assert.equal(ok.status, 200); assert.deepEqual(ok.body, { recorded: true, replayed: false });
+  assert.deepEqual((await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body, org: "org_a" }), ports)).body, { recorded: true, replayed: true });
+  const other = await handleVerticalRequest(req("POST", "/surveys/sv_1/responses", { body: { ...body, responseId: "resp-0002" }, org: "org_a" }), ports); assert.equal(other.status, 409); assert.equal((other.body as { code: string }).code, "ALREADY_ANSWERED");
 });

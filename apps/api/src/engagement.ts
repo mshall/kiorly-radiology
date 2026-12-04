@@ -1,6 +1,6 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { feedback, followupReminders } from "@kiorex/engines";
-import { templateKeyFor } from "@kiorex/contracts";
+import { signSurveyToken, templateKeyFor } from "@kiorex/contracts";
 import { DomainError as VfError, answerOffer, candidatesFor, lapsedOffers, makeOffers } from "@kiorly/vertical-framework";
 import type { SlotOffer, WaitlistEntry, WaitPriority } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
@@ -247,16 +247,24 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       const consent = (await consentOf(c, r.org_id, [r.patient_key])).has(r.patient_key);
       const plan = feedback.planInvitation({ orgRef: r.org_id, visitRef: r.id, subjectRef: r.patient_key, visitEndedAt: iso(r.ends_at) ?? now, delayHours: INVITE_DELAY_HOURS, consent, optedOut: false, templateKey: templateKeyFor("kiorly-radiology", "REVIEW_INVITATION") ?? "radiology.review_invitation", channels: ["PUSH"] });
       if (!plan) return;
-      const x2 = await queue(c, r.org_id, `review:${r.id}`, r.patient_key, "radiology_review_invitation", { bookingId: r.id }); queued += x2.rowCount ?? 0;
+      // contracts 1.63.0: with the Kiorex webhook key configured, the invitation links to the shared Kiorex survey page (sv1 token, opaque survey reference)
+      let surveyToken: string | undefined;
+      if (d.surveySigner && d.surveySigner.secret.length >= 16) {
+        const ref = (await c.query("select survey_ref, expires_at from survey_invitations where org_id=$1 and booking_id=$2", [r.org_id, r.id])).rows[0]
+          ?? (await c.query("insert into survey_invitations(org_id,survey_ref,booking_id,patient_key,expires_at,created_at) values($1,$2,$3,$4,$5,$6) returning survey_ref, expires_at", [r.org_id, `sv_${randomBytes(12).toString("base64url")}`, r.id, r.patient_key, new Date(Date.parse(now) + 14 * 86_400_000).toISOString(), now])).rows[0];
+        const name = String((await c.query("select name from organizations where id=$1", [r.org_id])).rows[0]?.name ?? "").trim().slice(0, 60) || "Radiology";
+        try { surveyToken = signSurveyToken(d.surveySigner.secret, { product: "RADIOLOGY", clientKey: d.surveySigner.clientKey, orgRef: r.org_id, orgName: name, surveyRef: ref.survey_ref, expiresAt: new Date(ref.expires_at) }); } catch { surveyToken = undefined; }
+      }
+      const x2 = await queue(c, r.org_id, `review:${r.id}`, r.patient_key, "radiology_review_invitation", { bookingId: r.id, ...(surveyToken ? { surveyToken } : {}) }); queued += x2.rowCount ?? 0;
     });
     return { queued };
   }
-  async function recordFeedback(c: Tx, orgId: string, by: string, bookingId: string, patientKey: string, answers: unknown, channel: "PATIENT_APP" | "STAFF") {
+  async function recordFeedback(c: Tx, orgId: string, by: string, bookingId: string, patientKey: string, answers: unknown, channel: "PATIENT_APP" | "STAFF", fixedId?: string) {
     if (!answers || typeof answers !== "object" || Array.isArray(answers)) throw bad("answers must be an object");
     const b = (await c.query("select id, patient_key, state from bookings where id=$1", [bookingId])).rows[0];
     if (!b || b.patient_key !== patientKey) throw new DomainError("NOT_FOUND", "visit");
     if (b.state !== "COMPLETED") throw new DomainError("INVALID_TRANSITION", "feedback is for a completed visit");
-    const id = randomUUID(); const now = d.now(); const s = survey(orgId);
+    const id = fixedId ?? randomUUID(); const now = d.now(); const s = survey(orgId);
     const r: feedback.SurveyResponse = { responseId: id, surveyId: s.surveyId, surveyVersion: s.version, orgRef: orgId, visitRef: bookingId, subjectRef: patientKey, answers: answers as feedback.SurveyResponse["answers"], submittedAt: now };
     const issues = feedback.validateResponse(s, r); if (issues.length) throw new DomainError("FEEDBACK_INVALID", issues.join("; "));
     const low = feedback.isLowScore(s, r);
@@ -310,6 +318,17 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       return complaintView({ ...r, state: moved.state, resolve_due_at: moved.resolveDueAt, history: moved.history, reopen_count: moved.reopenCount }, now);
     });
   }
-  return { setMessagingConsent, myMessagingConsent, addToWaitlist, listWaitlist, removeFromWaitlist, offerSlot, offerFreedSlot, answerSlotOffer, waitlistTick, myOffers,
+  /** contracts 1.63.0 POST /vertical/v1/surveys/{surveyRef}/responses: the answer from the shared Kiorex survey page; the same responseId replays. */
+  async function recordSurveyResponse(orgId: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string }) {
+    return db.tenant(orgId, async (c) => {
+      if (!(await featureOn(c, orgId, FLAG_FEEDBACK))) throw new DomainError("FEATURE_DISABLED", `${FLAG_FEEDBACK} is off for this organisation`);
+      const inv = (await c.query("select * from survey_invitations where org_id=$1 and survey_ref=$2", [orgId, surveyRef])).rows[0]; if (!inv) throw new DomainError("NOT_FOUND", "survey");
+      const prior = (await c.query("select id from feedback_responses where org_id=$1 and booking_id=$2", [orgId, inv.booking_id])).rows[0];
+      if (prior) { if (prior.id === r.responseId) return { recorded: true, replayed: true }; throw new DomainError("ALREADY_ANSWERED", "this visit already has an answer"); }
+      await recordFeedback(c, orgId, "kiorex-survey-page", inv.booking_id, inv.patient_key, { nps: r.nps, ...(r.comment ? { comment: r.comment.slice(0, 1000) } : {}) }, "PATIENT_APP", r.responseId);
+      return { recorded: true, replayed: false };
+    });
+  }
+  return { recordSurveyResponse, setMessagingConsent, myMessagingConsent, addToWaitlist, listWaitlist, removeFromWaitlist, offerSlot, offerFreedSlot, answerSlotOffer, waitlistTick, myOffers,
     recallDueList, recallTick, recallStats, feedbackTick, myFeedback, staffFeedback, feedbackSurvey, feedbackSummary, moveComplaint };
 }

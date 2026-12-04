@@ -74,6 +74,7 @@ export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: bool
     if (!b?.starts_at) return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
     Object.assign(variables, fmt(new Date(b.starts_at).toISOString(), org?.timezone || "Africa/Cairo"));
   }
+  if (purpose === "REVIEW_INVITATION" && typeof i.data.surveyToken === "string") variables.link = i.data.surveyToken; // sv1 token (contracts 1.63.0 linkToken, up to 256); the hub adds its survey base
   if (purpose === "WAITLIST_OFFER") {
     if (typeof i.data.startsAt !== "string") return { req: null, reason: "TEMPLATE_VARIABLE_MISSING" };
     Object.assign(variables, fmt(i.data.startsAt, org?.timezone || "Africa/Cairo"));

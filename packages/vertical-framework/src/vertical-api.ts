@@ -27,7 +27,7 @@ export interface VerticalPorts {
   /** The organisation's flag state (the product's own evaluation of the contracts catalogue). */
   featureOn(orgRef: string, flagKey: string): Promise<boolean>;
   /** Flag key per route family; defaults to `<product>.<feature>`. */
-  flagKey?(feature: "online_booking" | "digital_forms" | "insurance_claims" | "plans" | "programmes" | "family_portal"): string;
+  flagKey?(feature: "online_booking" | "digital_forms" | "insurance_claims" | "plans" | "programmes" | "family_portal" | "feedback"): string;
   providers?(caller: VerticalCaller): Promise<Provider[]>;
   services?(orgRef: string, caller: VerticalCaller): Promise<Service[]>;
   slots?(orgRef: string, q: { serviceRef: string; from: string; to: string; clinicianRef?: string }, caller: VerticalCaller): Promise<Slot[]>;
@@ -44,6 +44,12 @@ export interface VerticalPorts {
   programmes?(orgRef: string, patientRef: string, caller: VerticalCaller): Promise<unknown[]>;
   logAdherence?(orgRef: string, programmeRef: string, body: Record<string, unknown>, idempotencyKey: string, caller: VerticalCaller): Promise<unknown>;
   familyView?(orgRef: string, patientRef: string, grantRef: string, caller: VerticalCaller): Promise<unknown>;
+  /**
+   * 1.63.0: an answer from the shared Kiorex survey page for the product's own survey (`surveyRef` from the sv1 token the product signed). The product checks
+   * the survey belongs to the organisation, records it once (the same responseId replays as success; another answer throws ALREADY_ANSWERED) and keeps the
+   * comment like any patient-written text.
+   */
+  recordSurveyResponse?(orgRef: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string; answeredAt: string }, caller: VerticalCaller): Promise<{ recorded: boolean; replayed: boolean }>;
 }
 
 const err = (status: number, code: string, message: string, extra: Record<string, string> = {}): VerticalResponse => ({ status, body: { code, message, ...extra } });
@@ -58,7 +64,7 @@ const SLOT_KEYS = ["startsAt", "endsAt", "clinicianRef"] as const;
 const FORMDUE_KEYS = ["templateRef", "version", "kind", "title", "titleAr", "dueBy", "reason", "lastSubmittedAt", "scores"] as const;
 const HOLD_KEYS = ["holdId", "status", "expiresAt", "bookingRef", "depositRequiredMinor", "currency"] as const;
 /** Domain codes the ports raise -> HTTP status (contract: 400 input, 401 auth, 403 flag or reach, 404 unknown, 409 state). */
-const STATUS: Record<string, number> = { INVALID_INPUT: 400, BAD_REQUEST: 400, ANSWER_REQUIRED: 400, SIGNATURE_REQUIRED: 400, GUARDIAN_REQUIRED: 400, NOT_FOUND: 404, FEATURE_DISABLED: 403, FORBIDDEN: 403 };
+const STATUS: Record<string, number> = { ALREADY_ANSWERED: 409, INVALID_INPUT: 400, BAD_REQUEST: 400, ANSWER_REQUIRED: 400, SIGNATURE_REQUIRED: 400, GUARDIAN_REQUIRED: 400, NOT_FOUND: 404, FEATURE_DISABLED: 403, FORBIDDEN: 403 };
 
 /** Handles one request under /vertical/v1. Never throws: every outcome is a status and a contract-shaped body. */
 export async function handleVerticalRequest(req: VerticalRequest, ports: VerticalPorts): Promise<VerticalResponse> {
@@ -124,6 +130,20 @@ export async function handleVerticalRequest(req: VerticalRequest, ports: Vertica
     if (m === "POST" && p1 && REF.test(p1) && p2 === "confirm" && parts.length === 3) return run(async () => { if (!ports.confirmHold) return notServed(); const o = await org("online_booking", false, body.orgRef); if (typeof o !== "string") return o; return { status: 200, body: pick(await ports.confirmHold!(o, p1, caller), HOLD_KEYS) }; });
     if (m === "DELETE" && p1 && REF.test(p1) && parts.length === 2) return run(async () => { if (!ports.releaseHold) return notServed(); const o = await org("online_booking", false); if (typeof o !== "string") return o; await ports.releaseHold!(o, p1, caller); return { status: 200, body: { holdId: p1, status: "RELEASED" } }; });
   }
+  // ---- 1.63.0 shared survey page answers (organisation header required)
+  if (p0 === "surveys" && p1 && p2 === "responses" && parts.length === 3 && m === "POST") return run(async () => {
+    if (!ports.recordSurveyResponse) return notServed();
+    if (!REF.test(p1) || p1.length > 64) return err(400, "INVALID_INPUT", "surveyRef is not valid");
+    const o = await org("feedback", true); if (typeof o !== "string") return o;
+    const extra = Object.keys(body).filter((k) => !["responseId", "nps", "comment", "answeredAt"].includes(k));
+    if (extra.length) return err(400, "INVALID_INPUT", `unknown field ${extra[0]!.slice(0, 40)}`);
+    if (typeof body.responseId !== "string" || body.responseId.length < 8 || body.responseId.length > 64) return err(400, "INVALID_INPUT", "responseId is 8 to 64 characters");
+    if (!Number.isInteger(body.nps) || (body.nps as number) < 0 || (body.nps as number) > 10) return err(400, "INVALID_INPUT", "nps is an integer 0 to 10");
+    if (body.comment !== undefined && (typeof body.comment !== "string" || body.comment.length > 1000)) return err(400, "INVALID_INPUT", "comment is up to 1000 characters");
+    if (typeof body.answeredAt !== "string" || !Number.isFinite(Date.parse(body.answeredAt))) return err(400, "INVALID_INPUT", "answeredAt is a date-time");
+    const r = await ports.recordSurveyResponse!(o, p1, { responseId: body.responseId, nps: body.nps as number, ...(typeof body.comment === "string" && body.comment.trim() ? { comment: body.comment } : {}), answeredAt: body.answeredAt }, caller);
+    return { status: 200, body: { recorded: r.recorded, replayed: r.replayed } };
+  });
   if (p0 === "forms" && p1 === "templates" && p2 && REF.test(p2)) {
     if (m === "GET" && parts.length === 3) return run(async () => { if (!ports.formTemplate) return notServed(); const o = await org("digital_forms", false); if (typeof o !== "string") return o; return { status: 200, body: await ports.formTemplate!(o, p2, caller) }; });
     if (m === "POST" && p3 === "submissions" && parts.length === 4) return run(async () => { if (!ports.submitForm) return notServed(); const o = await org("digital_forms", false, body.orgRef); if (typeof o !== "string") return o; return { status: 201, body: await ports.submitForm!(o, p2, body, caller) }; });

@@ -3,15 +3,16 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { signKiorlyRequest } from "@kiorex/contracts";
+import { signKiorlyRequest, verifySurveyToken } from "@kiorex/contracts";
+import { buildRequest } from "../src/comms.ts";
 import { buildSite, createWorld, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
 
-const KEY = "kx_rad_vertical", SECRET = "vertical-secret-0123456789abcdef";
+const KEY = "kx_rad_vertical", SECRET = "vertical-secret-0123456789abcdef", WEBHOOK = "webhook-secret-0123456789abcdef";
 let w: World; let S: Site; let T: Site; let base = ""; let srv: ReturnType<typeof buildServer>;
 before(async () => {
-  w = await createWorld(() => ({ verticalClients: [{ clientKey: KEY, secret: SECRET }] }) as never);
+  w = await createWorld(() => ({ verticalClients: [{ clientKey: KEY, secret: SECRET }], surveySigner: { clientKey: "kx_rad_webhook", secret: WEBHOOK } }) as never);
   S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "vx" }); T = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "vy" });
   await w.app.setConfig(who.kiorly(S.orgId), "walk_in_modalities", ["US"], "ultrasound self-booking");
   srv = buildServer(w.app, w.tokens); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r())); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
@@ -46,4 +47,23 @@ test("a hold from the app confirmed into a booking; forms due listed and filled 
   const sub = await call("POST", "/forms/templates/us-prep/submissions", { org: S.orgId, body: { patientRef: S.patientKey, answers: { fasted: true } } }); assert.equal(sub.status, 201, JSON.stringify(sub.body)); assert.match(sub.body.answersSha256, /^[a-f0-9]{64}$/);
   assert.ok(!(await call("GET", `/patients/${S.patientKey}/forms-due`, { org: S.orgId })).body.items.some((x: any) => x.templateRef === "us-prep"), "filled: no longer due");
   const pl = await call("GET", `/patients/${S.patientKey}/plans`, { org: S.orgId }); assert.equal(pl.status, 404); assert.equal(pl.body.code, "ROUTE_NOT_SERVED");
+});
+
+test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 link; Kiorex's answer is recorded once; a low score opens a complaint", async () => {
+  const bk = (await w.db.system((c) => c.query("select id from bookings where org_id=$1 order by created_at desc limit 1", [S.orgId]))).rows[0].id as string;
+  await w.db.system((c) => c.query("update bookings set state='COMPLETED', ends_at=$2 where id=$1", [bk, new Date(Date.parse(w.now()) - 3 * 3_600_000).toISOString()]));
+  await w.app.setMessagingConsent(who.reception(S.orgId), S.patientKey, { consent: true });
+  assert.equal((await w.app.feedbackTick()).queued, 1);
+  const data = (await w.db.system((c) => c.query("select data from notifications_log where idempotency_key=$1", [`review:${bk}`]))).rows[0].data;
+  const v = verifySurveyToken(data.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok); if (!v.ok) return;
+  assert.equal(v.claims.product, "RADIOLOGY"); assert.equal(v.claims.clientKey, "kx_rad_webhook"); assert.match(v.claims.surveyRef, /^sv_/); assert.ok(!JSON.stringify(v.claims).includes(S.patientKey), "no patient key in the token");
+  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kx-synthetic-2' where patient_key=$1", [S.patientKey]));
+  const built = await w.db.tenant(S.orgId, (c) => buildRequest(c, S.orgId, { idempotencyKey: "k-review", recipientUserId: `pt-${S.patientKey}`, template: "radiology_review_invitation", channel: "PUSH", data, orgId: S.orgId }, true));
+  assert.ok(built.req, built.reason); assert.equal(built.req!.variables?.link, data.surveyToken); assert.equal(built.req!.deepLink?.kind, "APPOINTMENT");
+  const path = `/surveys/${v.claims.surveyRef}/responses`; const body = { responseId: "kx-resp-0001", nps: 4, comment: "long wait (synthetic)", answeredAt: w.now() };
+  const r1 = await call("POST", path, { org: S.orgId, body }); assert.equal(r1.status, 200, JSON.stringify(r1.body)); assert.equal(r1.body.replayed, false);
+  assert.equal((await call("POST", path, { org: S.orgId, body })).body.replayed, true);
+  const r3 = await call("POST", path, { org: S.orgId, body: { ...body, responseId: "kx-resp-0002" } }); assert.equal(r3.status, 409); assert.equal(r3.body.code, "ALREADY_ANSWERED");
+  assert.equal((await call("POST", "/surveys/sv_unknown/responses", { org: S.orgId, body: { ...body, responseId: "kx-resp-0003" } })).status, 404);
+  const sum = await w.app.feedbackSummary(who.admin(S.orgId)); assert.equal(sum.complaints.length, 1, "a low score from the shared page opens a complaint");
 });
