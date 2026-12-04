@@ -7,8 +7,8 @@ import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
 import type { Deps } from "./deps.ts";
-import { requireFeature } from "./pacs-integration.ts";
-import { contractPort, verticalRouted } from "./wire.ts";
+import { requireFeature, flagOn } from "./pacs-integration.ts";
+import { contractPort, verticalRoutedWhen, FLAG_VERTICAL_EVENTS } from "./wire.ts";
 
 /**
  * S06 insurance (Radiology side) on @kiorex/engines `insuranceCore`: payer and plan registry, contracted price lists (plan beats payer; no price is never
@@ -34,7 +34,7 @@ export function insuranceApi(d: Deps) {
   }
   const emitClaim = async (c: Tx, orgId: string, stage: "PREAUTHORISATION" | "CLAIM", r: Claim | Preauth, at: string) => stage === "PREAUTHORISATION" && r.status === "EXPIRED" ? undefined : // EXPIRED is not a status of the event
     emitOutboxEvent(c, { eventId: randomUUID(), name: "InsuranceClaimStateChanged", occurredAt: at, tenantId: orgId, idempotencyKey: `InsuranceClaimStateChanged:${stage}:${"claimId" in r ? r.claimId : r.preauthId}:${r.status}:${r.history.length}`,
-      payload: insuranceCore.claimStateChangedData(stage, r) }, { aggregates: { ...VERTICAL_AGGREGATES, InsuranceClaimStateChanged: ["InsuranceClaim", "claimId"] }, contract: contractPort, routed: verticalRouted(), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
+      payload: insuranceCore.claimStateChangedData(stage, r) }, { aggregates: { ...VERTICAL_AGGREGATES, InsuranceClaimStateChanged: ["InsuranceClaim", "claimId"] }, contract: contractPort, routed: verticalRoutedWhen(await flagOn(c, orgId, FLAG_VERTICAL_EVENTS)), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
   const gate = (c: Tx, orgId: string) => requireFeature(c, orgId, FLAG);
 
   async function upsertPayer(p: Principal, i: { payerRef?: unknown; name?: unknown; mode?: unknown; currency?: unknown; plans?: unknown; active?: unknown }) {

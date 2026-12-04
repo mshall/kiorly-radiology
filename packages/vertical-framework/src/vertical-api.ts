@@ -50,8 +50,28 @@ export interface VerticalPorts {
    * comment like any patient-written text.
    */
   recordSurveyResponse?(orgRef: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string; answeredAt: string }, caller: VerticalCaller): Promise<{ recorded: boolean; replayed: boolean }>;
+  /**
+   * 1.67.0: the provider's public rating after it changed (ProviderRatingUpdated data plus eventId): ids and numbers only. The product keeps the latest per
+   * ratingId (idempotent on eventId; an older updatedAt is acknowledged and ignored) and may open an internal quality task for lowScoreReviewRef.
+   */
+  recordProviderRating?(orgRef: string, r: ProviderRating, caller: VerticalCaller): Promise<{ recorded: boolean; ignored?: "DUPLICATE" | "STALE" }>;
 }
 
+export interface ProviderRating { eventId: string; ratingId: string; providerType: string; providerRef: string; orgRef?: string; average: number; count: number; distribution: Record<"1" | "2" | "3" | "4" | "5", number>; dimensions: Record<string, number>; lowScoreReviewRef?: string; updatedAt: string }
+const PROVIDER_TYPES = ["CLINIC_DOCTOR", "NURSE", "PHYSIO", "PHARMACY", "LAB", "RADIOLOGY", "DENTAL"];
+/** Strict check of a 1.67.0 ProviderRatingUpdated body; returns a problem or null. */
+export function ratingProblem(b: Record<string, unknown>): string | null {
+  const allowed = ["eventId", "ratingId", "providerType", "providerRef", "orgRef", "average", "count", "distribution", "dimensions", "lowScoreReviewRef", "updatedAt"];
+  const extra = Object.keys(b).find((k) => !allowed.includes(k)); if (extra) return `unknown field ${extra.slice(0, 40)}`;
+  const str = (k: string, min: number, max: number) => typeof b[k] === "string" && (b[k] as string).length >= min && (b[k] as string).length <= max;
+  if (!str("eventId", 8, 80) || !str("ratingId", 1, 160) || !str("providerRef", 1, 128) || (b.orgRef !== undefined && !str("orgRef", 1, 128)) || (b.lowScoreReviewRef !== undefined && !str("lowScoreReviewRef", 1, 64))) return "ids are required and bounded";
+  if (!PROVIDER_TYPES.includes(b.providerType as string)) return "providerType is not known";
+  if (typeof b.average !== "number" || b.average < 0 || b.average > 5 || !Number.isInteger(b.count) || (b.count as number) < 0) return "average 0 to 5 and a whole count";
+  const d = b.distribution as Record<string, unknown>; if (!d || typeof d !== "object" || Object.keys(d).sort().join() !== "1,2,3,4,5" || Object.values(d).some((v) => !Number.isInteger(v) || (v as number) < 0)) return "distribution needs counts for 1 to 5 stars";
+  const dim = b.dimensions as Record<string, unknown>; if (!dim || typeof dim !== "object" || Array.isArray(dim) || Object.entries(dim).some(([k, v]) => !/^[a-z][a-z0-9_]{1,39}$/.test(k) || typeof v !== "number" || v < 1 || v > 5)) return "dimensions are averages 1 to 5";
+  if (typeof b.updatedAt !== "string" || !Number.isFinite(Date.parse(b.updatedAt))) return "updatedAt is a date-time";
+  return null;
+}
 const err = (status: number, code: string, message: string, extra: Record<string, string> = {}): VerticalResponse => ({ status, body: { code, message, ...extra } });
 const REF = /^[A-Za-z0-9_.:-]{1,128}$/;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
@@ -130,6 +150,13 @@ export async function handleVerticalRequest(req: VerticalRequest, ports: Vertica
     if (m === "POST" && p1 && REF.test(p1) && p2 === "confirm" && parts.length === 3) return run(async () => { if (!ports.confirmHold) return notServed(); const o = await org("online_booking", false, body.orgRef); if (typeof o !== "string") return o; return { status: 200, body: pick(await ports.confirmHold!(o, p1, caller), HOLD_KEYS) }; });
     if (m === "DELETE" && p1 && REF.test(p1) && parts.length === 2) return run(async () => { if (!ports.releaseHold) return notServed(); const o = await org("online_booking", false); if (typeof o !== "string") return o; await ports.releaseHold!(o, p1, caller); return { status: 200, body: { holdId: p1, status: "RELEASED" } }; });
   }
+  // ---- 1.67.0 public rating from Kiorex (organisation header required)
+  if (p0 === "ratings" && parts.length === 1 && m === "POST") return run(async () => {
+    if (!ports.recordProviderRating) return notServed();
+    const o = await org("feedback", true); if (typeof o !== "string") return o;
+    const problem = ratingProblem(body); if (problem) return err(400, "INVALID_INPUT", problem);
+    return { status: 200, body: await ports.recordProviderRating!(o, body as unknown as ProviderRating, caller) };
+  });
   // ---- 1.63.0 shared survey page answers (organisation header required)
   if (p0 === "surveys" && p1 && p2 === "responses" && parts.length === 3 && m === "POST") return run(async () => {
     if (!ports.recordSurveyResponse) return notServed();

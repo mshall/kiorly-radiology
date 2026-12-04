@@ -56,7 +56,7 @@ test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 
   assert.equal((await w.app.feedbackTick()).queued, 1);
   const data = (await w.db.system((c) => c.query("select data from notifications_log where idempotency_key=$1", [`review:${bk}`]))).rows[0].data;
   const v = verifySurveyToken(data.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok); if (!v.ok) return;
-  assert.equal(v.claims.product, "RADIOLOGY"); assert.equal(v.claims.clientKey, "kx_rad_webhook"); assert.match(v.claims.surveyRef, /^sv_/); assert.ok(!JSON.stringify(v.claims).includes(S.patientKey), "no patient key in the token");
+  assert.equal(v.claims.product, "RADIOLOGY"); assert.equal((v.claims as { providerRef?: string }).providerRef, S.branchId, "1.67.0: the review goes to this facility's profile"); assert.equal(v.claims.clientKey, "kx_rad_webhook"); assert.match(v.claims.surveyRef, /^sv_/); assert.ok(!JSON.stringify(v.claims).includes(S.patientKey), "no patient key in the token");
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kx-synthetic-2' where patient_key=$1", [S.patientKey]));
   const built = await w.db.tenant(S.orgId, (c) => buildRequest(c, S.orgId, { idempotencyKey: "k-review", recipientUserId: `pt-${S.patientKey}`, template: "radiology_review_invitation", channel: "PUSH", data, orgId: S.orgId }, true));
   assert.ok(built.req, built.reason); assert.equal(built.req!.variables?.link, data.surveyToken); assert.equal(built.req!.deepLink?.kind, "APPOINTMENT");
@@ -66,4 +66,15 @@ test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 
   const r3 = await call("POST", path, { org: S.orgId, body: { ...body, responseId: "kx-resp-0002" } }); assert.equal(r3.status, 409); assert.equal(r3.body.code, "ALREADY_ANSWERED");
   assert.equal((await call("POST", "/surveys/sv_unknown/responses", { org: S.orgId, body: { ...body, responseId: "kx-resp-0003" } })).status, 404);
   const sum = await w.app.feedbackSummary(who.admin(S.orgId)); assert.equal(sum.complaints.length, 1, "a low score from the shared page opens a complaint");
+});
+
+test("1.67.0 public rating from Kiorex: latest per facility, duplicate and older events acknowledged and ignored, a low score becomes a quality task", async () => {
+  const body = (o: Record<string, unknown> = {}) => ({ eventId: "kx-rating-0001", ratingId: `RADIOLOGY:${S.branchId}`, providerType: "RADIOLOGY", providerRef: S.branchId, average: 3.9, count: 10, distribution: { 1: 1, 2: 1, 3: 1, 4: 3, 5: 4 }, dimensions: { waiting: 3.1, staff: 4.6 }, lowScoreReviewRef: "kx-rev-77", updatedAt: "2027-01-13T12:00:00.000Z", ...o });
+  const r1 = await call("POST", "/ratings", { org: S.orgId, body: body() }); assert.equal(r1.status, 200, JSON.stringify(r1.body)); assert.deepEqual(r1.body, { recorded: true });
+  assert.deepEqual((await call("POST", "/ratings", { org: S.orgId, body: body() })).body, { recorded: false, ignored: "DUPLICATE" });
+  assert.deepEqual((await call("POST", "/ratings", { org: S.orgId, body: body({ eventId: "kx-rating-0002", average: 1, updatedAt: "2027-01-01T00:00:00.000Z" }) })).body, { recorded: false, ignored: "STALE" });
+  assert.equal((await call("POST", "/ratings", { org: S.orgId, body: body({ eventId: "kx-rating-0003", providerRef: "someone-elses-branch" }) })).status, 404);
+  assert.equal((await call("POST", "/ratings", { org: S.orgId, body: body({ eventId: "kx-rating-0004", comment: "no text" }) })).status, 400);
+  const sum = await w.app.feedbackSummary(who.admin(S.orgId));
+  assert.equal(sum.publicRatings[0]!.average, 3.9); assert.equal(sum.publicRatings[0]!.dimensions.waiting, 3.1); assert.deepEqual(sum.lowScoreReviews.map((x: any) => x.reviewRef), ["kx-rev-77"]);
 });

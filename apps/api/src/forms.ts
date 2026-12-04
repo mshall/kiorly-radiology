@@ -7,8 +7,8 @@ import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
 import type { Deps } from "./deps.ts";
-import { requireFeature } from "./pacs-integration.ts";
-import { contractPort, verticalRouted } from "./wire.ts";
+import { requireFeature, flagOn } from "./pacs-integration.ts";
+import { contractPort, verticalRoutedWhen, FLAG_VERTICAL_EVENTS } from "./wire.ts";
 
 /**
  * S03 digital intake (Radiology side) on the shared KVF `forms` engine: medical-history, imaging-safety questionnaire, intake and consent forms written by
@@ -94,7 +94,7 @@ export function formsApi(d: Deps) {
       await c.query("insert into form_submissions(org_id,id,template_ref,template_version,patient_key,exam_id,channel,answers,answers_sha256,signature,supersedes,submitted_by,submitted_at) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)",
         [p.orgId, s.submissionId, s.templateRef, s.templateVersion, s.patientRef, typeof i.examId === "string" ? i.examId : null, s.channel, JSON.stringify(s.answers), s.answersSha256, s.signature ? JSON.stringify(s.signature) : null, s.supersedes ?? null, p.userId, s.submittedAt]);
       await emitOutboxEvent(c, { eventId: randomUUID(), name: "FormSubmitted", occurredAt: now, tenantId: p.orgId, idempotencyKey: `FormSubmitted:${s.submissionId}`, payload: formSubmittedData(t, s) },
-        { aggregates: VERTICAL_AGGREGATES, contract: contractPort, routed: verticalRouted(), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
+        { aggregates: VERTICAL_AGGREGATES, contract: contractPort, routed: verticalRoutedWhen(await flagOn(c, p.orgId, FLAG_VERTICAL_EVENTS)), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
       await audit(c, p.orgId, p.userId, "FORM_SUBMITTED", "form_submission", s.submissionId, { templateRef, version: s.templateVersion, channel });
       return { submissionId: s.submissionId, templateVersion: s.templateVersion, answersSha256: s.answersSha256, signed: !!s.signature, changes: diffAnswers(previous?.answers, s.answers) };
     });

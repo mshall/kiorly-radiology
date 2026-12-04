@@ -7,9 +7,9 @@ import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
 import type { Deps } from "./deps.ts";
-import { featureOn } from "./pacs-integration.ts";
+import { featureOn, flagOn } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
-import { contractPort, verticalRouted } from "./wire.ts";
+import { contractPort, verticalRoutedWhen, FLAG_VERTICAL_EVENTS } from "./wire.ts";
 
 /**
  * S01 online self-booking (Radiology side), on the shared KVF `scheduling` core: a short hold on a slot while the patient (Kiorex app, web widget) or the
@@ -29,7 +29,7 @@ const conv = (e: unknown): never => { if (e instanceof VfError) throw new Domain
 async function emitHold(c: Tx, h: BookingHold, name: "VerticalBookingHeld" | "VerticalBookingHoldResolved", at: string) {
   const payload = name === "VerticalBookingHeld" ? bookingHeldData(h) : bookingHoldResolvedData(h);
   await emitOutboxEvent(c, { eventId: randomUUID(), name, occurredAt: at, tenantId: h.orgRef, idempotencyKey: `${name}:${h.holdId}:${h.state}`, payload },
-    { aggregates: VERTICAL_AGGREGATES, contract: contractPort, routed: verticalRouted(), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
+    { aggregates: VERTICAL_AGGREGATES, contract: contractPort, routed: verticalRoutedWhen(await flagOn(c, h.orgRef, FLAG_VERTICAL_EVENTS)), strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key" });
 }
 
 /** Expires the holds whose time ran out (all of the organisation's, or one machine's): the slot row stops blocking and the resolution is recorded once. */

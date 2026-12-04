@@ -240,7 +240,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
   /** Review invitations for completed visits (2 hours after completion), once per visit, only with consent. */
   async function feedbackTick(): Promise<{ queued: number }> {
     const now = d.now(); let queued = 0;
-    const rows = await db.system(async (c) => (await c.query("select b.id, b.org_id, b.patient_key, b.ends_at from bookings b where b.state='COMPLETED' and coalesce(b.ends_at, b.created_at) > $1::timestamptz - interval '7 days' and coalesce(b.ends_at, b.created_at) <= $1::timestamptz - interval '2 hours'", [now])).rows);
+    const rows = await db.system(async (c) => (await c.query("select b.id, b.org_id, b.branch_id, b.patient_key, b.ends_at from bookings b where b.state='COMPLETED' and coalesce(b.ends_at, b.created_at) > $1::timestamptz - interval '7 days' and coalesce(b.ends_at, b.created_at) <= $1::timestamptz - interval '2 hours'", [now])).rows);
     for (const r of rows) await db.tenant(r.org_id, async (c) => {
       if (!(await featureOn(c, r.org_id, FLAG_FEEDBACK))) return;
       if ((await c.query("select 1 from feedback_responses where org_id=$1 and booking_id=$2", [r.org_id, r.id])).rowCount) return;
@@ -253,7 +253,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
         const ref = (await c.query("select survey_ref, expires_at from survey_invitations where org_id=$1 and booking_id=$2", [r.org_id, r.id])).rows[0]
           ?? (await c.query("insert into survey_invitations(org_id,survey_ref,booking_id,patient_key,expires_at,created_at) values($1,$2,$3,$4,$5,$6) returning survey_ref, expires_at", [r.org_id, `sv_${randomBytes(12).toString("base64url")}`, r.id, r.patient_key, new Date(Date.parse(now) + 14 * 86_400_000).toISOString(), now])).rows[0];
         const name = String((await c.query("select name from organizations where id=$1", [r.org_id])).rows[0]?.name ?? "").trim().slice(0, 60) || "Radiology";
-        try { surveyToken = signSurveyToken(d.surveySigner.secret, { product: "RADIOLOGY", clientKey: d.surveySigner.clientKey, orgRef: r.org_id, orgName: name, surveyRef: ref.survey_ref, expiresAt: new Date(ref.expires_at) }); } catch { surveyToken = undefined; }
+        try { surveyToken = signSurveyToken(d.surveySigner.secret, { product: "RADIOLOGY", clientKey: d.surveySigner.clientKey, orgRef: r.org_id, orgName: name, surveyRef: ref.survey_ref, expiresAt: new Date(ref.expires_at), providerRef: r.branch_id /* contracts 1.67.0: the imaging facility Kiorex lists, so the review shows on that centre's profile */ } as never); } catch { surveyToken = undefined; }
       }
       const x2 = await queue(c, r.org_id, `review:${r.id}`, r.patient_key, "radiology_review_invitation", { bookingId: r.id, ...(surveyToken ? { surveyToken } : {}) }); queued += x2.rowCount ?? 0;
     });
@@ -298,7 +298,10 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
     requirePermission(p, "radiology.admin"); const now = d.now();
     return db.tenant(p.orgId, async (c) => {
       const scores = (await c.query("select nps from feedback_responses where org_id=$1 and nps is not null", [p.orgId])).rows.map((r) => r.nps as number);
-      return { responses: scores.length, nps: feedback.nps(scores), complaints: (await c.query("select * from complaints where org_id=$1 order by opened_at desc limit 200", [p.orgId])).rows.map((r) => complaintView(r, now)) };
+      const ratings = (await c.query("select rating_id, provider_ref, average, count, distribution, dimensions, updated_at from provider_ratings where org_id=$1 order by provider_ref", [p.orgId])).rows
+        .map((r) => ({ ratingId: r.rating_id, providerRef: r.provider_ref, average: Number(r.average), count: r.count, distribution: r.distribution, dimensions: r.dimensions, updatedAt: new Date(r.updated_at).toISOString() }));
+      const lowScoreReviews = (await c.query("select review_ref, rating_id, received_at from rating_low_scores where org_id=$1 and status='OPEN' order by received_at desc limit 100", [p.orgId])).rows.map((r) => ({ reviewRef: r.review_ref, ratingId: r.rating_id, receivedAt: new Date(r.received_at).toISOString() }));
+      return { publicRatings: ratings, lowScoreReviews, responses: scores.length, nps: feedback.nps(scores), complaints: (await c.query("select * from complaints where org_id=$1 order by opened_at desc limit 200", [p.orgId])).rows.map((r) => complaintView(r, now)) };
     });
   }
   /** The manager acknowledges, resolves (with what was done), closes or reopens a complaint; the engine's ComplaintDesk checks the move and the clocks. */
@@ -329,6 +332,25 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       return { recorded: true, replayed: false };
     });
   }
-  return { recordSurveyResponse, setMessagingConsent, myMessagingConsent, addToWaitlist, listWaitlist, removeFromWaitlist, offerSlot, offerFreedSlot, answerSlotOffer, waitlistTick, myOffers,
+  /** contracts 1.67.0 POST /vertical/v1/ratings: Kiorex's public rating for one of this centre's facilities (branch) or the centre itself; latest wins. */
+  async function recordProviderRating(orgId: string, r: { eventId: string; ratingId: string; providerType: string; providerRef: string; average: number; count: number; distribution: Record<string, number>; dimensions: Record<string, number>; lowScoreReviewRef?: string; updatedAt: string }) {
+    if (r.providerType !== "RADIOLOGY") throw new DomainError("INVALID_INPUT", "this centre only takes RADIOLOGY ratings");
+    return db.tenant(orgId, async (c) => {
+      if (!(await featureOn(c, orgId, FLAG_FEEDBACK))) throw new DomainError("FEATURE_DISABLED", `${FLAG_FEEDBACK} is off for this organisation`);
+      if (r.providerRef !== orgId && !(await c.query("select 1 from branches where id=$1", [r.providerRef])).rowCount) throw new DomainError("NOT_FOUND", "provider");
+      const fresh = await c.query("insert into provider_rating_events(org_id,event_id,received_at) values($1,$2,$3) on conflict do nothing", [orgId, r.eventId, d.now()]);
+      if (!fresh.rowCount) return { recorded: false, ignored: "DUPLICATE" as const };
+      const cur = (await c.query("select updated_at from provider_ratings where org_id=$1 and rating_id=$2 for update", [orgId, r.ratingId])).rows[0];
+      if (cur && new Date(cur.updated_at).getTime() >= Date.parse(r.updatedAt)) return { recorded: false, ignored: "STALE" as const };
+      await c.query(`insert into provider_ratings(org_id,rating_id,provider_ref,average,count,distribution,dimensions,updated_at,last_event_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9)
+        on conflict (org_id,rating_id) do update set provider_ref=excluded.provider_ref, average=excluded.average, count=excluded.count, distribution=excluded.distribution, dimensions=excluded.dimensions, updated_at=excluded.updated_at, last_event_id=excluded.last_event_id`,
+        [orgId, r.ratingId, r.providerRef, r.average, r.count, JSON.stringify(r.distribution), JSON.stringify(r.dimensions), r.updatedAt, r.eventId]);
+      // a new 1-2 star review: a quality task for the manager (opaque Kiorex review id only)
+      if (r.lowScoreReviewRef) await c.query("insert into rating_low_scores(org_id,review_ref,rating_id,received_at) values($1,$2,$3,$4) on conflict do nothing", [orgId, r.lowScoreReviewRef, r.ratingId, d.now()]);
+      await audit(c, orgId, "kiorex-reviews", "PROVIDER_RATING_UPDATED", "provider", r.providerRef, { average: r.average, count: r.count, lowScore: !!r.lowScoreReviewRef });
+      return { recorded: true };
+    });
+  }
+  return { recordProviderRating, recordSurveyResponse, setMessagingConsent, myMessagingConsent, addToWaitlist, listWaitlist, removeFromWaitlist, offerSlot, offerFreedSlot, answerSlotOffer, waitlistTick, myOffers,
     recallDueList, recallTick, recallStats, feedbackTick, myFeedback, staffFeedback, feedbackSurvey, feedbackSummary, moveComplaint };
 }

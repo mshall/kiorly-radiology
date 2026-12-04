@@ -22,10 +22,10 @@ export const RADIOLOGY_AGGREGATES: AggregateMap = {
 export const KIOREX_ROUTED: ReadonlySet<string> = new Set(["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"]);
 
 /**
- * Contracts 1.56.0 cross-product vertical events Radiology emits (1.59.0: Kiorex consumes them behind kiorex.vertical_events). Queued for Kiorex only when
- * KX_EMIT_VERTICAL_EVENTS=true, kept OFF until the cross-product E2E (wc-e2e) proves delivery; off, they stay in the local outbox as LOCAL_ONLY. The state
- * change itself never depends on this switch (same as Kiorly Pharmacy).
+ * Contracts 1.56.0 cross-product vertical events Radiology emits, queued for Kiorex (consumers since 1.59.0) only while the catalogued, launch-locked flag
+ * radiology.vertical_events is ON for the organisation (contracts 1.64.0, gate VE-WC: wc-e2e proves the Kiorex consumers, plus founder approval). It
+ * replaces the earlier KX_EMIT_VERTICAL_EVENTS switch. Off, they stay in the local outbox as LOCAL_ONLY; the state change never depends on it.
  */
+export const FLAG_VERTICAL_EVENTS = "radiology.vertical_events";
 export const VERTICAL_EVENT_TYPES = ["VerticalBookingHeld", "VerticalBookingHoldResolved", "FormSubmitted", "InsuranceClaimStateChanged"] as const;
-export const emitVerticalEvents = (env: NodeJS.ProcessEnv = process.env): boolean => (env.KX_EMIT_VERTICAL_EVENTS ?? "").trim().toLowerCase() === "true";
-export const verticalRouted = (env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> => (emitVerticalEvents(env) ? new Set(VERTICAL_EVENT_TYPES) : new Set());
+export const verticalRoutedWhen = (on: boolean): ReadonlySet<string> => (on ? new Set(VERTICAL_EVENT_TYPES) : new Set());

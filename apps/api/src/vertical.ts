@@ -23,7 +23,8 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
   releaseBookingHold: (p: Principal, id: string) => Promise<unknown>; getBookingHold: (p: Principal, id: string) => Promise<{ state: string; holdExpiresAt: string; bookingRef?: string; serviceRef: string; resourceRef?: string; startsAt: string; endsAt: string; patientRef?: string; depositRequiredMinor?: number; currency?: string }>;
   createBooking: (p: Principal, i: Record<string, unknown>) => Promise<{ bookingId: string }>; bookingEvent: (p: Principal, id: string, ev: "confirm", key: string) => Promise<unknown>;
   submitFormFor: (p: Principal, ref: string, i: Record<string, unknown>) => Promise<{ submissionId: string; answersSha256: string }>; checkEligibility: (p: Principal, i: Record<string, unknown>) => Promise<unknown>;
-  recordSurveyResponse: (orgId: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string }) => Promise<{ recorded: boolean; replayed: boolean }> }) {
+  recordSurveyResponse: (orgId: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string }) => Promise<{ recorded: boolean; replayed: boolean }>;
+  recordProviderRating: (orgId: string, r: never) => Promise<{ recorded: boolean; ignored?: "DUPLICATE" | "STALE" }> }) {
   const { db } = d; const clients = new Map((d.verticalClients ?? []).map((c) => [c.clientKey, c.secret]));
   const seen = new Map<string, number>(); // nonce replay window (single instance; a shared store is a deployment item)
   const svc = (orgId: string, clientKey: string): Principal => ({ userId: `kiorex-vertical:${clientKey}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
@@ -111,6 +112,7 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
       const payer = (body.payer ?? {}) as Record<string, unknown>;
       return app.checkEligibility(svc(orgRef, caller.clientKey), { patientKey: body.patientRef, payerRef: payer.payerRef, planRef: payer.planRef, memberRef: payer.memberRef, ...(Array.isArray(body.serviceRefs) ? { serviceIds: body.serviceRefs } : {}) });
     },
+    async recordProviderRating(orgRef, r) { return app.recordProviderRating(orgRef, r as never); },
     async recordSurveyResponse(orgRef, surveyRef, r) { return app.recordSurveyResponse(orgRef, surveyRef, r); },
     async claim(orgRef, claimId) {
       return db.tenant(orgRef, async (c) => { const r = (await c.query("select data from insurance_claims where org_id=$1 and id=$2", [orgRef, claimId])).rows[0]; if (!r) throw new DomainError("NOT_FOUND", "claim"); return r.data; });
