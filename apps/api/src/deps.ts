@@ -26,6 +26,8 @@ export interface Deps {
   referenceFeed?: import("./reference-sync.ts").FeedConn | null; referenceFetch?: typeof fetch;
   /** Tests only: awaited by a reconciliation run after it has read both sides and before it records matches (a barrier that proves the concurrency guard). */
   reconBarrier?: () => Promise<void>;
+  /** GA self-serve sign-up (RM_SELF_SIGNUP, default on; "off" closes it). */
+  selfSignup?: boolean;
   /** G-XP-01: the Passport the partner API trusts (issuer, audience, JWKS URL, allow-listed clients). Absent = every partner call answers 503 PARTNER_API_NOT_CONFIGURED. */
   partnerTrust?: import("./passport-token.ts").PassportTrust | null;
   /** Tests only: an injected verifier (the real one is built from partnerTrust). */

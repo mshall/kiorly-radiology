@@ -7,7 +7,7 @@ import { effectiveRank } from "../src/queue.ts";
 
 let w: World; let S: Site; let T: Site;
 const rec = (org: string) => who.reception(org); const tech = (org: string) => ({ ...who.tech(org), permissions: ["radiology.queue.manage", "radiology.view", "radiology.acquire"] });
-const enable = (org: string) => w.app.setConfig(who.admin(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.queue"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.queue": "G-queue-test" } }, "enable the queue for the test");
+const enable = (org: string) => w.app.setConfig(who.kiorly(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.queue"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.queue": "G-queue-test" } }, "enable the queue for the test");
 const join = (s: Site, priority: string, modality = "CT", patientKey = s.patientKey) => w.app.queueJoin(rec(s.orgId), { branchId: s.branchId, patientKey, modality, priority });
 const call = (s: Site, station: string) => w.app.queueCallNext(tech(s.orgId), { branchId: s.branchId, station });
 before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "qa" }); T = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "qb" }); });
@@ -17,7 +17,8 @@ test("pure rule: only a routine ticket ages, after 45 minutes, to urgent rank; S
   assert.equal(effectiveRank("ROUTINE", 44 * 60_000), 2); assert.equal(effectiveRank("ROUTINE", 45 * 60_000), 1); assert.equal(effectiveRank("URGENT", 999 * 60_000), 1); assert.equal(effectiveRank("STAT", 0), 0);
 });
 
-test("OFF by default (flag) and permissioned", async () => {
+test("ON by default (GA), switchable off by the centre, and permissioned", async () => {
+  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: [], disabled: ["radiology.queue"] }, "switched off by the centre");
   await rejectsCode(join(S, "ROUTINE"), "FEATURE_DISABLED"); await enable(S.orgId); await enable(T.orgId);
   await rejectsCode(w.app.queueJoin(who.tech(S.orgId, { permissions: ["radiology.view"] }), { branchId: S.branchId, patientKey: S.patientKey }), "FORBIDDEN");
   await rejectsCode(w.app.queueCallNext(rec(S.orgId), { branchId: S.branchId, station: "CT-1" }), "FORBIDDEN", );

@@ -21,7 +21,7 @@ test("patient upload: scanner required; type, study and malware checks; waits fo
   const s = await w.app.patientStartUpload(me(), start);
   const ct = buildSyntheticCt(study("1.2.840.55.1")); const series = ct.seriesInstanceUid;
   await rejectsCode(w.app.patientAddUpload(me(), s.importId, { seriesInstanceUid: series, instances: [inst(ct)] }), "SCANNER_REQUIRED");
-  await w.app.setConfig(adm(), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G-test" } }, "scanner on");
+  await w.app.setConfig({ ...adm(), role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G-test" } }, "scanner on");
   await w.app.providerSettings(adm(), "malware_scan", { mode: "simulated", adapter: "", settings: {} });
   const notDicom = Buffer.from("just a jpeg pretending"); await rejectsCode(w.app.patientAddUpload(me(), s.importId, { seriesInstanceUid: series, instances: [{ sopInstanceUid: "1.2.3.4", bytes: notDicom.toString("base64"), declaredSha256: "0".repeat(64) }] }), "UPLOAD_TYPE_REJECTED");
   const other = buildSyntheticCt(study("1.2.840.55.9")); await rejectsCode(w.app.patientAddUpload(me(), s.importId, { seriesInstanceUid: other.seriesInstanceUid, instances: [inst(other)] }), "UPLOAD_TYPE_REJECTED");

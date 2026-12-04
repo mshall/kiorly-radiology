@@ -71,7 +71,7 @@ export async function buildSite(w: World, o: { structure: "INDEPENDENT_ORGANIZAT
   await w.app.addEquipment(adm, { id: s.ct, branchId: s.branchId, name: "CT 1", modalities: ["CT"], requiredQualification: "CT_OPERATOR", turnaroundMinutes: 10 });
   await w.app.addEquipment(adm, { id: s.us, branchId: s.branchId, name: "US 1", modalities: ["US"] });
   await w.app.setConfig(A, "entitlements", ["radiology.access", "radiology.marketplace"], "subscription granted (synthetic)");
-  await w.app.setConfig(adm, "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" } }, "enable for test");
+  await w.app.setConfig({ ...adm, role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" } }, "enable for test");
   await w.app.setConfig(adm, "release_policy", { releaseRequiresPayment: false, peerReviewRequired: false }, "defaults");
   if (o.connected) for (const [level, lid] of [["organization", id], ["branch", s.branchId], ["department", s.deptId], ["service", s.ctService], ["service", s.usService]] as const) await w.app.setMarketplaceSwitch(adm, level, lid, true, "connect");
   const pt = await w.app.registerPatient(who.reception(id), { fullName: "Synthetic Patient", dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` });

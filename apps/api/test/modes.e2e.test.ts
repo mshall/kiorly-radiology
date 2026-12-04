@@ -90,5 +90,5 @@ test("unsupported department type and unentitled organisation are refused", asyn
   await w.app.provisionOrganization(who.kiorly(id), { id, name: id, orgCode: "NOE", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
   await w.app.addBranch(who.admin(id), { id: `${id}b`, name: "b" }); await w.app.addDepartment(who.admin(id), { id: `${id}d`, branchId: `${id}b`, type: "radiology", name: "d" });
   const m = await w.app.operatingMode(who.reception(id), { branchId: `${id}b`, departmentId: `${id}d` });
-  assert.equal(m.mode.verticalAvailable, false); assert.ok(m.mode.unavailableReasons.includes("NOT_ENTITLED")); assert.ok(m.mode.unavailableReasons.includes("VERTICAL_FLAG_OFF"));
+  assert.equal(m.mode.verticalAvailable, false); assert.ok(m.mode.unavailableReasons.includes("NOT_ENTITLED")); assert.ok(!m.mode.unavailableReasons.includes("VERTICAL_FLAG_OFF"), "GA: the master switch is ON by default; the entitlement still decides");
 });

@@ -20,8 +20,8 @@ test("the routed set is the four Radiology vertical events when on, none when of
 test("off (default): local only; on (with gate evidence): queued for Kiorex; the hold is placed either way", async () => {
   const a = slot("10"); await w.app.placeBookingHold(who.reception(S.orgId), { serviceId: S.usService, equipmentId: S.us, start: a.start, end: a.end, patientKey: S.patientKey, channel: "STAFF" });
   assert.deepEqual(await held(), ["SENT"]);
-  await rejectsCode(w.app.setConfig(who.admin(S.orgId), "flags", { enabled: [...BASE, "radiology.vertical_events"], gateEvidence: EV }, "on without evidence"), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: [...BASE, "radiology.vertical_events"], gateEvidence: { ...EV, "radiology.vertical_events": "VE-WC synthetic test evidence" } }, "on");
+  await rejectsCode(w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: [...BASE, "radiology.vertical_events"], gateEvidence: EV }, "on without evidence"), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: [...BASE, "radiology.vertical_events"], gateEvidence: { ...EV, "radiology.vertical_events": "VE-WC synthetic test evidence" } }, "on");
   const b = slot("11"); await w.app.placeBookingHold(who.reception(S.orgId), { serviceId: S.usService, equipmentId: S.us, start: b.start, end: b.end, patientKey: S.patientKey, channel: "STAFF" });
   assert.deepEqual(await held(), ["SENT", "PENDING"]);
 });

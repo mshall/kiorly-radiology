@@ -1,4 +1,5 @@
 import { checkPrepConfig } from "./prep.ts";
+import { effectiveFlags } from "./pacs-integration.ts";
 import { checkProtocolConfig } from "./protocols.ts";
 import { checkReferenceLevels } from "./dose.ts";
 import { checkLedgerVat } from "./accountant-export.ts";
@@ -76,9 +77,18 @@ export function setupApi(d: Deps) {
     if (!CONFIG_KEYS.includes(key)) throw new DomainError("UNKNOWN_CONFIG_KEY", key);
     if (!reason?.trim()) throw new DomainError("REASON_REQUIRED", "configuration changes need a reason");
     // which platform merchant receives the money (model A and model B) is set by a Kiorly administrator, never by the centre itself
-    if (key === "entitlements" || key === "walk_in_modalities" || key === "kiorly_pay") requireRole(p, "KIORLY_ADMIN"); else requirePermission(p, "radiology.admin");
+    if (key === "entitlements" || key === "walk_in_modalities" || key === "kiorly_pay") requireRole(p, "KIORLY_ADMIN");
+    else if (!(key === "flags" && p.role === "KIORLY_ADMIN")) requirePermission(p, "radiology.admin");
     validateConfig(key, value, p);
     return db.tenant(p.orgId, async (c) => {
+      if (key === "flags" && p.role !== "KIORLY_ADMIN") {
+        // GA: a centre runs its own modules (on, or off through flags.disabled), but switching ON a launch-locked flag (a human, regulator or vendor gate:
+        // live payments, dictation, teleradiology, ...) is a Kiorly administrator's act; flags already on stay on when the centre edits the others
+        const prev = new Set(((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [p.orgId])).rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? []);
+        const locked = new Set(radiologyManifest.featureFlags.filter((f) => f.launchLocked).map((f) => f.key));
+        const added = (((value as { enabled?: string[] })?.enabled ?? []) as string[]).filter((f) => locked.has(f) && !prev.has(f));
+        if (added.length) throw new DomainError("FORBIDDEN", `only a Kiorly administrator switches on a launch-locked flag (${added.join(", ")})`);
+      }
       const cur = await c.query("select coalesce(max(version),0) v from config_versions where org_id=$1 and key=$2", [p.orgId, key]);
       const version = (cur.rows[0].v as number) + 1;
       await c.query("insert into config_versions(org_id,key,version,value,created_by,reason) values($1,$2,$3,$4,$5,$6)", [p.orgId, key, version, JSON.stringify(value), p.userId, reason]);
@@ -99,7 +109,8 @@ export function setupApi(d: Deps) {
         if (def.launchLocked && !evidence[f]?.trim()) throw new DomainError("LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE", `${f} needs gate evidence`);
       }
       // world-class features ship ON (contracts 1.56.0); an organisation may switch one OFF here (never a launch-locked flag or a safety control)
-      for (const f of ((v?.disabled ?? []) as string[])) { const def = defs.get(f); if (!def || def.launchLocked) throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
+      // the master switch is not the centre's to turn off (suspension is the subscription's or a Kiorly administrator's act)
+      for (const f of ((v?.disabled ?? []) as string[])) { const def = defs.get(f); if (!def || def.launchLocked || f === "radiology.enabled") throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
     } else if (key === "release_policy") {
       if (typeof v?.releaseRequiresPayment !== "boolean" || typeof v?.peerReviewRequired !== "boolean") throw new DomainError("INVALID_CONFIG", "release policy needs two booleans");
     } else if (key === "retention") {
@@ -187,9 +198,10 @@ export function setupApi(d: Deps) {
     const svc = scope.serviceId ? (await c.query("select marketplace_enabled from services where id=$1", [scope.serviceId])).rows[0] : { marketplace_enabled: true };
     if (!br || !dep || !svc) throw new DomainError("NOT_FOUND", "scope");
     const ent = await getConfig<string[]>(c, p.orgId, "entitlements", []);
-    const flags = await getConfig<{ enabled?: string[] }>(c, p.orgId, "flags", {});
+    // GA: the effective flags (defaults ON unless switched off; launch-locked only with their gate), not only the explicit enabled list
+    const eff = await effectiveFlags(c, p.orgId);
     return {
-      structure: org.structure, kiorex: org.kiorex, country: org.country, grantedEntitlements: ent, enabledFlags: flags.enabled ?? [],
+      structure: org.structure, kiorex: org.kiorex, country: org.country, grantedEntitlements: ent, enabledFlags: Object.keys(eff).filter((k) => eff[k]),
       hostOrganizationVerticals: org.host_verticals,
       marketplaceSwitches: { organization: org.marketplace_enabled, branch: br.marketplace_enabled, department: dep.marketplace_enabled, service: svc.marketplace_enabled },
       kiorexReachable: true,

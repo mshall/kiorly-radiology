@@ -49,6 +49,6 @@ test("MANUAL payer: rejection needs a code, a corrected claim is linked; denials
   const re = await w.app.claimAction(rec(), c.claim.claimId, "resubmit", { idempotencyKey: "claim-us-0001-r1" }); assert.ok(re.resubmitted!.claimId !== c.claim.claimId);
   const list = await w.app.listClaims(fin()); assert.ok(list.claims.length >= 3); assert.ok(list.denials);
   await rejectsCode(w.app.listClaims(rec()), "FORBIDDEN");
-  await w.app.setConfig(adm(), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.insurance_claims"] }, "off");
+  await w.app.setConfig({ ...adm(), role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.insurance_claims"] }, "off");
   await rejectsCode(w.app.createClaim(rec(), { patientKey: S.patientKey, payerRef: "manualco", idempotencyKey: "claim-us-0002", items: [] }), "FEATURE_DISABLED");
 });

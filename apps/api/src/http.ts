@@ -33,10 +33,11 @@ export class RateLimiter {
 type Handler = (ctx: { p: Principal; body: any; raw: string; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; h: Handler }
 
-export function buildServer(app: App, tokens: TokenService, opts: { staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+export function buildServer(app: App, tokens: TokenService, opts: { staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const stats = opts.stats ?? new requestStats.ApiStats(); const AVAILABILITY = { name: "api-availability", target: 0.999 };
   const sloReport = () => ({ ...requestStats.availabilityReport(stats, AVAILABILITY), latency: stats.summary(() => true, 60) });
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
+  const signupLimiter = opts.signupLimiter ?? new RateLimiter(5, 3_600_000);
   const routes: Route[] = [];
   const DOC_CSP = "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   const counters = new Map<string, number>(); const bump = (k: string) => counters.set(k, (counters.get(k) ?? 0) + 1);
@@ -353,6 +354,13 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/integrations/drive/exports/:id/retry", ({ p, params }) => app.driveRetryExport(p, params[0]!));
   add("POST", "/v1/reports/:id/drive-export", ({ p, params }) => app.driveExportReport(p, params[0]!));
   add("POST", "/v1/exams/:id/drive-export", ({ p, params }) => app.driveExportStudy(p, params[0]!));
+  // GA: self-serve sign-up of a new centre (Lite; the owner is invited by phone and signs in with Kiorex Passport); a few per address per hour
+  add("POST", "/v1/public/signup", async ({ body, headers }) => {
+    if (!signupLimiter.allow(`su:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many sign-ups from this address, try again later");
+    return app.signupCentre(body ?? {});
+  }, false);
+  // the organisation's effective feature switches, so the web and staff apps hide what is off instead of failing
+  add("GET", "/v1/features", ({ p }) => app.features(p));
   // public: uniform answer, rate limited
   add("POST", "/v1/public/verify", async ({ body, headers }) => {
     if (!limiter.allow(String(headers["x-forwarded-for"] ?? "local"))) throw new DomainError("RATE_LIMITED", "too many attempts");

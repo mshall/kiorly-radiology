@@ -30,6 +30,26 @@
         <button type="button" id="devgo" class="btn secondary block" data-i="loginSignIn">Sign in (test)</button>
       </div>
     </div>
+    <details id="signupbox"><summary data-i="suOpen">New imaging centre? Create your account</summary>
+      <form id="signupform" class="form" novalidate>
+        <label><span data-i="suCentre">Centre name</span><input name="centreName" required minlength="2" maxlength="120" autocomplete="organization"></label>
+        <label><span data-i="suOwner">Your name</span><input name="ownerName" required minlength="2" maxlength="120" autocomplete="name"></label>
+        <label><span data-i="suPhone">Your mobile number (the one you use for Kiorex Passport)</span><input name="ownerPhone" type="tel" inputmode="tel" required dir="ltr" autocomplete="tel" placeholder="+201000000000"></label>
+        <label><span data-i="suBranch">Branch name (optional)</span><input name="branchName" maxlength="120"></label>
+        <fieldset><legend data-i="suModalities">Examinations you offer</legend>
+          <label class="check"><input type="checkbox" name="modalities" value="XRAY" checked> <span data-i="suXRAY">X-ray</span></label>
+          <label class="check"><input type="checkbox" name="modalities" value="US"> <span data-i="suUS">Ultrasound</span></label>
+          <label class="check"><input type="checkbox" name="modalities" value="CT"> <span data-i="suCT">CT scan</span></label>
+          <label class="check"><input type="checkbox" name="modalities" value="MRI"> <span data-i="suMRI">MRI</span></label>
+          <label class="check"><input type="checkbox" name="modalities" value="MAMMO"> <span data-i="suMAMMO">Mammography</span></label>
+          <label class="check"><input type="checkbox" name="modalities" value="DEXA"> <span data-i="suDEXA">Bone density (DEXA)</span></label>
+        </fieldset>
+        <p class="hint" data-i="suHint">Your centre starts on the free Lite plan. You become its administrator when you sign in with Kiorex Passport using this mobile number.</p>
+        <p id="signuperr" class="err" role="alert"></p>
+        <button type="submit" class="btn primary block" data-i="suCreate">Create my centre</button>
+        <p id="signupdone" role="status" aria-live="polite"></p>
+      </form>
+    </details>
     <details id="authbox"><summary data-i="loginToken">Use an access token</summary>
       <div class="form"><label for="token"><span data-i="token">Access token</span><input id="token" type="password" autocomplete="off" spellcheck="false"></label>
       <button id="save" type="button" class="btn secondary block" data-i="save">Use token</button><p id="who" role="status"></p></div>
@@ -177,6 +197,7 @@
   </section>
   <section id="ops" class="panel" hidden>
     <p class="hint" data-i="opsHint">Forms, insurance claims, stock and data requests. Every action is checked and recorded by the server.</p>
+    <div data-feature="radiology.digital_forms">
     <h2 data-i="frmTitle">Digital forms</h2>
     <form id="opformform" class="card stack">
       <div class="row"><label class="grow"><span data-i="frmRef">Form reference</span><input name="templateRef" required dir="ltr" pattern="[a-z0-9_\-]{2,60}" autocomplete="off"></label>
@@ -185,22 +206,31 @@
       <label><span data-i="frmFields">Questions</span><textarea name="fields" rows="3" dir="ltr" required></textarea></label>
       <p id="opformerr" class="err" role="alert"></p><button type="submit" class="btn primary" data-i="frmSave">Save draft</button></form>
     <div id="oplforms" class="stack" aria-live="polite"></div>
+    </div>
+    <div data-feature="radiology.insurance_claims">
     <h2 data-i="clTitle">Insurance claims</h2>
     <div id="oplclaims" class="stack" aria-live="polite"></div>
+    </div>
+    <div data-feature="radiology.inventory">
     <h2 data-i="skTitle">Stock</h2>
     <form id="opstockform" class="card stack">
       <div class="row"><label class="grow"><span data-i="skSku">Item code</span><input name="sku" required dir="ltr" autocomplete="off"></label><label class="grow"><span data-i="skLocation">Location</span><input name="locationRef" required dir="ltr" value="main"></label><label class="grow"><span data-i="skQty">Quantity</span><input name="qty" type="number" min="1" required></label></div>
       <div class="row"><label class="grow"><span data-i="skLot">Lot number</span><input name="lotNo" dir="ltr"></label><label class="grow"><span data-i="skExpires">Expires on</span><input name="expiresOn" type="date"></label></div>
       <p id="opstockerr" class="err" role="alert"></p><div class="row"><button type="submit" class="btn primary" data-i="skReceive">Receive</button><button type="button" id="opstockexpire" class="btn ghost" data-i="skExpire">Write off expired lots</button></div></form>
     <div id="oplstock" class="stack" aria-live="polite"></div>
+    </div>
+    <div data-feature="radiology.feedback">
     <h2 data-i="rvTitle">Patient reviews on Kiorex</h2>
     <p class="hint" data-i="rvHint">Reviews patients left for this centre on Kiorex. Your reply is public on the centre's profile; do not mention health details.</p>
     <div id="oplreviews" class="stack" aria-live="polite"></div>
+    </div>
+    <div data-feature="radiology.data_requests">
     <h2 data-i="dsTitle">Data requests</h2>
     <form id="opdsform" class="card stack"><div class="row"><label class="grow"><span data-i="dsPatient">Patient key</span><input name="patientKey" required dir="ltr" autocomplete="off"></label>
       <label class="grow"><span data-i="dsKind">Request</span><select name="kind"><option value="ACCESS" data-i="dk_ACCESS">Access</option><option value="PORTABILITY" data-i="dk_PORTABILITY">Portability</option><option value="CORRECTION" data-i="dk_CORRECTION">Correction</option><option value="ERASURE" data-i="dk_ERASURE">Erasure</option><option value="OBJECTION" data-i="dk_OBJECTION">Objection</option></select></label></div>
       <p id="opdserr" class="err" role="alert"></p><button type="submit" class="btn primary" data-i="dsReceive">Record request</button></form>
     <div id="oplds" class="stack" aria-live="polite"></div>
+    </div>
   </section>
   <section id="admin" class="panel" hidden>
     <div class="row"><h2 data-i="staffTitle">Staff</h2><span class="spacer"></span><button type="button" id="staffadd" class="btn primary" data-i="staffInvite">Invite staff member</button></div>
@@ -213,6 +243,8 @@
       <div class="row"><button type="submit" class="btn primary" data-i="staffInvite">Invite staff member</button><button type="button" id="staffcancel" class="btn ghost" data-i="cancel">Cancel</button></div>
     </form>
     <div id="stafflist" class="stack"></div>
+    <h2 data-i="subTitle">Subscription</h2>
+    <div id="subbox" class="stack" aria-live="polite"></div>
     <h2 data-i="credTitle">Staff credentials</h2>
     <p class="banner info" role="note" data-i="credHow">Report signing and screening-rule approval follow this register, not the sign-in. One person enters a licence or registration; another checks it with the issuer and verifies it.</p>
     <form id="credform" class="card stack">
@@ -260,6 +292,7 @@
     <div class="row"><h2 data-i="integrations">Integrations</h2><span class="spacer"></span><button id="ixrefresh" type="button" data-i="refresh">Refresh</button></div>
     <p id="ixmsg" role="status" aria-live="polite" class="hint"></p>
 
+    <div data-feature="radiology.pacs.dicomweb">
     <h2 data-i="ixPacsTitle">PACS (DICOMweb)</h2>
     <p class="hint" data-i="ixPacsHint">Connect this centre's image archive.</p>
     <p id="ixpacsstatus" aria-live="polite"></p>
@@ -295,6 +328,8 @@
     <h3 data-i="ixAttachments">Report attach-back queue</h3>
     <ul id="ixattach" class="list" aria-live="polite"></ul>
 
+    </div>
+    <div data-feature="radiology.drive_sync">
     <h2 data-i="ixDriveTitle">Google Drive export</h2>
     <p class="hint" data-i="ixDriveHint">Send released reports and images to a folder in your own Google Drive.</p>
     <p id="ixdrivestatus" aria-live="polite"></p>
@@ -308,6 +343,7 @@
     <form id="ixdriveoffform" hidden><label><span data-i="reason">Reason</span> <input name="reason" required></label><button type="submit" data-i="ixDisconnect">Disconnect and revoke access</button></form>
     <h3 data-i="ixExports">Exports</h3>
     <ul id="ixexports" class="list" aria-live="polite"></ul>
+    </div>
   </section>
   <details class="card" id="techlog" hidden><summary data-i="showLog">Technical log</summary><pre id="out" tabindex="0"></pre></details>
 </main>

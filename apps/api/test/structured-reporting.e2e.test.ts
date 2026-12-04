@@ -39,7 +39,7 @@ test("with the centre's approved rule: signing creates the follow-up with its du
 });
 
 test("switched off for the organisation: no coded assessment is accepted (the text report works as before)", async () => {
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.structured_reporting"] }, "off");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.structured_reporting"] }, "off");
   const f = await draftFlow(w, S, "10");
   await rejectsCode(w.app.saveReportDraft(f.rad, f.reportId, { ...text, structured: { scheme: "LUNGRADS", category: "2" } }), "FEATURE_DISABLED");
   await w.app.saveReportDraft(f.rad, f.reportId, text); assert.equal((await w.app.signReport(f.rad, f.reportId)).state, "SIGNED");

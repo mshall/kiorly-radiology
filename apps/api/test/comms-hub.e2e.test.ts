@@ -10,7 +10,7 @@ import type { World, Site } from "./helpers.ts";
 
 const CB = "synthetic-comms-callback-secret-01";
 let w: World; let S: Site; let hour = 0;
-const flags = (on: boolean) => w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...(on ? ["radiology.comms_via_hub"] : [])], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", ...(on ? { "radiology.comms_via_hub": "G-test" } : {}) } }, "comms test");
+const flags = (on: boolean) => w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...(on ? ["radiology.comms_via_hub"] : [])], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", ...(on ? { "radiology.comms_via_hub": "G-test" } : {}) } }, "comms test");
 const rows = async () => (await w.db.system((c) => c.query("select id, purpose, state, attempts, idempotency_key, request, final_status from comms_outbox where org_id=$1 order by created_at", [S.orgId]))).rows;
 const chain = [{ level: 0, recipientUserId: "dr-ref", ackWithinMinutes: 10 }, { level: 1, recipientUserId: "director-1", ackWithinMinutes: 10 }];
 async function critical(channels: ("PUSH" | "SMS" | "PHONE_CALL" | "EMAIL")[] = ["PUSH", "PHONE_CALL"]) {

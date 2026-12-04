@@ -12,8 +12,8 @@ const gw = () => ({ userId: "edge-gw-1", orgId: S.orgId, role: "SERVICE", permis
 
 test("listener status: OFF by default, ON only with gate evidence, refused to anyone but the gateway identity", async () => {
   assert.deepEqual(await w.app.gatewayListenerStatus(gw()), { enabled: false });
-  await rejectsCode(w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.edge_gateway"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" } }, "no evidence"), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.edge_gateway"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2", "radiology.edge_gateway": "MODALITY-VALIDATION-REC-1 (synthetic)" } }, "validated");
+  await rejectsCode(w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.edge_gateway"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" } }, "no evidence"), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.edge_gateway"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2", "radiology.edge_gateway": "MODALITY-VALIDATION-REC-1 (synthetic)" } }, "validated");
   assert.deepEqual(await w.app.gatewayListenerStatus(gw()), { enabled: true });
   await rejectsCode(w.app.gatewayListenerStatus(who.reception(S.orgId)), "FORBIDDEN");
 });

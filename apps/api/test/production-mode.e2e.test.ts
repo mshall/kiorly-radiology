@@ -49,7 +49,7 @@ test("configuration: simulated mode is refused on pilot and prod, allowed for lo
 let w: World; let S: Site;
 before(async () => { w = await createWorld(() => ({ productionMode: true, providerEnvironment: "prod" as const })); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rprod" }); });
 after(async () => { await w.close(); });
-const enable = (...flags: string[]) => w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...flags], gateEvidence: Object.fromEntries(["radiology.enabled", "radiology.marketplace", ...flags].map((f) => [f, "TEST-GATE"])) }, "enable for test");
+const enable = (...flags: string[]) => w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...flags], gateEvidence: Object.fromEntries(["radiology.enabled", "radiology.marketplace", ...flags].map((f) => [f, "TEST-GATE"])) }, "enable for test");
 
 test("production providers: a flag that is on with no adapter row refuses to run the simulated fixture (upload refused, nothing stored, PACS query refused)", async () => {
   await enable("radiology.upload_scan", "radiology.provider_pacs");
@@ -71,7 +71,7 @@ test("outside production the old behaviour is unchanged: no adapter row still me
   const dev = await createWorld(() => ({ providerEnvironment: "staging" as const }));
   try {
     const s = await buildSite(dev, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rdev" });
-    await dev.app.setConfig(who.admin(s.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.provider_pacs"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.provider_pacs": "G" } }, "t");
+    await dev.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.provider_pacs"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.provider_pacs": "G" } }, "t");
     const f = await fullFlow(dev, s, { hh: "10", until: "acquired" });
     const r = await dev.app.providerPacsStudies(who.tech(s.orgId), f.examId); assert.equal(r.provenance, "SIMULATED");
   } finally { await dev.close(); }

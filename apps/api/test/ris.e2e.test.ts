@@ -249,7 +249,7 @@ test("appointment reminders are queued once for confirmed bookings in the next 2
   const first = await w.app.reminderTick(); assert.ok(first.queued >= 1); assert.equal((await w.app.reminderTick()).queued, 0);
 });
 
-test("onboarding through super-admin: one call creates a usable centre, flags stay off, duplicates and non-admins refused", async () => {
+test("onboarding through super-admin: one call creates a usable centre, gated flags stay off, duplicates and non-admins refused", async () => {
   const id = `onb_${randomUUID().slice(0, 6)}`; const A = who.kiorly(id);
   await rejectsCode(w.app.onboardOrganization(who.admin(id), { id, name: "x", orgCode: "ON1", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["CT"] }), "FORBIDDEN");
   await rejectsCode(w.app.onboardOrganization(A, { id, name: "x", orgCode: "ON1", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["NOPE" as any] }), "INVALID_ONBOARDING");
@@ -257,10 +257,10 @@ test("onboarding through super-admin: one call creates a usable centre, flags st
   assert.equal(out.services.length, 3); assert.deepEqual(out.flagsEnabled, []);
   const adm = who.admin(id); const cat = await w.app.catalog(adm); assert.equal(cat.services.length, 3); assert.equal(cat.equipment.find((e: any) => e.id.endsWith("_ct")).ae_title, "NILE_CT");
   const tpls = await w.app.listTemplates(adm); assert.equal(tpls.length, 6, "three modalities, English and Arabic"); assert.ok(tpls.some((t: any) => t.language === "ar" && /[؀-ۿ]/.test(t.findings)));
-  const boot = await w.app.mobileBootstrap(who.radiologist(id)); assert.equal(boot.modules.every((m: any) => !m.enabled), true, "everything off until the flags are enabled");
+  const boot = await w.app.mobileBootstrap(who.radiologist(id)); assert.ok(boot.modules.some((m: any) => m.enabled), "GA: the base product is on without configuration"); assert.equal(boot.flags["radiology.kiorly_pay"], undefined, "gated flags stay off");
   await rejectsCode(w.app.onboardOrganization(A, { id, name: "x", orgCode: "ON2", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["CT"] }), "DUPLICATE");
   const id2 = `onb_${randomUUID().slice(0, 6)}`;
-  await rejectsCode(w.app.onboardOrganization(who.kiorly(id2), { id: id2, name: "Gate", orgCode: "GT1", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["US"], enable: { flags: ["radiology.enabled"], gateEvidence: {} } }), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
+  await rejectsCode(w.app.onboardOrganization(who.kiorly(id2), { id: id2, name: "Gate", orgCode: "GT1", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["US"], enable: { flags: ["radiology.marketplace"], gateEvidence: {} } }), "LAUNCH_LOCKED_NEEDS_GATE_EVIDENCE");
 });
 
 test("catalogue and read models respect tenant and department scope", async () => {

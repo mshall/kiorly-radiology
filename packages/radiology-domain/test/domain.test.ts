@@ -377,7 +377,15 @@ test("radiology manifest passes the framework conformance suite across all four 
   // no manifest flag defaults on while the vertical is BUILD; the world-class features (contracts 1.56.0, founder defaults ON) are not launch-locked,
   // their ON default comes from the contracts catalogue (apps/api featureOn); every other flag stays launch-locked
   const WORLD_CLASS = new Set(["online_booking", "waitlist", "digital_forms", "insurance_claims", "followup_reminders", "feedback", "analytics", "inventory", "equipment", "credential_alerts", "data_requests", "referrer_portal", "self_checkin", "structured_reporting", "dose_tracking", "protocolling", "outside_import", "prep_instructions", "screening_programme"].map((k) => `radiology.${k}`));
-  assert.ok(radiologyManifest.featureFlags.every((f) => !f.defaultOn && (f.launchLocked || WORLD_CLASS.has(f.key))));
+  // GA (4 Dec 2026): a launch-locked flag (human, regulator or vendor gate) never defaults ON; the base product (master switch, queue, referral inbox,
+  // tenant PACS) and the world-class modules default ON and are unlocked; screening-rule approval is the centre's own choice (unlocked, OFF)
+  const BASE = new Set(["radiology.enabled", "radiology.queue", "radiology.inbound_inbox", "radiology.pacs.dicomweb"]);
+  assert.equal(radiologyManifest.status, "GA");
+  for (const f of radiologyManifest.featureFlags) {
+    if (f.launchLocked) assert.equal(f.defaultOn, false, `${f.key}: gated, so OFF`);
+    else if (BASE.has(f.key) || WORLD_CLASS.has(f.key.replace(/^radiology\./, "")) || WORLD_CLASS.has(f.key)) assert.equal(f.defaultOn, true, `${f.key}: base or module, ON`);
+    else assert.equal(f.key, "radiology.safety.rule_approval", `${f.key}: unexpected unlocked flag`);
+  }
   assert.ok(radiologyManifest.integrations.every((i) => i.validationStatus === "NOT_VALIDATED"));
   assert.equal(new VerticalRegistry().register(radiologyManifest), undefined);
 });

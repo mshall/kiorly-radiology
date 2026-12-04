@@ -131,7 +131,7 @@ test("real mode, radiology.kiorly_pay on, renewals not configured: a configurati
   const { subscriptionApi } = await import("../src/subscription.ts");
   const S6 = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "sub6" });
   const FLAGS = ["radiology.enabled", "radiology.kiorly_pay"];
-  await w.app.setConfig(who.admin(S6.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
+  await w.app.setConfig(who.kiorly(S6.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
   await w.app.subscriptionPaymentMethod(owner(S6.orgId), { tokenRef: "tok_6", last4: "6666" });
   await w.app.subscriptionActivate(owner(S6.orgId), { edition: "RADIOLOGY_PRO" });
   const end = new Date((await subRow(S6.orgId)).current_period_end).getTime();

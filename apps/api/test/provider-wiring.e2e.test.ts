@@ -8,7 +8,7 @@ import type { Site, World } from "./helpers.ts";
 
 let w: World; let S: Site; let T: Site; let current = new providers.FixtureTransport([]); let stream: providers.StreamTransport = async () => { throw new Error("no stream"); }; let n = 0;
 const adm = (o: string) => who.admin(o);
-const enable = (org: string, ...flags: string[]) => w.app.setConfig(adm(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...flags], gateEvidence: Object.fromEntries(["radiology.enabled", "radiology.marketplace", ...flags].map((f) => [f, "G-test"])) }, "enable provider wiring for the test");
+const enable = (org: string, ...flags: string[]) => w.app.setConfig({ ...adm(org), role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace", ...flags], gateEvidence: Object.fromEntries(["radiology.enabled", "radiology.marketplace", ...flags].map((f) => [f, "G-test"])) }, "enable provider wiring for the test");
 const setP = (org: string, family: string, mode: string, adapter = "", settings: Record<string, string> = {}) => w.app.providerSettings(adm(org), family, { mode, adapter, settings });
 const rows = async (sql: string, a: unknown[] = []) => (await w.db.system((c) => c.query(sql, a))).rows;
 before(async () => {
@@ -71,7 +71,7 @@ test("E47 in production only a LIVE scan counts: a simulated scanner is refused,
   const wp = await createWorld(() => ({ providerEnvironment: "prod" as const }));
   try {
     const s = await buildSite(wp, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "pvprod" });
-    await wp.app.setConfig(who.admin(s.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G" } }, "x");
+    await wp.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G" } }, "x");
     await wp.app.providerSettings(who.admin(s.orgId), "malware_scan", { mode: "simulated" });
     const f = await fullFlow(wp, s, { hh: "09", until: "acquired" }); const b = dicomLike("PROD"); await rejectsCode(wp.app.manualUpload(who.tech(s.orgId), f.examId, { bytes: b, declaredSha256: integrity(b) }), "UPLOAD_NOT_VERIFIED_CLEAN");
   } finally { await wp.close(); }

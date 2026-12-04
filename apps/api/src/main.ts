@@ -62,7 +62,7 @@ const app = buildApp({
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
   commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
   // WS5 Kiorly Pay: the signed product client and the callback secrets; all three of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY, KX_SECRET_PAY_PRODUCT or none (src/config.ts)
-  referenceFeed: feedConn(env),
+  referenceFeed: feedConn(env), selfSignup: env.RM_SELF_SIGNUP !== "off",
   billingMode: () => env.RM_BILLING_MODE, saasOrgId: env.KIORLY_PAY_SAAS_ORG_ID, subscriptionPolicyJson: env.RM_SUBSCRIPTION_POLICY_JSON,
   // E33 renewals: pay-contract chargeSavedMethod toward the Kiorly SaaS merchant (model C, MIT); only reached with RM_BILLING_MODE=real and radiology.kiorly_pay on
   chargeSavedMethod: env.KIOREX_PAY_URL && env.KIOREX_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT && env.KIORLY_PAY_SAAS_ORG_ID ? ((client, saasOrgId) => (x: { tokenId: string; payerOrgRef: string; amountMinor: number; currency: string; subjectId: string; idempotencyKey: string }) =>

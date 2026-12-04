@@ -42,7 +42,7 @@ test("instructions by service before modality; staff and the owning patient see 
   const logged = await w.db.system((c) => c.query("select template, data from notifications_log where idempotency_key=$1", [`prep:${ct}`]));
   assert.equal(logged.rows[0].template, "radiology_prep_instructions"); assert.deepEqual(Object.keys(logged.rows[0].data), ["bookingId"], "ids only, no prep text in the message");
 
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.prep_instructions"] }, "switch off");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.prep_instructions"] }, "switch off");
   assert.equal((await w.app.bookingPrep(who.reception(S.orgId), us)).prep, null, "off: nothing shown");
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: [] }, "back on");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: [] }, "back on");
 });

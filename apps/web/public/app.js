@@ -868,7 +868,7 @@ const nav = $("#sidenav"), menuBtn = $("#menubtn");
 menuBtn.addEventListener("click", () => { const o = nav.classList.toggle("open"); menuBtn.setAttribute("aria-expanded", String(o)); });
 // Sign-in page until there is a session; the app after
 let authCfg = { passport: { enabled: false }, devLogin: false };
-const sessionUi = () => { $("#login").hidden = !!token; $("#app").hidden = !token; $("#signout").hidden = !token; if (!token) void loadLogin(); };
+const sessionUi = () => { $("#login").hidden = !!token; $("#app").hidden = !token; $("#signout").hidden = !token; if (!token) void loadLogin(); else void applyFeatures(); };
 const keepToken = (t) => { token = t; try { sessionStorage.setItem("rm_token", token); } catch { /* optional */ } };
 async function loadLogin() { // what this environment offers: Kiorex Passport, and the test sign-in on test environments only
   try { const r = await fetch("/v1/auth/config"); if (r.ok) authCfg = await r.json(); } catch { /* API unreachable: Passport shows as unavailable */ }
@@ -931,7 +931,7 @@ for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener(
   void ris?.refresh[tab.dataset.tab]?.();
   if (tab.dataset.tab === "overview") void quality.loadAnalytics();
   if (tab.dataset.tab === "ops") void ops.loadAll();
-  if (tab.dataset.tab === "admin") { void loadStaff(); void quality.loadCredentials(); void quality.loadFollowups(); }
+  if (tab.dataset.tab === "admin") { void loadStaff(); void quality.loadCredentials(); void quality.loadFollowups(); void loadSubscription(); }
 });
 const forms = {
   booking: (f) => api("POST", "/v1/bookings", { serviceId: f.serviceId, patientKey: f.patientKey, equipmentId: f.equipmentId, start: iso(f.start), end: iso(f.end), ...(f.referralId ? { referralId: f.referralId } : {}) }, { "idempotency-key": crypto.randomUUID() }),
@@ -1269,6 +1269,76 @@ if ("BarcodeDetector" in window) {
       while (stream) { const found = await det.detect(video).catch(() => []); const hit = found.map((f) => f.rawValue).find(isToken); if (hit) { stop(); void startScan(hit); return; } await new Promise((r) => setTimeout(r, 300)); }
     } catch { stop(); }
   });
+}
+
+// ===== GA (4 Dec 2026): self-serve sign-up, the centre's subscription, and sections hidden when their feature is off =====
+Object.assign(T.en, {
+  suOpen: "New imaging centre? Create your account", suCentre: "Centre name", suOwner: "Your name", suPhone: "Your mobile number (the one you use for Kiorex Passport)", suBranch: "Branch name (optional)",
+  suModalities: "Examinations you offer", suXRAY: "X-ray", suUS: "Ultrasound", suCT: "CT scan", suMRI: "MRI", suMAMMO: "Mammography", suDEXA: "Bone density (DEXA)",
+  suHint: "Your centre starts on the free Lite plan. You become its administrator when you sign in with Kiorex Passport using this mobile number.", suCreate: "Create my centre",
+  suDone: "Your centre is ready. Sign in with Kiorex Passport using the mobile number you entered.", suPickOne: "Choose at least one examination.",
+  subTitle: "Subscription", subPlan: "Plan", subStatus: "Status", subRenews: "Renews on", subEnds: "Ends on", subPayment: "Payment method", subNoPayment: "No payment method on file yet",
+  subPriceTbc: "Price to be confirmed", subUpgrade: "Upgrade", subCurrent: "Current plan", subAutoOn: "Turn automatic renewal on", subAutoOff: "Turn automatic renewal off",
+  subAutoOffTitle: "Turn automatic renewal off?", subAutoOffBody: "At the end of the period the centre moves to the free Lite plan. Your data is kept.", subAutoOffOk: "Turn off",
+  subActivated: "Plan activated. The first charge is at the end of the period.", subNeedsPayment: "Add a payment method before the period ends.", perMONTHLY: "per month", perANNUAL: "per year",
+  plan_LITE: "Lite (free)", plan_RADIOLOGY_PRO: "Radiology Pro", st_ACTIVE: "Active", st_PAST_DUE: "Payment overdue", st_SUSPENDED: "Suspended",
+  e_NO_ACTIVE_PRICE: "This plan has no price in your market yet. Kiorly will confirm it.", e_PLAN_REQUIRED: "Choose a paid plan.", e_ALREADY_PAID: "The centre is already on a paid plan.", e_PAN_NOT_ACCEPTED: "Card numbers are never entered here.",
+});
+Object.assign(T.ar, {
+  suOpen: "مركز أشعة جديد؟ أنشئ حسابك", suCentre: "اسم المركز", suOwner: "اسمك", suPhone: "رقم هاتفك المحمول (المستخدم في كيوركس باسبورت)", suBranch: "اسم الفرع (اختياري)",
+  suModalities: "الفحوصات التي تقدمها", suXRAY: "أشعة سينية", suUS: "موجات صوتية", suCT: "أشعة مقطعية", suMRI: "رنين مغناطيسي", suMAMMO: "أشعة الثدي", suDEXA: "قياس كثافة العظام",
+  suHint: "يبدأ مركزك على باقة لايت المجانية. تصبح مديره عند تسجيل الدخول بكيوركس باسبورت بهذا الرقم.", suCreate: "أنشئ مركزي",
+  suDone: "مركزك جاهز. سجّل الدخول بكيوركس باسبورت بالرقم الذي أدخلته.", suPickOne: "اختر فحصًا واحدًا على الأقل.",
+  subTitle: "الاشتراك", subPlan: "الباقة", subStatus: "الحالة", subRenews: "يتجدد في", subEnds: "ينتهي في", subPayment: "وسيلة الدفع", subNoPayment: "لا توجد وسيلة دفع محفوظة بعد",
+  subPriceTbc: "السعر يُحدد لاحقًا", subUpgrade: "ترقية", subCurrent: "الباقة الحالية", subAutoOn: "تشغيل التجديد التلقائي", subAutoOff: "إيقاف التجديد التلقائي",
+  subAutoOffTitle: "إيقاف التجديد التلقائي؟", subAutoOffBody: "في نهاية المدة ينتقل المركز إلى باقة لايت المجانية. تبقى بياناتك محفوظة.", subAutoOffOk: "إيقاف",
+  subActivated: "تم تفعيل الباقة. أول خصم في نهاية المدة.", subNeedsPayment: "أضف وسيلة دفع قبل نهاية المدة.", perMONTHLY: "شهريًا", perANNUAL: "سنويًا",
+  plan_LITE: "لايت (مجانية)", plan_RADIOLOGY_PRO: "راديولوجي برو", st_ACTIVE: "نشط", st_PAST_DUE: "الدفع متأخر", st_SUSPENDED: "موقوف",
+  e_NO_ACTIVE_PRICE: "لا يوجد سعر لهذه الباقة في سوقك بعد. ستؤكده كيورلي.", e_PLAN_REQUIRED: "اختر باقة مدفوعة.", e_ALREADY_PAID: "المركز على باقة مدفوعة بالفعل.", e_PAN_NOT_ACCEPTED: "لا تُدخل أرقام البطاقات هنا أبدًا.",
+});
+/** Hides every section whose feature is off for this centre (GA: base modules are on unless the centre switched them off; gated ones stay hidden). */
+async function applyFeatures() {
+  let flags = {};
+  try { flags = (await api("GET", "/v1/features")).flags ?? {}; } catch { return; } // no session or no permission: leave the page as it is
+  for (const n of document.querySelectorAll("[data-feature]")) n.hidden = flags[n.dataset.feature] !== true;
+}
+$("#signupform").addEventListener("submit", async (ev) => {
+  ev.preventDefault(); const f = ev.currentTarget; const err = $("#signuperr"); err.textContent = ""; $("#signupdone").textContent = "";
+  const modalities = [...f.querySelectorAll("[name=modalities]:checked")].map((x) => x.value);
+  if (!modalities.length) { err.textContent = tr("suPickOne"); return; }
+  if (!f.reportValidity()) return;
+  const body = { centreName: f.centreName.value, ownerName: f.ownerName.value, ownerPhone: f.ownerPhone.value, modalities, ...(f.branchName.value.trim() ? { branchName: f.branchName.value } : {}) };
+  try { await api("POST", "/v1/public/signup", body); f.reset(); $("#signupdone").textContent = tr("suDone"); } catch (e) { err.textContent = errText(e); }
+});
+const money = (minor, cur) => { try { return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: cur }).format(minor / 100); } catch { return `${(minor / 100).toFixed(2)} ${cur}`; } };
+const day = (v) => (v ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(new Date(v)) : "—");
+async function loadSubscription() {
+  const box = $("#subbox"); let v;
+  try { v = await api("GET", "/v1/subscription"); } catch (e) { box.replaceChildren(el("p", errText(e), "hint")); return; }
+  const line = (k, val) => { const r = el("div", undefined, "row"); r.append(el("span", tr(k), "muted"), el("strong", val)); return r; };
+  const parts = [line("subPlan", tr(`plan_${v.edition}`)), line("subStatus", tr(`st_${v.status}`))];
+  if (!v.onFreePlan) parts.push(line(v.renewsOn ? "subRenews" : "subEnds", day(v.renewsOn ?? v.endsOn ?? v.currentPeriodEnd)));
+  parts.push(line("subPayment", v.paymentMethod ? `${v.paymentMethod.brand ?? ""} •••• ${v.paymentMethod.last4}`.trim() : tr("subNoPayment")));
+  for (const pl of v.plans ?? []) {
+    const card = el("div", undefined, "item"); card.append(el("strong", tr(`plan_${pl.edition}`)));
+    if (pl.edition !== "LITE") card.append(el("span", pl.prices.length ? pl.prices.map((x) => `${money(x.amountMinor, x.currency)} ${tr(`per${x.interval}`)}`).join(" · ") : tr("subPriceTbc"), "muted"));
+    if (pl.relation === "CURRENT") card.append(el("span", tr("subCurrent"), "tag"));
+    else if (pl.relation === "UPGRADE" && v.isOwner && v.onFreePlan) {
+      const b = el("button", tr("subUpgrade"), "btn primary sm"); b.type = "button";
+      b.addEventListener("click", async () => { try { const r = await api("POST", "/v1/subscription/activate", { edition: pl.edition }); note(tr(r.needsPaymentMethod ? "subNeedsPayment" : "subActivated")); void loadSubscription(); } catch (e) { note(errText(e), true); } });
+      card.append(b);
+    }
+    parts.push(card);
+  }
+  if (v.isOwner && v.canChangeAutoRenew && !v.onFreePlan) {
+    const b = el("button", tr(v.autoRenew ? "subAutoOff" : "subAutoOn"), "btn secondary sm"); b.type = "button";
+    b.addEventListener("click", async () => {
+      if (v.autoRenew && !(await confirmAction(tr, { title: "subAutoOffTitle", body: "subAutoOffBody", confirmKey: "subAutoOffOk" }))) return;
+      try { await api("POST", "/v1/subscription/auto-renew", { enabled: !v.autoRenew, confirmDowngrade: true }); void loadSubscription(); } catch (e) { note(errText(e), true); }
+    });
+    parts.push(b);
+  }
+  box.replaceChildren(...parts);
 }
 initSchedule({ api, tr, errText, el, $, getLang: () => lang });
 const quality = initQuality({ api, tr, errText, el, $, toast: note, getToken: () => token });

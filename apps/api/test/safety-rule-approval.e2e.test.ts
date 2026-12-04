@@ -8,7 +8,7 @@ let w: World; let S: Site; let T: Site; let n = 0;
 const RULE = { modalities: ["CT"], questionKey: "contrast_allergy", triggerAnswer: "YES", severity: "BLOCK_UNTIL_PHYSICIAN" };
 const maker = (org: string) => ({ ...who.admin(org), userId: "maker-1", permissions: ["radiology.admin"] });
 const checker = (org: string, o: Record<string, unknown> = {}) => ({ ...who.radiologist(org, { userId: "checker-1" }), permissions: ["radiology.safety.rule.approve", "radiology.screen", "radiology.view"], ...o }) as any;
-const enable = (org: string) => w.app.setConfig(who.admin(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.safety.rule_approval"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.safety.rule_approval": "G-clinical-signoff-test" } }, "enable rule approval for the test");
+const enable = (org: string) => w.app.setConfig(who.kiorly(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.safety.rule_approval"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.safety.rule_approval": "G-clinical-signoff-test" } }, "enable rule approval for the test");
 /** A CT exam ready for screening (walk-in), returning the exam id. */
 async function ctExam(s: Site): Promise<string> {
   const rec = who.reception(s.orgId); const t = slot(String(6 + (n++ % 12)).padStart(2, "0"));

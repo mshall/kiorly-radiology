@@ -34,7 +34,7 @@ before(async () => {
 });
 after(async () => { await w.close(); await mock.stop(); });
 
-const enable = (s: Site, flags = FLAGS) => w.app.setConfig(who.admin(s.orgId), "flags", { enabled: flags, gateEvidence: Object.fromEntries(flags.map((f) => [f, "TEST-GATE"])) }, "enable for test");
+const enable = (s: Site, flags = FLAGS) => w.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: flags, gateEvidence: Object.fromEntries(flags.map((f) => [f, "TEST-GATE"])) }, "enable for test");
 const site = async (label: string, flags = FLAGS) => { const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label }); if (flags.length) await enable(s, flags); return s; };
 const sql = (fn: (q: (t: string, a?: unknown[]) => Promise<any[]>) => Promise<any>): Promise<any> => w.db.system((c) => fn(async (t, a) => (await c.query(t, a as any[])).rows));
 const orthancCfg = (extra: Record<string, unknown> = {}) => ({ baseUrl: `${ORTHANC}/dicom-web`, auth: { type: "basic", usernameRef: "secret://orthanc-user", passwordRef: "secret://orthanc-pass" }, viewer: { urlTemplate: "https://viewer.example/viewer?StudyInstanceUIDs={studyUid}#token={token}" }, ...extra });
@@ -55,8 +55,10 @@ async function releasedReport(s: Site, opts: { hh: string }) {
 
 // ===================== configuration, flags, secrets (no external service) =====================
 
-test("everything is off by default: no flag, no connection, nothing reachable", async () => {
+test("GA defaults: the centre's own PACS is ON by default (nothing reachable until connected) and the centre can switch it off; Drive stays OFF (vendor gate)", async () => {
   const s = await site("off", []); const adm = who.admin(s.orgId);
+  assert.equal((await w.app.getPacsConnection(adm)).flagOn, true, "tenant DICOMweb PACS is base product (GA)");
+  await w.app.setConfig(adm, "flags", { enabled: [], disabled: ["radiology.pacs.dicomweb"] }, "switched off by the centre");
   assert.equal((await w.app.getPacsConnection(adm)).flagOn, false);
   await w.app.putSecret(adm, "orthanc-user", "kx"); await w.app.putSecret(adm, "orthanc-pass", "x");
   await rejectsCode(w.app.setPacsConnection(adm, { config: orthancCfg() as any, enabled: true }), "FEATURE_DISABLED");
@@ -85,7 +87,7 @@ test("Drive consent and configuration gates: explicit current consent, runtime c
   await rejectsCode(w.app.driveConnectStart(adm, { consent: { accepted: false, version: DRIVE_CONSENT_VERSION } }), "CONSENT_REQUIRED");
   await rejectsCode(w.app.driveConnectStart(adm, { consent: { accepted: true, version: "old-text" } }), "CONSENT_REQUIRED");
   const noClient = await createWorld((db) => ({ secrets: pgSecretStore(db, Buffer.alloc(32, 5).toString("base64"), {}), drive: { mode: "real", endpoints: { authUrl: "https://accounts.google.com/o/oauth2/v2/auth", tokenUrl: "https://oauth2.googleapis.com/token", revokeUrl: "https://oauth2.googleapis.com/revoke", apiBase: "https://www.googleapis.com/drive/v3", uploadBase: "https://www.googleapis.com/upload/drive/v3" }, redirectUri: "https://app.example/cb", clientIdRef: "env:KX_SECRET_GOOGLE_CLIENT_ID", clientSecretRef: "env:KX_SECRET_GOOGLE_CLIENT_SECRET" } }));
-  try { const s2 = await buildSite(noClient, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "real" }); await noClient.app.setConfig(who.admin(s2.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t"); await rejectsCode(noClient.app.driveConnectStart(who.admin(s2.orgId), { consent }), "DRIVE_NOT_CONFIGURED"); } finally { await noClient.close(); }
+  try { const s2 = await buildSite(noClient, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "real" }); await noClient.app.setConfig(who.kiorly(s2.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t"); await rejectsCode(noClient.app.driveConnectStart(who.admin(s2.orgId), { consent }), "DRIVE_NOT_CONFIGURED"); } finally { await noClient.close(); }
   const none = await createWorld(); try { const s3 = await buildSite(none, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "nodrv" }); await rejectsCode(none.app.driveConnectStart(who.admin(s3.orgId), { consent }), "DRIVE_NOT_CONFIGURED"); } finally { await none.close(); }
 });
 

@@ -16,12 +16,13 @@ const issued = (ref: string, version: number, extra: Record<string, unknown> = {
 const cancelled = (ref: string, version: number) => ({ eventId: randomUUID(), type: "RadiologyReferralCancelled", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T09:00:00.000Z", data: { referralId: ref, clinicId: "clinic-7", patientRef: "pt-ref-1", version, reasonCode: "CLINICAL_CHANGE", cancelledAt: "2027-01-10T09:00:00.000Z" } });
 const superseded = (ref: string, version: number) => ({ eventId: randomUUID(), type: "RadiologyReferralSuperseded", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:30:00.000Z", data: { referralId: ref, supersededBy: `${ref}:v${version + 1}`, clinicId: "clinic-7", patientRef: "pt-ref-1", version, supersededByVersion: version + 1, reasonCode: "AMENDED", supersededAt: "2027-01-10T08:30:00.000Z" } });
 const rowsOf = async (org: string, ref?: string) => (await w.db.system((c) => c.query("select * from referral_intake where org_id=$1 and ($2::text is null or referral_id=$2)", [org, ref ?? null]))).rows;
-const enable = (org: string) => w.app.setConfig(who.admin(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.inbound_inbox": "G3-test" } }, "enable the inbound inbox for the test");
+const enable = (org: string) => w.app.setConfig(who.kiorly(org), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.inbound_inbox": "G3-test" } }, "enable the inbound inbox for the test");
 
 before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "inb" }); T = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "inbt" }); });
 after(async () => { await w.close(); });
 
-test("gates: off by default (flag), only the platform service identity delivers, and it needs the permission", async () => {
+test("gates: ON by default (GA) and switchable off by the centre, only the platform service identity delivers, and it needs the permission", async () => {
+  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: [], disabled: ["radiology.inbound_inbox"] }, "switched off by the centre");
   await rejectsCode(w.app.deliverInbound(svc(S.orgId), { source: SRC, event: issued("r-gate", 1) }), "FEATURE_DISABLED");
   await enable(S.orgId); await enable(T.orgId);
   await rejectsCode(w.app.deliverInbound({ ...who.admin(S.orgId), permissions: ["radiology.inbox.deliver"] }, { source: SRC, event: issued("r-gate", 1) }), "FORBIDDEN");

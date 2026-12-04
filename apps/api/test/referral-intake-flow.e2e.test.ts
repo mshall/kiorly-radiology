@@ -22,7 +22,7 @@ const intake = async (ref: string) => (await w.db.system((c) => c.query("select 
 
 before(async () => {
   w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "rif" });
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.inbound_inbox": "G3-test" } }, "inbox on for the test");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox"], gateEvidence: { "radiology.enabled": "G1", "radiology.marketplace": "G2", "radiology.inbound_inbox": "G3-test" } }, "inbox on for the test");
 });
 after(async () => { await w.close(); });
 

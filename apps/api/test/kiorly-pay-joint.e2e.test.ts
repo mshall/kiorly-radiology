@@ -40,7 +40,7 @@ test.describe("Kiorly Pay WS5 joint run: Radiology against the real product API"
     srv = buildServer(w.app, w.tokens); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r())); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
     S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "kpjoint" });
     await w.app.setConfig(who.kiorly(S.orgId), "walk_in_modalities", ["US"], "walk-in policy for the joint run");
-    await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "JOINT-RUN-TEST-GATE"])) }, "joint run");
+    await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "JOINT-RUN-TEST-GATE"])) }, "joint run");
     await w.app.setConfig(who.kiorly(S.orgId), "kiorly_pay", { standaloneMerchantId: "m_rad_joint", currency: "EGP", country: "EG" }, "joint run: model A only");
     writeFileSync(`${DIR}/rad-url`, base); writeFileSync(`${DIR}/rad-org`, S.orgId);
     real = createPayClient({ baseUrl: await wait("platform-url"), productKey: "ff_kiorly-radiology_dev", productSecret: "ff_dev_secret_change_me", signer: signControlPlaneRequest as never });

@@ -62,7 +62,7 @@ const call = async (p: unknown, method: string, path: string, body?: unknown) =>
 const sql = async (q: string, a: unknown[] = []) => (await w.db.system((c) => c.query(q, a as never[]))).rows as any[];
 const fin = (o: string) => ({ ...who.admin(o), permissions: [...who.admin(o).permissions, "radiology.finance.view"] });
 const FLAGS = ["radiology.enabled", "radiology.marketplace", "radiology.kiorly_pay"];
-const enable = (s: Site) => w.app.setConfig(who.admin(s.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
+const enable = (s: Site) => w.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
 const merchants = (s: Site) => w.app.setConfig(who.kiorly(s.orgId), "kiorly_pay", { standaloneMerchantId: `m_a_${s.orgId}`, marketplaceMerchantId: `m_b_${s.orgId}`, currency: "EGP", country: "EG" }, "onboarded with Kiorly Pay");
 const daySlot = (k: number) => { const s = new Date(Date.UTC(2027, 0, 11 + Math.floor(k / 8), 8 + (k % 8) * 1, 0)); return { start: s.toISOString(), end: new Date(s.getTime() + 30 * 60000).toISOString() }; };
 let n = 0; const booking = async (s: Site, channel: "DIRECT" | "KIOREX" = "DIRECT") => {
@@ -156,7 +156,7 @@ test("refunds: requested here, posted only when the refund's own event succeeds,
 
 test("with the flag switched off, no new payment starts, but a payment already made stays serviceable: its refund is requested and its callback applied", async () => {
   const b = await booking(S); const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" }); assert.equal(r.status, 200, JSON.stringify(r.body)); await capture(r.body.intentId);
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE", "radiology.marketplace": "TEST-GATE" } }, "pause Kiorly Pay");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE", "radiology.marketplace": "TEST-GATE" } }, "pause Kiorly Pay");
   try {
     const b2 = await booking(S); assert.equal((await call(who.reception(S.orgId), "POST", `/v1/bookings/${b2.id}/online-payments`, { purpose: "FULL" })).body.error, "FEATURE_DISABLED");
     const q = await call(fin(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments/${r.body.intentId}/refunds`, { amountMinor: 500, reason: "refund after pause" }); assert.equal(q.status, 200, JSON.stringify(q.body));

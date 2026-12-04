@@ -461,7 +461,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
         const [n, tech, f, im] = t[lang]; await c.query("insert into report_templates(id,org_id,modality,name_en,name_ar,language,technique,findings,impression,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [randomUUID(), i.id, t.modality, lang === "en" ? n : t.en[0], lang === "ar" ? n : t.ar[0], lang, tech, f, im, p.userId]);
       }
     });
-    if (i.enable?.flags?.length) await setup.setConfig(adm, "flags", { enabled: i.enable.flags, gateEvidence: i.enable.gateEvidence ?? {} }, "onboarding: enable");
+    if (i.enable?.flags?.length) await setup.setConfig({ ...adm, role: "KIORLY_ADMIN" }, "flags", { enabled: i.enable.flags, gateEvidence: i.enable.gateEvidence ?? {} }, "onboarding: enable");
     return { organizationId: i.id, branchId, departmentId: deptId, ...created, flagsEnabled: i.enable?.flags ?? [] };
   }
 

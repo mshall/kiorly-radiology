@@ -38,7 +38,7 @@ after(async () => { await browser?.close(); server?.close(); await w?.close(); a
 test("Integrations UI: consent gate, Drive OAuth round trip through the browser, status, disconnect; no CSP violation, no secret on screen", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ui" }); const adm = who.admin(s.orgId);
-  await w.app.setConfig(adm, "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t");
+  await w.app.setConfig({ ...adm, role: "KIORLY_ADMIN" }, "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t");
   const token = w.tokens.sign(adm, 3600);
   const context = await browser.newContext(); const page = await context.newPage(); const problems: string[] = [];
   page.on("console", (m: any) => { if (m.type() === "error" || /Content Security Policy/i.test(m.text())) problems.push(m.text()); });
@@ -74,7 +74,7 @@ for (const [name, opts] of [["light English", { colorScheme: "light", ar: false 
   test(`axe (WCAG 2.1 A/AA + best practice), Integrations workspace: ${name}`, async (ctx) => {
     if (!ok) return ctx.skip("browser tooling not available");
     const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ax" }); const adm = who.admin(s.orgId);
-    await w.app.setConfig(adm, "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t");
+    await w.app.setConfig({ ...adm, role: "KIORLY_ADMIN" }, "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "G"])) }, "t");
     await w.app.putSecret(adm, "pacs-password", "x"); await w.app.setPacsConnection(adm, { config: { baseUrl: "https://pacs.clinic.example/dicom-web", auth: { type: "basic", usernameRef: "secret://pacs-password", passwordRef: "secret://pacs-password" } }, enabled: false });
     const token = w.tokens.sign(adm, 3600);
     const context = await browser.newContext({ bypassCSP: true, colorScheme: opts.colorScheme, viewport: "phone" in opts ? { width: 375, height: 812 } : { width: 1100, height: 900 } }); await chooseTheme(context, opts.colorScheme); const page = await context.newPage();

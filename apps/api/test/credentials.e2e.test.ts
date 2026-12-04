@@ -57,9 +57,9 @@ test("expiry alerts: 90/60/30/7 days and expired, listed for admins, raised once
   assert.equal((await w.app.credentialAlerts(admin1(S.orgId), { raise: true })).newlyRaised, 0, "raised once");
   assert.ok(!(await w.app.credentialAlerts(admin1(T.orgId))).alerts.some((x: any) => x.credentialId === a.credentialId), "tenant isolated");
   assert.ok(!(await w.app.listCredentials(admin1(T.orgId))).credentials.some((x: any) => x.credentialId === a.credentialId));
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.credential_alerts"] }, "switch alerts off");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.credential_alerts"] }, "switch alerts off");
   await rejectsCode(w.app.credentialAlerts(admin1(S.orgId)), "FEATURE_DISABLED");
-  await rejectsCode(w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled"], gateEvidence: { "radiology.enabled": "x" }, disabled: ["radiology.enabled"] }, "no"), "INVALID_CONFIG");
+  await rejectsCode(w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled"], gateEvidence: { "radiology.enabled": "x" }, disabled: ["radiology.enabled"] }, "no"), "INVALID_CONFIG");
 });
 
 test("credential rules: a centre may add requirements (radiation safety for signing) but never drop the professional licence", async () => {

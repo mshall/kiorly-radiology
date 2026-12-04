@@ -25,6 +25,6 @@ test("recall letter: Arabic and English, due date and centre, no category or fin
   assert.match(en, /further imaging/); assert.match(en, /2027-02-01/); assert.ok(!/BIRADS|category|ADDITIONAL_IMAGING/i.test(en), "no category or finding on the letter");
   const ar = (await w.app.recallLetter(who.reception(S.orgId), "f3", "ar")).body.toString(); assert.match(ar, /dir="rtl"/); assert.match(ar, /تصوير إضافي/);
   await rejectsCode(w.app.recallLetter(who.reception(S.orgId), "fd", "en"), "INVALID_TRANSITION");
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.screening_programme"] }, "off");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.screening_programme"] }, "off");
   await rejectsCode(w.app.recallLetter(who.reception(S.orgId), "f0", "en"), "FEATURE_DISABLED");
 });

@@ -8,7 +8,7 @@ import type { World, Site } from "./helpers.ts";
 const SECRET = "self-checkin-secret-0123456789abcdef";
 let w: World; let S: Site; let T: Site;
 const BASE = ["radiology.enabled", "radiology.marketplace"], EV = { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" };
-const flags = (o: { queue?: boolean; disabled?: string[] }) => w.app.setConfig(who.admin(S.orgId), "flags", { enabled: [...BASE, ...(o.queue ? ["radiology.queue"] : [])], gateEvidence: { ...EV, "radiology.queue": "FD-test synthetic" }, disabled: o.disabled ?? [] }, "test flags");
+const flags = (o: { queue?: boolean; disabled?: string[] }) => w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: [...BASE, ...(o.queue ? ["radiology.queue"] : [])], gateEvidence: { ...EV, "radiology.queue": "FD-test synthetic" }, disabled: o.disabled ?? [] }, "test flags");
 before(async () => {
   w = await createWorld(() => ({ checkinSecret: SECRET }) as never);
   S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ci" }); T = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "cj" });

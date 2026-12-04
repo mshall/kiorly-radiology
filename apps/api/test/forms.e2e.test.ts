@@ -43,6 +43,6 @@ test("a new version leaves the published one in force until it is published; ret
   assert.equal((await w.app.submitFormFor(rec(), "mri-safety", { patientKey: S.patientKey, answers: { pacemaker: true }, signature: sig })).templateVersion, 2);
   await w.app.retireForm(adm(), "mri-safety");
   await rejectsCode(w.app.submitFormFor(rec(), "mri-safety", { patientKey: S.patientKey, answers: { pacemaker: true }, signature: sig }), "TEMPLATE_NOT_PUBLISHED");
-  await w.app.setConfig(adm(), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.digital_forms"] }, "off");
+  await w.app.setConfig({ ...adm(), role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.digital_forms"] }, "off");
   await rejectsCode(w.app.saveFormDraft(adm(), { templateRef: "intake", kind: "INTAKE", title: { en: "Intake", ar: "استقبال" }, fields }), "FEATURE_DISABLED");
 });

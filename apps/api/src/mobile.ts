@@ -1,4 +1,5 @@
 import { DomainError } from "@kiorly/radiology-domain";
+import { effectiveFlags } from "./pacs-integration.ts";
 import type { Db } from "./db.ts";
 import type { Principal } from "./auth.ts";
 import { requirePermission } from "./auth.ts";
@@ -31,10 +32,11 @@ export function mobileApi(db: Db, now: () => string) {
     return db.tenant(p.orgId, async (c) => {
       const org = (await c.query("select id, name, timezone from organizations where id=$1", [p.orgId])).rows[0];
       if (!org) throw new DomainError("NOT_FOUND", "organisation");
-      const enabled: string[] = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [p.orgId])).rows[0]?.value as { enabled?: string[] } | undefined)?.enabled ?? [];
-      const flags = Object.fromEntries(enabled.map((k) => [k, true]));
-      const masterOn = enabled.includes("radiology.enabled");
-      const modules = MOBILE_MODULES.map((m) => ({ key: m.key, enabled: masterOn && p.permissions.includes(m.permission) && (!m.flag || enabled.includes(m.flag)), screens: [...m.screens] }));
+      // GA: the effective flags (defaults, the organisation's switches and launch gates), not only the explicit enabled list
+      const eff = await effectiveFlags(c, p.orgId);
+      const flags = Object.fromEntries(Object.entries(eff).filter(([, on]) => on).map(([k]) => [k, true]));
+      const masterOn = !!eff["radiology.enabled"];
+      const modules = MOBILE_MODULES.map((m) => ({ key: m.key, enabled: masterOn && p.permissions.includes(m.permission) && (!m.flag || (eff[m.flag] ?? false)), screens: [...m.screens] }));
       return {
         apiVersion: 1, product: "radiology", serverTime: now(),
         user: { id: p.userId, name: p.userId, email: "", role: p.clinicalRole ?? p.role, roles: [p.clinicalRole ?? p.role], isOwner: p.permissions.includes("radiology.admin") },

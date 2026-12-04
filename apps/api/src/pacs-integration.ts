@@ -22,12 +22,14 @@ export const FLAG_PACS = "radiology.pacs.dicomweb";
  */
 export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean> {
   const r = await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId]);
-  const v = (r.rows[0]?.value ?? {}) as { enabled?: string[]; gateEvidence?: Record<string, string> };
-  const enabled = v.enabled ?? []; const evidence = v.gateEvidence ?? {};
-  const defs = radiologyManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked, ...(ORG_SCOPE.get(f.key) ? { orgScope: ORG_SCOPE.get(f.key) } : {}) }));
+  const v = (r.rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[]; gateEvidence?: Record<string, string> };
+  const enabled = v.enabled ?? []; const disabled = v.disabled ?? []; const evidence = v.gateEvidence ?? {};
+  const defs = radiologyManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked, defaultOn: !!f.defaultOn && !f.launchLocked, ...(ORG_SCOPE.get(f.key) ? { orgScope: ORG_SCOPE.get(f.key) } : {}) }));
   if (!defs.some((d) => d.key === key)) return enabled.includes(key);
+  // GA (4 Dec 2026): a default-ON flag (never a launch-locked one) is ON unless the organisation switched it off (flags.disabled); any other flag only when enabled
+  const orgValue = (d: { key: string; defaultOn: boolean }) => (enabled.includes(d.key) || (d.defaultOn && !disabled.includes(d.key)) ? "ON" as const : "OFF" as const);
   const snapshot: flagGate.FlagSnapshot = { product: "kiorly-radiology", version: 1, generatedAt: "1970-01-01T00:00:00.000Z",
-    flags: defs.map((d) => ({ key: d.key, launchLocked: d.launchLocked, gateSatisfied: !d.launchLocked || !!evidence[d.key]?.trim(), values: { orgs: { [orgId]: enabled.includes(d.key) ? "ON" as const : "OFF" as const } } })) };
+    flags: defs.map((d) => ({ key: d.key, launchLocked: d.launchLocked, gateSatisfied: !d.launchLocked || !!evidence[d.key]?.trim(), values: { orgs: { [orgId]: orgValue(d) } } })) };
   // engines 0.13.1: a Radiology centre has no Clinic edition or specialty packs, so a flag the catalogue scopes to editions or packs fails closed here
   return flagGate.isEnabled(snapshot, defs, key, { orgId, packs: [] });
 }
@@ -35,12 +37,18 @@ export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean
  * Feature switch for the world-class features (contracts 1.56.0 catalogue): a flag the manifest marks defaultOn is ON unless the organisation listed it in
  * flags.disabled; launch-locked flags keep the gate (enabled AND gate evidence, as flagOn); anything else is ON only when enabled. Never a safety control (ADR-025).
  */
+/** Every manifest flag's effective value for one organisation (what the web and staff apps show or hide). */
+export async function effectiveFlags(c: Tx, orgId: string): Promise<Record<string, boolean>> {
+  const out: Record<string, boolean> = {};
+  for (const f of radiologyManifest.featureFlags) out[f.key] = await featureOn(c, orgId, f.key);
+  return out;
+}
 export async function featureOn(c: Tx, orgId: string, key: string): Promise<boolean> {
   const def = radiologyManifest.featureFlags.find((f) => f.key === key); if (!def) return false;
   if (def.launchLocked || ORG_SCOPE.has(key)) return flagOn(c, orgId, key);
   const v = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId])).rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[] };
   // the default comes from the contracts catalogue (founder defaults, 1.56.0): an unlocked catalogue flag is ON unless the organisation switched it off
-  return CATALOGUE_ON.has(key) ? !(v.disabled ?? []).includes(key) : (v.enabled ?? []).includes(key);
+  return CATALOGUE_ON.has(key) || def.defaultOn ? !(v.disabled ?? []).includes(key) : (v.enabled ?? []).includes(key);
 }
 type CatalogueFlag = { key: string; product: string; launchLocked: boolean; orgScope?: { editions?: string[]; packs?: string[] } };
 /** Contracts 1.56.0 orgScope per catalogue key (none for kiorly-radiology today); a non-empty scope is passed to flagGate so the flag fails closed. */

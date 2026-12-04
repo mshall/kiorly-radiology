@@ -48,7 +48,7 @@ after(async () => { await w?.close(); });
 
 const t = (name: string, fn: () => Promise<void>) => test(name, async (ctx) => { if (!up) return ctx.skip("managed archive containers not running (scripts/orthanc-test-env.sh managed)"); await fn(); });
 const sql = async (q: string, a: unknown[] = []) => (await w.db.system((c) => c.query(q, a as any[]))).rows as any[];
-const enable = (s: Site) => w.app.setConfig(who.admin(s.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable for test");
+const enable = (s: Site) => w.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable for test");
 const cfg = (baseUrl = `${ARCHIVE}/dicom-web`) => ({ baseUrl, auth: { type: "basic", usernameRef: "secret://archive-user", passwordRef: "secret://archive-pass" }, viewer: { urlTemplate: "https://viewer.example/viewer?StudyInstanceUIDs={studyUid}#token={token}" } });
 async function connect(s: Site, baseUrl?: string) {
   const adm = who.admin(s.orgId); await w.app.putSecret(adm, "archive-user", "kx"); await w.app.putSecret(adm, "archive-pass", PW);

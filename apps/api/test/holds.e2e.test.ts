@@ -46,6 +46,6 @@ test("input and switches: a hold in the past, longer than 30 minutes or on a mac
   await rejectsCode(w.app.placeBookingHold(rec(), { serviceId: S.usService, equipmentId: S.us, start: t.start, end: t.end, holdMinutes: 45 }), "INVALID_INPUT");
   await rejectsCode(w.app.placeBookingHold(rec(), { serviceId: S.usService, equipmentId: S.ct, start: t.start, end: t.end }), "SLOT_UNAVAILABLE");
   await rejectsCode(w.app.placeBookingHold(rec(), { serviceId: S.usService, equipmentId: S.us, start: "2020-01-01T08:00:00.000Z", end: "2020-01-01T08:30:00.000Z" }), "SLOT_NOT_BOOKABLE");
-  await w.app.setConfig(who.admin(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.online_booking"] }, "off");
+  await w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" }, disabled: ["radiology.online_booking"] }, "off");
   await rejectsCode(w.app.placeBookingHold(rec(), { serviceId: S.usService, equipmentId: S.us, start: t.start, end: t.end }), "FEATURE_DISABLED");
 });

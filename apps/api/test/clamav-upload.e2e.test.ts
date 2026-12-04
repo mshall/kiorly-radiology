@@ -19,7 +19,7 @@ before(async () => {
   if (!up) { if (process.env.KX_REQUIRE_CLAMAV) throw new Error("the ClamAV container is required (scripts/clamav-test-env.sh up)"); return; }
   w = await createWorld(() => ({ providerStream: tcpStreamTransport({ allowedHosts: ["127.0.0.1"] }) as never }));
   S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "clam" });
-  await w.app.setConfig(adm(), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G-test" } }, "scanner on");
+  await w.app.setConfig({ ...adm(), role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.upload_scan"], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.upload_scan": "G-test" } }, "scanner on");
 });
 after(async () => { await w?.close(); });
 
