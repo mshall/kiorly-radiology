@@ -7,6 +7,7 @@
 #     archive  Orthanc + DICOMweb + AWS S3 storage plugin with client-side encryption (AES-256-GCM, master key in .tmp-orthanc/s3key)
 #              http://127.0.0.1:18044 (REST/DICOMweb), DICOM 127.0.0.1:14244, same user
 #     modality a second Orthanc acting as a modality: it knows the archive as DICOM peer "archive" and sends real C-STORE   http://127.0.0.1:18045
+#              (host.docker.internal is mapped to the host gateway so it also reaches a test listener on the host under Linux CI)
 # Synthetic data only. Usage: scripts/orthanc-test-env.sh up | down | status
 set -euo pipefail
 SELF="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
@@ -39,7 +40,7 @@ managed() {
     -e ORTHANC__AWS_S3_STORAGE__BUCKET_NAME=kx-images -e ORTHANC__AWS_S3_STORAGE__REGION=us-east-1 -e ORTHANC__AWS_S3_STORAGE__ENDPOINT=http://kx-s3-test:8333 \
     -e ORTHANC__AWS_S3_STORAGE__ACCESS_KEY=kxlocal -e ORTHANC__AWS_S3_STORAGE__SECRET_KEY=kxlocalsecret -e ORTHANC__AWS_S3_STORAGE__VIRTUAL_ADDRESSING=false \
     -e 'ORTHANC__AWS_S3_STORAGE__STORAGE_ENCRYPTION={"Enable":true,"MasterKey":[1,"/keys/master.key"],"MaxConcurrentInputSize":1024}' "$IMG" >/dev/null
-  docker run -d --name kx-orthanc-modality --network kx-pacs-test -p 127.0.0.1:18045:8042 "${common[@]}" -e ORTHANC__DICOM_AET=KXMODALITY \
+  docker run -d --name kx-orthanc-modality --network kx-pacs-test --add-host=host.docker.internal:host-gateway -p 127.0.0.1:18045:8042 "${common[@]}" -e ORTHANC__DICOM_AET=KXMODALITY \
     -e 'ORTHANC__DICOM_MODALITIES={"archive":["ORTHANC","kx-orthanc-s3",4242]}' "$IMG" >/dev/null
   for p in 18044 18045; do for i in $(seq 1 60); do curl -fs -u kx:kx-test-pass "http://127.0.0.1:$p/system" >/dev/null 2>&1 && break; sleep 1; done; done
 }
