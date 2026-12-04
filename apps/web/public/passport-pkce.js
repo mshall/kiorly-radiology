@@ -15,7 +15,7 @@
     var digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)));
     store({ verifier: verifier, state: state, nonce: nonce, redirectUri: redirectUri(), at: Date.now() });
     var u = new URL(cfg.authorizationEndpoint);
-    var q = { client_id: cfg.clientId, redirect_uri: redirectUri(), response_type: "code", scope: "openid profile phone", code_challenge: b64url(digest), code_challenge_method: "S256", state: state, nonce: nonce };
+    var q = { client_id: cfg.clientId, redirect_uri: redirectUri(), response_type: "code", scope: "openid profile phone kx_org", /* kx_org: the person's Passport organisations with their product types (hints only; staff links decide access) */ code_challenge: b64url(digest), code_challenge_method: "S256", state: state, nonce: nonce };
     if (opts && opts.lang) q.ui_locales = opts.lang;
     Object.keys(q).forEach(function (k) { u.searchParams.set(k, q[k]); });
     location.assign(u.toString());

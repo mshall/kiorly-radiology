@@ -15,7 +15,7 @@ let pp: Server, srv: Server, ISS = "", base = "", w: World, orgId = "";
 let next: Record<string, unknown> = {}; const nonce = "nonce-1";
 const b64u = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const idToken = (c: Record<string, unknown>) => { const h = b64u({ alg: "RS256", kid: "rm1" }), p = b64u(c); return `${h}.${p}.${signRaw("RSA-SHA256", Buffer.from(`${h}.${p}`), privateKey).toString("base64url")}`; };
-const claims = (x: Record<string, unknown> = {}) => ({ iss: ISS, aud: "kiorly-radiology-web", sub: "pp_rad_1", exp: Math.floor(Date.now() / 1000) + 300, iat: Math.floor(Date.now() / 1000), nonce, phone_number: "+201000000888", phone_number_verified: true, name: "Dr Synthetic", ...x });
+const claims = (x: Record<string, unknown> = {}) => ({ iss: ISS, aud: "kiorly-radiology-web", sub: "pp_rad_1", exp: Math.floor(Date.now() / 1000) + 300, iat: Math.floor(Date.now() / 1000), nonce, phone_number: "+201000000888", phone_number_verified: true, name: "Dr Synthetic", kx_orgs: [{ org_id: "pp_org_rad", role_hint: "radiologist", products: ["radiology"] }, { org_id: "pp_org_clinic", role_hint: "doctor", products: ["clinic"] }], ...x });
 const call = async (token: string | null, method: string, path: string, body?: unknown) => {
   const res = await fetch(base + path, { method, headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   return { status: res.status, body: (await res.json()) as any };
@@ -58,6 +58,7 @@ test("not invited: 403 NOT_STAFF; invited phone signs in once (binds), then by s
   next = {};
   const first = await signIn(); assert.equal(first.status, 200, JSON.stringify(first.body));
   assert.equal(first.body.orgId, orgId); assert.equal(first.body.role, "radiologist"); assert.equal(first.body.expiresIn, 3600);
+  assert.deepEqual(first.body.passportOrgs, [{ orgId: "pp_org_rad", roleHint: "radiologist" }]); // product radiology only; hints, not access
   const p = w.tokens.verify(first.body.token) as any;
   assert.equal(p.clinicalRole, "RADIOLOGIST"); assert.equal(p.credentialStatus, undefined); // fail-safe: cannot sign reports until credentials are verified
   next = { phone_number: "+201999999999" };

@@ -10,7 +10,15 @@ import { DomainError } from "./errors.ts";
  * the product grants access. No dependency: node:crypto verifies signatures. Fails closed on any missing configuration.
  */
 export interface PassportSignInConfig { issuer: string; clientId: string; jwksUrl?: string }
-export interface PassportIdentity { sub: string; phone: string | null; phoneVerified: boolean; name: string | null; email: string | null }
+export interface PassportIdentity { sub: string; phone: string | null; phoneVerified: boolean; name: string | null; email: string | null; orgs?: PassportOrgHint[] }
+/** Passport organisation memberships (claim kx_orgs, scope kx_org, contracts 1.55.0): hints only, never access (ADR-013); `products` names the Kiorly product types. */
+export interface PassportOrgHint { orgId: string; roleHint: string; products: string[] }
+/** The Passport organisations of one product (for example "radiology"): who the person works for there, as Passport knows it. */
+export const orgsForProduct = (id: PassportIdentity, product: string): PassportOrgHint[] => (id.orgs ?? []).filter((o) => o.products.includes(product));
+const orgHints = (v: unknown): PassportOrgHint[] | undefined => Array.isArray(v)
+  ? v.filter((o): o is { org_id: string; role_hint: string; products?: unknown } => !!o && typeof (o as { org_id?: unknown }).org_id === "string" && typeof (o as { role_hint?: unknown }).role_hint === "string")
+      .map((o) => ({ orgId: o.org_id, roleHint: o.role_hint, products: Array.isArray(o.products) ? o.products.filter((x): x is string => typeof x === "string") : [] }))
+  : undefined;
 interface Discovery { authorization_endpoint: string; token_endpoint: string; jwks_uri?: string; end_session_endpoint?: string }
 
 const b64 = (s: string) => Buffer.from(s.replace(/-/g, "+").replace(/_/g, "/"), "base64");
@@ -81,7 +89,8 @@ export function passportSignIn(cfg: PassportSignInConfig | null, o: { fetch?: ty
     if (expectNonce !== undefined && claims.nonce !== expectNonce) throw fail("nonce");
     if (typeof claims.sub !== "string" || !claims.sub) throw fail("no subject");
     const phone = normalizePhone(typeof claims.phone_number === "string" ? claims.phone_number : null);
-    return { sub: claims.sub, phone, phoneVerified: claims.phone_number_verified === true || claims.phone_number_verified === "true", name: typeof claims.name === "string" ? claims.name : null, email: typeof claims.email === "string" ? claims.email : null };
+    const orgs = orgHints(claims.kx_orgs);
+    return { sub: claims.sub, phone, phoneVerified: claims.phone_number_verified === true || claims.phone_number_verified === "true", name: typeof claims.name === "string" ? claims.name : null, email: typeof claims.email === "string" ? claims.email : null, ...(orgs ? { orgs } : {}) };
   }
 
   /** Exchanges the authorization code (public client, PKCE) and returns the verified identity. The redirect URI must be the one the browser used. */

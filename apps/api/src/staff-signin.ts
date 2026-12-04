@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DomainError as VfError, choiceTicket, normalizePhone, passportSignIn, pickStaffLink, type StaffLinkRow } from "@kiorly/vertical-framework";
+import { DomainError as VfError, choiceTicket, normalizePhone, orgsForProduct, passportSignIn, pickStaffLink, type StaffLinkRow } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { Db } from "./db.ts";
 import type { Principal, TokenService } from "./auth.ts";
@@ -38,7 +38,9 @@ export function staffSignIn(db: Db, tokens: TokenService, env: NodeJS.ProcessEnv
       await c.query("update staff_links set last_sign_in_at = now() where org_id = $1 and id = $2", [l.org_id, l.id]);
       const role = DEV_ROLES[l.role]; if (!role) throw new DomainError("FORBIDDEN", "unknown staff role");
       const org = (await c.query("select name from organizations where id = $1", [l.org_id])).rows[0];
-      return { token: tokens.sign({ userId: `pp:${id.sub}`, orgId: l.org_id, role: "STAFF", permissions: role.permissions, departmentIds: "*", ...(role.clinicalRole ? { clinicalRole: role.clinicalRole } : {}) } as Principal, SESSION_SECONDS), orgId: l.org_id, orgName: org?.name ?? l.org_id, role: l.role, displayName: l.display_name ?? id.name, expiresIn: SESSION_SECONDS };
+      return { token: tokens.sign({ userId: `pp:${id.sub}`, orgId: l.org_id, role: "STAFF", permissions: role.permissions, departmentIds: "*", ...(role.clinicalRole ? { clinicalRole: role.clinicalRole } : {}) } as Principal, SESSION_SECONDS), orgId: l.org_id, orgName: org?.name ?? l.org_id, role: l.role, displayName: l.display_name ?? id.name, expiresIn: SESSION_SECONDS,
+        /** The person's Passport organisations of product radiology (claim kx_orgs, scope kx_org): hints shown to the person, never access (the staff link decided above). */
+        passportOrgs: orgsForProduct(id, "radiology").map((o) => ({ orgId: o.orgId, roleHint: o.roleHint })) };
     });
   }
 

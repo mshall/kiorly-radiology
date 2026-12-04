@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as signRaw, randomBytes } from "node:crypto";
-import { choiceTicket, normalizePhone, passportSignIn, pickStaffLink, pkceChallenge, type StaffLinkRow } from "../src/passport-signin.ts";
+import { choiceTicket, normalizePhone, orgsForProduct, passportSignIn, pickStaffLink, pkceChallenge, type StaffLinkRow } from "../src/passport-signin.ts";
 
 // Staff sign-in through Kiorex Passport (4 Dec 2026): a fake Passport (discovery, JWKS, token endpoint) with a real RSA key; every rejection is tested.
 const ISS = "https://passport.example.test", CLIENT = "kiorly-dental-web";
@@ -87,4 +87,16 @@ test("organisation choice ticket: carries the verified identity for 5 minutes; a
   const [p, m] = tk.split("."); const forged = Buffer.from(JSON.stringify({ ...id, sub: "someone_else", exp: t + 1e6 })).toString("base64url");
   assert.throws(() => ct.read(`${forged}.${m}`), /bad choice ticket/); assert.throws(() => ct.read(p!), /bad choice ticket/);
   t += 301_000; assert.throws(() => ct.read(tk), /expired/);
+});
+
+test("kx_orgs (contracts 1.55.0): the product-typed Passport organisations are read from the verified token; malformed entries are dropped; no claim, no orgs", async () => {
+  const kx = [{ org_id: "o_rad", role_hint: "radiologist", products: ["radiology"] }, { org_id: "o_den", role_hint: "dentist", products: ["dental", "clinic"] }, { bad: 1 }];
+  const { f } = fakePassport(() => ({ status: 200, body: { id_token: idToken(good({ kx_orgs: kx })) } }));
+  const id = await passportSignIn({ issuer: ISS, clientId: CLIENT }, { fetch: f, now: () => NOW }).exchange({ code: "code-abcdefgh", codeVerifier: verifier, redirectUri: "https://x.example.test/app/", nonce: "n-1" });
+  assert.deepEqual(orgsForProduct(id, "radiology"), [{ orgId: "o_rad", roleHint: "radiologist", products: ["radiology"] }]);
+  assert.deepEqual(orgsForProduct(id, "dental").map((o) => o.orgId), ["o_den"]);
+  assert.equal(id.orgs!.length, 2);
+  const { f: f2 } = fakePassport(() => ({ status: 200, body: { id_token: idToken(good()) } }));
+  const plain = await passportSignIn({ issuer: ISS, clientId: CLIENT }, { fetch: f2, now: () => NOW }).exchange({ code: "code-abcdefgh", codeVerifier: verifier, redirectUri: "https://x.example.test/app/", nonce: "n-1" });
+  assert.equal(plain.orgs, undefined); assert.deepEqual(orgsForProduct(plain, "radiology"), []);
 });
