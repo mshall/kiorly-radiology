@@ -1,5 +1,5 @@
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
-import { linkIntentId, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT, payRedirectAllowed } from "@kiorly/vertical-framework";
+import { DomainError as VfError, cancelOpenIntents, payClientOf, payKey, paymentsWithRefunds, recordRefundRequest, refundCheck, requestRefund, startPaymentLink, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT } from "@kiorly/vertical-framework";
 import type { CallbackVerifier, OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -23,14 +23,12 @@ export const PRODUCT_CODE = "RADIOLOGY";
 export interface PayDeps { db: Db; now: () => string; payClient?: PayClientPort | null; payCallbackSecrets?: string[]; payVerify?: CallbackVerifier }
 
 const fail = (code: string, message: string) => new DomainError(code, message);
-const payError = (e: unknown): never => {
-  const s = (e as { status?: number; body?: { code?: string } }); if (typeof s?.status === "number" && s.status < 500 && s.body?.code) throw new DomainError(`PAY_${s.body.code}`, `Kiorly Pay refused the request (${s.body.code})`);
-  throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay could not be reached; nothing was charged");
-};
 
 export function onlinePaymentsApi(d: PayDeps) {
   const { db } = d;
-  const client = () => { if (!d.payClient) throw new DomainError("PAY_NOT_CONFIGURED", "online payment is not configured for this deployment"); return d.payClient; };
+  // S24 merge (KVF 1.8 pay-intent): the client, the pay link, the refund check and request, the list and the cancellation are shared with Dental
+  const conv = (e: unknown): never => { if (e instanceof VfError) throw new DomainError(e.code as never, e.message); throw e; };
+  const client = () => { try { return payClientOf(d.payClient)(); } catch (e) { return conv(e); } };
   const gate = async (c: Tx, orgId: string) => { if (!(await flagOn(c, orgId, KIORLY_PAY_FLAG))) throw new DomainError("FEATURE_DISABLED", `${KIORLY_PAY_FLAG} is off for this organisation`); };
 
   /** Starts (or returns the open) online payment for a booking. The provider call happens outside any database transaction. */
@@ -54,17 +52,10 @@ export function onlinePaymentsApi(d: PayDeps) {
       return { open, model, merchantId: merchantFor(cfg, model, fail), due, paid, currency: cfg.currency ?? "EGP", country: cfg.country ?? "EG" };
     });
     if (plan.open) return view(plan.open, true);
-    const key = `rad.${bookingId}.${purpose}.${plan.paid}`.replace(/[^A-Za-z0-9_.:-]/g, "_").slice(0, 120);
-    // a Kiorly Pay payment link: its intent exists up front (intentId), so the callbacks name an intent recorded here; a replay of the key returns the same link
-    let link: Awaited<ReturnType<PayClientPort["createPaymentLink"]>>;
-    try {
-      link = await client().createPaymentLink({ merchantRef: { orgId: p.orgId, merchantId: plan.merchantId }, subject: { type: "radiology_booking", id: bookingId }, amount: { amountMinor: plan.due, currency: plan.currency }, expiresInSec: 72 * 3600 }, { idempotencyKey: key });
-    } catch (e) { return payError(e); }
-    const linkIntent = linkIntentId(link);
-    if (!linkIntent) throw new DomainError("PAY_UNAVAILABLE", "Kiorly Pay answered without the link's payment id; nothing was recorded");
-    const intent = { id: linkIntent, status: "REQUIRES_METHOD" }; const checkoutUrl = link.url;
-    // Kiorly Pay threat 5: a payer is only sent to a trusted checkout host (PAY_REDIRECT_HOSTS or the Kiorly Pay host; strict in production)
-    if (!payRedirectAllowed(checkoutUrl)) throw new DomainError("CHECKOUT_HOST_NOT_ALLOWED", "Kiorly Pay returned a checkout on a host that is not allowed; set PAY_REDIRECT_HOSTS");
+    // a Kiorly Pay payment link: its intent exists up front, so the callbacks name an intent recorded here; a replay of the key returns the same link;
+    // the checkout host is checked against PAY_REDIRECT_HOSTS (Kiorly Pay threat 5)
+    const started = await startPaymentLink(client(), { orgId: p.orgId, merchantId: plan.merchantId, subject: { type: "radiology_booking", id: bookingId }, amountMinor: plan.due, currency: plan.currency, idempotencyKey: payKey("rad", bookingId, purpose, plan.paid) }).catch(conv);
+    const intent = { id: started.intentId, status: started.status }; const checkoutUrl = started.checkoutUrl;
     return db.tenant(p.orgId, async (c) => {
       await recordIntent(c, { orgId: p.orgId, intentId: intent.id, subjectType: "radiology_booking", subjectId: bookingId, purpose, model: plan.model, merchantId: plan.merchantId, amountMinor: plan.due, currency: plan.currency, status: intent.status, checkoutUrl, by: p.userId, now: d.now() });
       await audit(c, p.orgId, p.userId, "ONLINE_PAYMENT_STARTED", "booking", bookingId, { intentId: intent.id, purpose, model: plan.model, amountMinor: plan.due });
@@ -75,11 +66,7 @@ export function onlinePaymentsApi(d: PayDeps) {
 
   async function list(p: Principal, bookingId: string) {
     requirePermission(p, "radiology.register");
-    return db.tenant(p.orgId, async (c) => {
-      const rows = (await c.query("select * from online_payments where org_id=$1 and subject_type='radiology_booking' and subject_id=$2 order by created_at", [p.orgId, bookingId])).rows;
-      const refunds = (await c.query("select refund_id, intent_id, amount_minor, status from online_refunds where org_id=$1 and intent_id = any($2) order by created_at", [p.orgId, rows.map((r) => r.intent_id)])).rows;
-      return rows.map((r) => ({ ...view(r, false), refunds: refunds.filter((x) => x.intent_id === r.intent_id).map((x) => ({ refundId: x.refund_id, amountMinor: Number(x.amount_minor), status: x.status })) }));
-    });
+    return db.tenant(p.orgId, async (c) => (await paymentsWithRefunds(c, p.orgId, "radiology_booking", bookingId)).map((x) => ({ ...x, replayed: false })));
   }
 
   /** Requests a refund of a captured online payment. Money is posted only when the refund's own SUCCEEDED event arrives. */
@@ -88,28 +75,18 @@ export function onlinePaymentsApi(d: PayDeps) {
     const amount = Number(i.amountMinor); const reason = typeof i.reason === "string" ? i.reason.trim() : "";
     if (!Number.isSafeInteger(amount) || amount <= 0) throw new DomainError("INVALID_INPUT", "amountMinor must be a positive whole number of minor units");
     if (reason.length < 3) throw new DomainError("REASON_REQUIRED", "a refund needs a reason");
-    const n = await db.tenant(p.orgId, async (c) => {
-      // no flag check: with radiology.kiorly_pay off, payments already made stay serviceable (contracts 1.50.0), so their refunds still go through Kiorly Pay
-      const r = (await c.query("select * from online_payments where org_id=$1 and intent_id=$2 and subject_type='radiology_booking' and subject_id=$3 for update", [p.orgId, intentId, bookingId])).rows[0]; if (!r) throw new DomainError("NOT_FOUND", "online payment");
-      const pending = (await c.query("select coalesce(sum(amount_minor),0)::bigint s, count(*)::int n from online_refunds where org_id=$1 and intent_id=$2 and status <> 'FAILED'", [p.orgId, intentId])).rows[0];
-      if (Number(pending.s) + amount > Number(r.captured_minor)) throw new DomainError("REFUND_EXCEEDS_PAID", "the refund is more than was captured (including refunds already requested)");
-      return Number(pending.n) + 1;
-    });
-    let rf: Awaited<ReturnType<PayClientPort["createRefund"]>>;
-    try { rf = await client().createRefund(intentId, { orgId: p.orgId, amountMinor: amount, reason: "booking refund" }, { idempotencyKey: `rad.refund.${intentId}.${n}`.slice(0, 120) }); } catch (e) { return payError(e); }
+    // no flag check: with radiology.kiorly_pay off, payments already made stay serviceable (contracts 1.50.0), so their refunds still go through Kiorly Pay
+    const chk = await db.tenant(p.orgId, (c) => refundCheck(c, { orgId: p.orgId, intentId, subjectType: "radiology_booking", subjectId: bookingId, amountMinor: amount, reason, lock: true })).catch(conv);
+    const rf = await requestRefund(client(), { orgId: p.orgId, intentId, amountMinor: amount, label: "booking refund", idempotencyKey: payKey("rad", "refund", intentId, chk.n) }).catch(conv);
     return db.tenant(p.orgId, async (c) => {
-      await c.query("insert into online_refunds(org_id, refund_id, intent_id, amount_minor, status, reason, last_sequence, created_at) values($1,$2,$3,$4,'REQUESTED',$5,0,$6) on conflict (org_id, refund_id) do nothing", [p.orgId, rf.id, intentId, amount, reason.slice(0, 300), d.now()]);
-      await audit(c, p.orgId, p.userId, "ONLINE_REFUND_REQUESTED", "booking", bookingId, { intentId, refundId: rf.id, amountMinor: amount, reason: reason.slice(0, 300) });
-      return { refundId: rf.id, amountMinor: amount, status: "REQUESTED" };
+      const out = await recordRefundRequest(c, { orgId: p.orgId, refundId: rf.refundId, intentId, amountMinor: amount, reason: chk.reason, now: d.now() });
+      await audit(c, p.orgId, p.userId, "ONLINE_REFUND_REQUESTED", "booking", bookingId, { intentId, refundId: rf.refundId, amountMinor: amount, reason: chk.reason });
+      return out;
     });
   }
 
   /** On booking cancellation: open intents that took no money are cancelled at the gateway (best effort; a late success still arrives as a callback). */
-  async function cancelOpen(orgId: string, bookingId: string) {
-    if (!d.payClient) return;
-    const rows = await db.tenant(orgId, async (c) => (await c.query("select intent_id from online_payments where org_id=$1 and subject_type='radiology_booking' and subject_id=$2 and captured_minor = 0 and status <> all($3)", [orgId, bookingId, FINAL_INTENT])).rows);
-    for (const r of rows) { try { await d.payClient.cancelIntent(r.intent_id, { orgId }, { idempotencyKey: `rad.cancel.${r.intent_id}`.slice(0, 120) }); } catch { /* the gateway refused (already paid or gone): the callback tells us */ } }
-  }
+  async function cancelOpen(orgId: string, bookingId: string) { await cancelOpenIntents(d.payClient, db, { orgId, subjectType: "radiology_booking", subjectId: bookingId, keyPrefix: "rad" }); }
 
   /** The signed product callback (no session: the signature is the authentication). */
   async function callback(raw: string, headers: Record<string, string | string[] | undefined>) {

@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { eventInbox, inboxRunner } from "@kiorex/engines";
 import { DomainError, acceptAnnouncedReferral, safeEq } from "@kiorly/radiology-domain";
-import { SqlInboxStore } from "@kiorly/vertical-framework";
+import { DomainError as VfError, PermanentError, SqlInboxStore, inboxApi as kvfInboxApi, parseInboundEnvelope } from "@kiorly/vertical-framework";
+import type { InboundEnvelope } from "@kiorly/vertical-framework";
 import type { ReferralRecord } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -19,8 +20,9 @@ import type { Deps } from "./deps.ts";
  * Off until the organisation enables the launch-locked flag `radiology.inbound_inbox` with gate evidence.
  */
 export const FLAG_INBOX = "radiology.inbound_inbox";
-export class PermanentError extends Error {}
-export interface Envelope { eventId: string; type: string; aggregateType: string; aggregateId: string; occurredAt: string; data: Record<string, unknown> }
+/** A malformed or impossible event: dead-lettered at once (S24 merge: the KVF class, so the shared inbox API recognises it). */
+export { PermanentError };
+export type Envelope = InboundEnvelope;
 export type Outcome = inboxRunner.InboxOutcome | "IGNORED_NO_CONSUMER";
 type Handler = (c: Tx, orgId: string, source: string, e: Envelope, now: string) => Promise<void>;
 
@@ -104,14 +106,6 @@ export async function referralWithdrawn(c: Tx, localReferralId: string): Promise
 }
 
 
-function parseEnvelope(v: unknown): Envelope {
-  if (!v || typeof v !== "object") throw new DomainError("INVALID_INPUT", "an event envelope is required");
-  const e = v as Record<string, unknown>;
-  for (const k of ["eventId", "type", "aggregateType", "aggregateId", "occurredAt"]) if (typeof e[k] !== "string" || !(e[k] as string).trim() || (e[k] as string).length > 200) throw new DomainError("INVALID_INPUT", `${k} is required`);
-  if (!e.data || typeof e.data !== "object" || Array.isArray(e.data)) throw new DomainError("INVALID_INPUT", "data must be an object");
-  return e as unknown as Envelope;
-}
-
 /** Storage port of the shared runner over inbound_events: the shared SQL adapter (@kiorly/vertical-framework SqlInboxStore). The consumer is the source system. */
 export class PgInboxStore extends SqlInboxStore<Tx> implements inboxRunner.InboxStore<Tx> {
   static consumer = (_orgId: string, source: string) => source;
@@ -121,65 +115,21 @@ export function inboxApi(d: Deps, opts: { random?: () => number; handlers?: Reco
   const { db } = d; const handlers = opts.handlers ?? HANDLERS; const store = new PgInboxStore(db); const clock = () => new Date(d.now());
   const runner = new inboxRunner.InboxRunner<Tx>(store, { retry: eventInbox.defaultRetry(opts.random ?? Math.random), now: clock });
 
-  /** Runs one event through the shared runner. A PermanentError (a malformed event: retrying cannot help) goes straight to the dead letter instead of the retry schedule. */
-  async function apply(orgId: string, source: string, e: Envelope): Promise<Outcome> {
-    const handler = handlers[e.type]; if (!handler) return "IGNORED_NO_CONSUMER";
-    const consumer = PgInboxStore.consumer(orgId, source); let permanent = false;
-    const outcome = await runner.deliver({ orgId, consumer, eventId: e.eventId, eventType: e.type, payload: redact(e) }, async (tx) => {
-      try { await handler(tx, orgId, source, e, d.now()); } catch (err) { if (err instanceof PermanentError) permanent = true; throw err; }
-    });
-    return permanent && outcome === "RETRY_SCHEDULED" ? kill(consumer, orgId, e.eventId) : outcome;
-  }
-  async function kill(consumer: string, orgId: string, eventId: string): Promise<Outcome> {
-    const r = await store.find(orgId, consumer, eventId); if (r) await store.save({ ...r, state: "DEAD" });
-    void orgId; return "DEAD_LETTERED";
-  }
-
-  /** Delivery from the Kiorex platform (service identity). */
-  async function deliver(p: Principal, input: { source?: unknown; event?: unknown }): Promise<{ outcome: Outcome; eventId: string }> {
-    if (p.role !== "SERVICE") throw new DomainError("FORBIDDEN", "inbound events come from the platform service identity");
-    requirePermission(p, "radiology.inbox.deliver");
-    const source = typeof input.source === "string" && /^[A-Za-z0-9_.:~-]{1,80}$/.test(input.source) ? input.source : (() => { throw new DomainError("INVALID_INPUT", "source must be 1 to 80 safe characters"); })();
-    const e = parseEnvelope(input.event);
-    if (!(await db.tenant(p.orgId, (c) => flagOn(c, p.orgId, FLAG_INBOX)))) throw new DomainError("FEATURE_DISABLED", `${FLAG_INBOX} is off for this organisation`);
-    return { outcome: await apply(p.orgId, source, e), eventId: e.eventId };
-  }
-
-  async function listInbound(p: Principal, state?: string) {
-    requirePermission(p, "radiology.inbox.replay");
-    if (state && !["PROCESSED", "FAILED", "DEAD", "IGNORED"].includes(state)) throw new DomainError("INVALID_INPUT", "unknown state");
-    return db.tenant(p.orgId, async (c) => (await c.query("select source, event_id, event_type, state, attempts, last_error, received_at, processed_at, next_attempt_at from inbound_events where ($1::text is null or state=$1) order by id desc limit 200", [state ?? null])).rows);
-  }
-
-  /** Controlled replay: an operator names the dead events and gives a reason; the shared runner resets them and each is reprocessed once, immediately; every one is audited. Processed events are never reprocessed. */
-  async function replay(p: Principal, input: { eventIds?: unknown; reason?: unknown }) {
-    requirePermission(p, "radiology.inbox.replay");
-    const ids = Array.isArray(input.eventIds) ? input.eventIds.filter((x): x is string => typeof x === "string") : [];
-    if (!ids.length || ids.length > 50) throw new DomainError("INVALID_INPUT", "name between 1 and 50 event ids");
-    if (typeof input.reason !== "string" || input.reason.trim().length < 3) throw new DomainError("REASON_REQUIRED", "a replay needs a reason");
-    const dead = (await db.tenant(p.orgId, (c) => c.query("select source, event_id, event_type, payload from inbound_events where org_id=$1 and event_id = any($2) and state='DEAD'", [p.orgId, ids]))).rows;
-    const out: { eventId: string; outcome: Outcome | "SKIPPED" }[] = [];
-    for (const id of ids) {
-      const r = dead.find((x: Record<string, unknown>) => x.event_id === id); if (!r) { out.push({ eventId: id, outcome: "SKIPPED" }); continue; }
-      const handler = handlers[r.event_type as string]; const consumer = PgInboxStore.consumer(p.orgId, r.source as string); let permanent = false;
-      if (!handler) { out.push({ eventId: id, outcome: "IGNORED_NO_CONSUMER" }); continue; }
-      runner.register(consumer, (org, payload) => db.tenant(org, async (c) => { try { await handler(c, org, r.source as string, payload as Envelope, d.now()); } catch (err) { if (err instanceof PermanentError) permanent = true; throw err; } }));
-      const res = await runner.replayAndApply(p.orgId, consumer, [id]);
-      let outcome: Outcome | "SKIPPED" = (res.results[0]?.outcome as Outcome | undefined) ?? "SKIPPED";
-      if (permanent && outcome === "RETRY_SCHEDULED") outcome = await kill(consumer, p.orgId, id);
-      await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "INBOX_REPLAYED", "inbound_event", id, { reason: (input.reason as string).trim(), outcome }));
-      out.push({ eventId: id, outcome });
-    }
-    return { results: out };
-  }
-
-  /** Background retry of FAILED events that are due. Wired in main.ts only when RM_INBOX_TICK is on. */
-  async function inboxTick(): Promise<{ retried: number; applied: number; dead: number }> {
-    const due = await db.system(async (c) => (await c.query("select org_id, source, payload from inbound_events where state='FAILED' and next_attempt_at <= $1 order by id limit 100", [d.now()])).rows);
-    const out = { retried: 0, applied: 0, dead: 0 };
-    for (const r of due) { const o = await apply(r.org_id as string, r.source as string, r.payload as Envelope); if (o === "NOT_DUE") continue; out.retried++; if (o === "APPLIED") out.applied++; if (o === "DEAD_LETTERED") out.dead++; }
-    return out;
-  }
+  // S24 merge (KVF 1.8 inbox-api): delivery, listing, audited replay and the retry tick are the shared implementation (Dental uses the same);
+  // Radiology keeps its handler table, its consent-token redaction, its permissions and its flag.
+  const shared = kvfInboxApi<Principal, Tx>({
+    db, now: d.now, store, runner: runner as never, handlers: handlers as never,
+    who: (p) => ({ orgId: p.orgId, userId: p.userId, isService: p.role === "SERVICE" }),
+    canDeliver: (p) => (p.permissions ?? []).includes("radiology.inbox.deliver"),
+    canReplay: (p) => (p.permissions ?? []).includes("radiology.inbox.replay"),
+    flagOn: (c, orgId) => flagOn(c, orgId, FLAG_INBOX), flagKey: FLAG_INBOX,
+    audit: (c, orgId, actor, action, entity, id, detail) => audit(c, orgId, actor, action, entity, id, detail),
+    redact, consumer: PgInboxStore.consumer,
+  });
+  // KVF errors become Radiology's DomainError (the HTTP layer maps its own class to the status codes)
+  const conv = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => { try { return await fn(...a); } catch (e) { if (e instanceof VfError) throw Object.assign(new DomainError(e.code as never, e.message), (e as { details?: unknown }).details ? { details: (e as { details?: unknown }).details } : {}); throw e; } };
+  const deliver = conv(shared.deliverInbound), listInbound = conv(shared.listInbound), replay = conv(shared.replayInbound), inboxTick = shared.inboxTick;
+  void parseInboundEnvelope;
 
   async function listReferralIntake(p: Principal, status?: string) {
     requirePermission(p, "radiology.register");

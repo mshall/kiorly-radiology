@@ -54,12 +54,12 @@ test("a malformed event is dead at once (retrying cannot fix it); replay needs p
   const org = S.orgId; const bad = issued("r-bad", 1, { validUntil: "not a date" });
   assert.equal((await w.app.deliverInbound(svc(org), { source: SRC, event: bad })).outcome, "DEAD_LETTERED");
   assert.equal((await w.app.deliverInbound(svc(org), { source: SRC, event: bad })).outcome, "DEAD_LETTERED", "only a replay revives it");
-  const dead = await w.app.listInbound(ops(org), "DEAD"); assert.equal(dead.length, 1); assert.match(dead[0].last_error, /validUntil/);
+  const dead = await w.app.listInbound(ops(org), "DEAD"); assert.equal(dead.length, 1); assert.match(dead[0]!.last_error, /validUntil/);
   await rejectsCode(w.app.listInbound(who.reception(org)), "FORBIDDEN"); await rejectsCode(w.app.replayInbound(who.reception(org), { eventIds: [bad.eventId], reason: "x" }), "FORBIDDEN");
   await rejectsCode(w.app.replayInbound(ops(org), { eventIds: [bad.eventId] }), "REASON_REQUIRED"); await rejectsCode(w.app.replayInbound(ops(org), { eventIds: [], reason: "retry" }), "INVALID_INPUT");
   const again = await w.app.replayInbound(ops(org), { eventIds: [bad.eventId, "unknown-id"], reason: "producer fixed the event?" });
   assert.deepEqual(again.results.map((r: any) => r.outcome), ["DEAD_LETTERED", "SKIPPED"], "still malformed: dead again; unknown id skipped");
-  const okEvent = (await w.app.listInbound(ops(org), "PROCESSED"))[0]; const skip = await w.app.replayInbound(ops(org), { eventIds: [okEvent.event_id], reason: "try to re-apply" }); assert.equal(skip.results[0]!.outcome, "SKIPPED");
+  const okEvent = (await w.app.listInbound(ops(org), "PROCESSED"))[0]!; const skip = await w.app.replayInbound(ops(org), { eventIds: [okEvent.event_id], reason: "try to re-apply" }); assert.equal(skip.results[0]!.outcome, "SKIPPED");
   const trail = (await w.app.auditTrail(who.admin(org))).filter((a: any) => a.action === "INBOX_REPLAYED"); assert.equal(trail.length, 1);
 });
 
