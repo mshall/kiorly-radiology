@@ -203,6 +203,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("PUT", "/v1/equipment/:id/dicom", ({ p, params, body }) => app.setAeTitle(p, params[0]!, String(body?.aeTitle ?? "")));
   add("GET", "/v1/modality-worklist", ({ p, query }) => app.modalityWorklist(p, query.get("equipmentId") ?? "", query.get("date") ?? ""));
   add("POST", "/v1/mpps", ({ p, body }) => app.applyMpps(p, body));
+  add("GET", "/v1/gateway/listener-status", ({ p }) => app.gatewayListenerStatus(p)); // R07: the DICOM listener starts only when radiology.edge_gateway is on
   add("POST", "/v1/exams/:id/repeat", ({ p, params, body }) => app.repeatExam(p, params[0]!, String(body?.reason ?? "")));
   add("GET", "/v1/kpis", ({ p, query }) => app.kpis(p, query.get("from") ?? "", query.get("to") ?? ""));
   add("GET", "/v1/notifications/status", ({ p }) => app.notificationStatus(p));

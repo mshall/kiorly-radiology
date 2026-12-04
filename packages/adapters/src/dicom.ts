@@ -76,8 +76,15 @@ export type DecodedDataset = Map<Tag, DecodedElement>;
 export function decodePart10(buf: Uint8Array): { meta: DecodedDataset; data: DecodedDataset } {
   const b = Buffer.from(buf);
   if (b.length < 136 || b.subarray(128, 132).toString("latin1") !== "DICM") throw new Error("not a DICOM Part 10 file");
-  let pos = 132; const all = new Map<Tag, DecodedElement>();
-  const meta: DecodedDataset = new Map(); const data: DecodedDataset = new Map();
+  const pos = 132; const meta: DecodedDataset = new Map(); const data: DecodedDataset = new Map();
+  const gl = b.readUInt32LE(pos + 8); const metaEnd = pos + 12 + gl;
+  readExplicitLe(b, pos, metaEnd, meta);
+  readExplicitLe(b, metaEnd, b.length, data);
+  return { meta, data };
+}
+/** A bare Explicit VR Little Endian dataset (no preamble or file meta), as carried in a DIMSE message. */
+export function decodeDataset(buf: Uint8Array): DecodedDataset { const b = Buffer.from(buf); const d: DecodedDataset = new Map(); readExplicitLe(b, 0, b.length, d); return d; }
+function readExplicitLe(b: Buffer, start0: number, end0: number, into0: DecodedDataset): number {
   const readSet = (start: number, end: number, into: DecodedDataset): number => {
     let p = start;
     while (p < end) {
@@ -101,10 +108,7 @@ export function decodePart10(buf: Uint8Array): { meta: DecodedDataset; data: Dec
     }
     return p;
   };
-  const gl = b.readUInt32LE(pos + 8); const metaEnd = pos + 12 + gl;
-  readSet(pos, metaEnd, meta); void all;
-  readSet(metaEnd, b.length, data);
-  return { meta, data };
+  return readSet(start0, end0, into0);
 }
 export const str = (d: DecodedDataset, t: Tag): string | undefined => { const v = d.get(t)?.value; return typeof v === "string" ? v : undefined; };
 

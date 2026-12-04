@@ -343,6 +343,8 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
       return { equipmentId, aeTitle: eq.ae_title, date, items };
     });
   }
+  /** R07: whether the edge gateway may run its DICOM listener for this organisation (launch-locked flag with gate evidence). */
+  async function gatewayListenerStatus(p: Principal) { requirePermission(p, "radiology.gateway"); return db.tenant(p.orgId, async (c) => ({ enabled: await flagOn(c, p.orgId, "radiology.edge_gateway") })); }
   /** MPPS from the gateway. Never bypasses a safety gate: it can complete or discontinue an acquisition that a human started; an "IN PROGRESS" step for an exam nobody started is recorded and flagged, not started. */
   async function applyMpps(p: Principal, msg: MppsMessage) {
     requirePermission(p, "radiology.gateway");
@@ -517,7 +519,7 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
-  return { reassignReport, whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
+  return { gatewayListenerStatus, reassignReport, whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
     patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis,
     onReportReleased, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
 }
