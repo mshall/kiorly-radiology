@@ -27,7 +27,8 @@ test("consent first; before release the referrer sees the visit but no report; a
 
 test("wrong secret, other centre, revoked and expired links all look the same (NOT_FOUND)", async () => {
   const l = await w.app.issueReferrerPortalLink(who.reception(S.orgId), f.refId, { consentRef: "patient-consent-synthetic-2", days: 1 });
-  await rejectsCode(w.app.openReferrerPortal(S.orgId, l.linkId, l.secret.slice(0, -1) + "A"), "NOT_FOUND");
+  // a wrong secret that is always different (replacing the last character by a fixed one matched the real secret 1 time in 64)
+  await rejectsCode(w.app.openReferrerPortal(S.orgId, l.linkId, l.secret.slice(0, -1) + (l.secret.endsWith("A") ? "B" : "A")), "NOT_FOUND");
   await rejectsCode(w.app.openReferrerPortal(T.orgId, l.linkId, l.secret), "NOT_FOUND");
   const saved = w.clock.t; w.clock.t = Date.parse(w.now()) + 2 * 86_400_000; await rejectsCode(w.app.openReferrerPortal(S.orgId, l.linkId, l.secret), "NOT_FOUND"); w.clock.t = saved;
   await w.app.revokeReferrerPortalLink(who.reception(S.orgId), l.linkId); await rejectsCode(w.app.openReferrerPortal(S.orgId, l.linkId, l.secret), "NOT_FOUND");
