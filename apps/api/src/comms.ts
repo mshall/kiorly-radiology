@@ -3,7 +3,7 @@ import { commsClient } from "@kiorex/engines";
 import { checkTemplateVariables, templateKeyFor } from "@kiorex/contracts";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { NotificationPort } from "@kiorly/radiology-domain";
-import { SqlCommsOutboxStore } from "@kiorly/vertical-framework";
+import { SqlCommsOutboxStore, commsOutboxRow, receiveHubStatus } from "@kiorly/vertical-framework";
 import type { CommsOutboxRowShape } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
 import type { Db, Tx } from "./db.ts";
@@ -92,10 +92,8 @@ export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: bool
 
 export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: string[] }) {
   const { db } = d; const store = new SqlCommsOutboxStore<Tx>(db);
-  const rowOf = (req: commsClient.CommsRequest): CommsOutboxRowShape => {
-    const now = Date.parse(d.now()); const ttl = (commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400) * 1000;
-    return { id: randomUUID(), orgId: req.orgId, idempotencyKey: req.idempotencyKey, purpose: req.purpose, request: req as never, state: "PENDING", attempts: 0, nextAttemptAt: now, expiresAt: now + ttl, leaseUntil: 0, createdAt: now };
-  };
+  // S24 M3: the outbox row and the status callback come from KVF comms-hub (one implementation for Radiology and Dental)
+  const rowOf = (req: commsClient.CommsRequest): CommsOutboxRowShape => commsOutboxRow(req as never, { id: randomUUID(), nowMs: Date.parse(d.now()), ttlSeconds: commsClient.PURPOSE_RUNTIME[req.purpose]?.ttlSeconds ?? 86_400 });
   /** Wraps the legacy notifier with the per-organisation hub routing. A queue failure never throws into the caller. */
   function hubRouted(legacy: NotificationPort): NotificationPort {
     return {
@@ -117,25 +115,20 @@ export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: 
    * final status recorded on the outbox row, dead push devices revoked, opt-outs audited (Radiology messages are transactional or safety; it keeps no marketing list).
    */
   async function receiveCommsStatus(rawBody: string, headers: Record<string, string | string[] | undefined>) {
-    const secrets = (d.commsCallbackSecrets ?? []).filter((s) => s && s.length >= 16);
-    if (!secrets.length) throw new DomainError("COMMS_NOT_CONFIGURED", "the hub callback secret is not configured");
-    if (!commsClient.verifyCommsCallback({ secrets, rawBody, headers }).ok) throw new DomainError("INVALID_SIGNATURE", "callback signature rejected");
-    const ev = commsClient.parseCommsStatusEvent(rawBody);
-    const orgId = ev?.data.orgId;
-    if (!ev || typeof orgId !== "string" || !orgId) throw new DomainError("INVALID_INPUT", "not a communication status event");
-    return db.tenant(orgId, async (c) => {
-      const fresh = await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,attempts,payload,processed_at) values($1,'kiorex-comms',$2,$3,'PROCESSED',1,$4,now()) on conflict (org_id,source,event_id) do nothing",
-        [orgId, ev.eventId, ev.type, JSON.stringify({ type: ev.type, communicationId: ev.data.communicationId ?? null, idempotencyKey: ev.data.idempotencyKey ?? null })]);
-      if (!fresh.rowCount) return { status: "DUPLICATE" as const };
-      if (ev.type !== "CommunicationOptOutRecorded" && typeof ev.data.idempotencyKey === "string")
-        await c.query("update comms_outbox set final_status=$3, final_at=now(), communication_id=coalesce(communication_id,$4) where org_id=$1 and idempotency_key=$2", [orgId, ev.data.idempotencyKey, ev.type, ev.data.communicationId ?? null]);
-      // S02/S07/S08: a patient's opt-out (marketing or all non-essential) stops offers, reminders and invitations; a lifted opt-out restores the recorded consent
-      if (ev.type === "CommunicationOptOutRecorded" && typeof ev.data.recipientRef === "string")
-        await c.query("update patient_messaging_consent set opted_out=$3 where org_id=$1 and patient_key=$2", [orgId, ev.data.recipientRef, ev.data.lifted !== true]);
-      const dead = Array.isArray(ev.data.deadDeviceRefs) ? (ev.data.deadDeviceRefs as unknown[]).filter((x): x is string => typeof x === "string") : [];
-      if (dead.length) await c.query("update push_devices set revoked_at=now() where org_id=$1 and id = any($2) and revoked_at is null", [orgId, dead]);
-      await audit(c, orgId, "kiorex-comms", `COMMS_${ev.type.replace("Communication", "").toUpperCase()}`, "communication", String(ev.data.communicationId ?? ev.data.idempotencyKey ?? ev.eventId), { devicesRevoked: dead.length });
-      return { status: "APPLIED" as const };
+    return receiveHubStatus<Tx>(db, rawBody, headers, {
+      secrets: d.commsCallbackSecrets ?? [],
+      verify: (i) => commsClient.verifyCommsCallback(i).ok,
+      parse: (raw) => commsClient.parseCommsStatusEvent(raw) as never,
+      fail: (code, message) => new DomainError(code as never, message),
+      async onEvent(c, orgId, ev) {
+        // S02/S07/S08: a patient's opt-out (marketing or all non-essential) stops offers, reminders and invitations; a lifted opt-out restores the recorded consent
+        if (ev.type === "CommunicationOptOutRecorded" && typeof ev.data.recipientRef === "string")
+          await c.query("update patient_messaging_consent set opted_out=$3 where org_id=$1 and patient_key=$2", [orgId, ev.data.recipientRef, ev.data.lifted !== true]);
+        const dead = Array.isArray(ev.data.deadDeviceRefs) ? (ev.data.deadDeviceRefs as unknown[]).filter((x): x is string => typeof x === "string") : [];
+        if (dead.length) await c.query("update push_devices set revoked_at=now() where org_id=$1 and id = any($2) and revoked_at is null", [orgId, dead]);
+        (ev as { devicesRevoked?: number }).devicesRevoked = dead.length;
+      },
+      audit: (c, orgId, ev) => audit(c, orgId, "kiorex-comms", `COMMS_${ev.type.replace("Communication", "").toUpperCase()}`, "communication", String(ev.data.communicationId ?? ev.data.idempotencyKey ?? ev.eventId), { devicesRevoked: (ev as { devicesRevoked?: number }).devicesRevoked ?? 0 }),
     });
   }
   return { hubRouted, receiveCommsStatus, commsStore: store, commsMode: (orgId: string) => commsModeOf(db, orgId) };
