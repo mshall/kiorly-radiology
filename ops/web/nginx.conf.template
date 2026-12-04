@@ -17,6 +17,10 @@ server {
     add_header x-content-type-options "nosniff" always;
     add_header referrer-policy "no-referrer" always;
     add_header permissions-policy "camera=(), microphone=(), geolocation=()" always;
+    # the Kiorly brand fonts (brand/fonts/Jost_*.ttf, KVF web/brand): the image's mime.types has no ttf entry. A nested location with an EMPTY types map and
+    # a default type changes only these files (a types block elsewhere would replace the whole map, css/js/svg included); it sets no add_header, so it
+    # inherits the security headers above
+    location ~* \.ttf$ { types { } default_type font/ttf; }
   }
   location = /web-healthz { access_log off; add_header content-type text/plain; return 200 "ok\n"; }
   location / {
