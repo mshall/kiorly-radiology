@@ -1,4 +1,4 @@
-# Kiorly Pay threat 5 (checkout script integrity) for the Radiology and Dental staff web apps.
+# Kiorly Pay threat 5 (checkout script integrity) for the Radiology staff web app (Dental: kiorly-dental).
 # Static: no inline script, handler or third-party script in the shipped pages, and the API and container policies stay strict; the redirect-host allow-list rules.
 # Browser: the built apps under their real policy in Chromium (zero violations, injected code blocked), on a throwaway PostgreSQL service. No deploy.
 name: checkout-integrity
@@ -17,7 +17,6 @@ jobs:
           --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 20
     env:
       RM_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
-      KD_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       KX_REQUIRE_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +29,3 @@ jobs:
       - name: Radiology in a real browser
         run: node --test test/web-csp.e2e.test.ts
         working-directory: apps/api
-      - name: Dental in a real browser
-        run: node --test test/web-csp.e2e.test.ts
-        working-directory: apps/dental-api

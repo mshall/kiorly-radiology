@@ -8,9 +8,9 @@ import { join, resolve } from "node:path";
 const ROOT = resolve(import.meta.dirname, "..");
 const pinOf = (app: string) => String(JSON.parse(readFileSync(join(ROOT, "apps", app, "package.json"), "utf8")).dependencies["@kiorex/contracts"]).match(/kiorex-contracts-(\d+\.\d+\.\d+)\.tgz$/)?.[1];
 
-test("Radiology and Dental pin the same contracts version and it is vendored", () => {
-  const r = pinOf("api"), d = pinOf("dental-api");
-  assert.ok(r && d, "both APIs pin a vendored contracts tarball"); assert.equal(r, d, "one pin for the whole repository");
+test("Radiology pins a vendored contracts version (Dental pins its own in kiorly-dental, ADR-107)", () => {
+  const r = pinOf("api");
+  assert.ok(r, "the API pins a vendored contracts tarball");
   assert.ok(readdirSync(join(ROOT, "vendor")).includes(`kiorex-contracts-${r}.tgz`), "the pinned tarball is in vendor/");
   assert.equal(JSON.parse(readFileSync(join(ROOT, "node_modules/@kiorex/contracts/package.json"), "utf8")).version, r, "the installed package is the pinned one");
 });

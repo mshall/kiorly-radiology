@@ -1,4 +1,4 @@
-# Static staff web for kiorly-radiology / kiorly-dental: serves /app/ with the same headers the API's own static handler sends, and proxies every other path
+# Static staff web for kiorly-radiology (kiorly-dental has its own copy): serves /app/ with the same headers the API's own static handler sends, and proxies every other path
 # to the API on the same origin (so the CSP connect-src 'self' holds). Rendered at start by the nginx image's envsubst step: ${API_UPSTREAM}, ${WEB_CSP}.
 server {
   listen 8080;

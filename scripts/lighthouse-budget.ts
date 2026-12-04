@@ -1,4 +1,4 @@
-// Lighthouse budget for the Radiology and Dental staff webs and the public report pages (UX audit, 3 Dec 2026).
+// Lighthouse budget for the Radiology staff web and the public report pages (UX audit, 3 Dec 2026).
 // Boots both APIs on throwaway synthetic databases (same helpers as the tests), launches Playwright's Chromium with a debugging port and runs Lighthouse
 // (navigation, mobile emulation with simulated throttling, the Lighthouse default) against each page. Exits 1 when any budget is broken.
 //   RM_TEST_ADMIN_URL / KD_TEST_ADMIN_URL   test PostgreSQL;  KX_LIGHTHOUSE=<path to the lighthouse package> (default: a sibling kiorex-platform install)
@@ -19,14 +19,11 @@ export const BUDGET = { performance: 0.9, accessibility: 1, bestPractices: 0.95,
 const free = () => new Promise<number>((r) => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as AddressInfo).port; s.close(() => r(p)); }); });
 const { createWorld: radWorld } = await import("../apps/api/test/helpers.ts");
 const { buildServer } = await import("../apps/api/src/http.ts");
-const { createWorld: dentalWorld } = await import("../apps/dental-api/test/helpers.ts");
 const rw = await radWorld(); const rport = await free(); const rs = buildServer(rw.app, rw.tokens); await new Promise<void>((r) => rs.listen(rport, "127.0.0.1", r));
-const dw = await dentalWorld();
 const pages: [string, string][] = [
   ["radiology staff web (sign-in shell)", `http://127.0.0.1:${rport}/app/`],
   ["radiology public: verify a report", `http://127.0.0.1:${rport}/app/verify.html?code=AAAA-AAAA-AAAA`],
   ["radiology public: shared report", `http://127.0.0.1:${rport}/app/shared.html`],
-  ["dental staff web (sign-in shell)", `${dw.base}/app/`],
 ];
 const port = await free(); const browser = await pw.chromium.launch({ args: [`--remote-debugging-port=${port}`] });
 const results: Record<string, unknown>[] = []; const broken: string[] = [];
@@ -42,7 +39,7 @@ try {
     const check = (k: keyof typeof BUDGET, higherIsBetter: boolean) => { const v = row[k] as number; if (higherIsBetter ? v < BUDGET[k] : v > BUDGET[k]) broken.push(`${name}: ${k} ${v} (budget ${higherIsBetter ? ">=" : "<="} ${BUDGET[k]})`); };
     check("performance", true); check("accessibility", true); check("bestPractices", true); check("lcpMs", false); check("tbtMs", false); check("cls", false); check("scriptKb", false); check("totalKb", false);
   }
-} finally { await browser.close(); rs.close(); await rw.close(); await dw.close(); }
+} finally { await browser.close(); rs.close(); await rw.close(); }
 console.table(results);
 if (process.env.KX_LIGHTHOUSE_OUT) { mkdirSync(process.env.KX_LIGHTHOUSE_OUT, { recursive: true }); writeFileSync(`${process.env.KX_LIGHTHOUSE_OUT}/lighthouse-budget.json`, JSON.stringify({ budget: BUDGET, results }, null, 1)); }
 if (broken.length) { console.error(`Lighthouse budget broken:\n - ${broken.join("\n - ")}`); process.exit(1); }

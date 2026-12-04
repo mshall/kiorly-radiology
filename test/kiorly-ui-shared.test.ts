@@ -1,22 +1,23 @@
-// Kiorly staff web design system (4 Dec 2026): one stylesheet shared byte for byte by Radiology and Dental; light theme by default, the dark theme is a neutral
+// Kiorly staff web design system (4 Dec 2026): one stylesheet owned here and shipped to Kiorly Dental inside the KVF tarball (web/, scripts/pack-kvf.ts, ADR-107); light theme by default, the dark theme is a neutral
 // grey chosen by the person (never the operating system's setting); brand fonts served locally (strict CSP, no third-party origin).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
-const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url), den = (f: string) => new URL(`../apps/dental-web/public/${f}`, import.meta.url);
+const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url);
 
-test("kiorly-ui.css, theme.js and passport-pkce.js are identical in both apps", () => {
-  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js"]) assert.equal(readFileSync(rad(f), "utf8"), readFileSync(den(f), "utf8"), `${f} differs between Radiology and Dental`);
+test("the KVF pack ships the shared design system files (kiorly-dental serves them from the package)", () => {
+  const pack = readFileSync(new URL("../scripts/pack-kvf.ts", import.meta.url), "utf8");
+  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js", "fonts"]) { assert.ok(pack.includes(`"${f}"`), `${f} is packed`); assert.ok(existsSync(rad(f)), f); }
 });
 
 test("light theme by default: the pages start light, theme.js applies dark only when it was chosen, no CSS follows the operating system", () => {
-  for (const u of [rad, den]) {
+  for (const u of [rad]) {
     const html = readFileSync(u("index.html"), "utf8");
     assert.match(html, /<html[^>]*data-theme="light"/); assert.match(html, /<script src="theme\.js"><\/script>[\s\S]*<link rel="stylesheet" href="kiorly-ui\.css">/);
   }
   const js = readFileSync(rad("theme.js"), "utf8"); assert.match(js, /t === "dark" \? "dark" : "light"/); assert.doesNotMatch(js, /prefers-color-scheme/);
-  for (const u of [rad, den]) assert.doesNotMatch(readFileSync(u("app.css"), "utf8") + readFileSync(u("kiorly-ui.css"), "utf8"), /prefers-color-scheme/);
+  for (const u of [rad]) assert.doesNotMatch(readFileSync(u("app.css"), "utf8") + readFileSync(u("kiorly-ui.css"), "utf8"), /prefers-color-scheme/);
 });
 
 test("the dark theme is a neutral grey, not blue", () => {
@@ -30,13 +31,13 @@ test("the dark theme is a neutral grey, not blue", () => {
 });
 
 test("brand fonts are served locally with their licence", () => {
-  for (const u of [rad, den]) for (const f of ["plus-jakarta-sans-400", "plus-jakarta-sans-600", "ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
-  for (const u of [rad, den]) assert.ok(existsSync(u("fonts/OFL.txt")));
+  for (const u of [rad]) for (const f of ["plus-jakarta-sans-400", "plus-jakarta-sans-600", "ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
+  for (const u of [rad]) assert.ok(existsSync(u("fonts/OFL.txt")));
 });
 
 test("Passport sign-in in the browser: PKCE S256 with state and nonce; the code is only handed to the product API, never exchanged in the page", () => {
   const js = readFileSync(rad("passport-pkce.js"), "utf8");
   assert.match(js, /code_challenge_method: "S256"/); assert.match(js, /saved\.state !== p\.get\("state"\)/); assert.match(js, /nonce: nonce/);
   assert.doesNotMatch(js, /token_endpoint|client_secret|localStorage/); // no exchange and nothing long-lived in the browser
-  for (const u of [rad, den]) assert.match(readFileSync(u("index.html"), "utf8"), /<script src="passport-pkce\.js"><\/script>/);
+  for (const u of [rad]) assert.match(readFileSync(u("index.html"), "utf8"), /<script src="passport-pkce\.js"><\/script>/);
 });

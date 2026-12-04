@@ -4,12 +4,12 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Kiorly Pay threat 5 (checkout script integrity) for the Radiology and Dental staff web apps, where billing, payment links and online payments live in one
+ * Kiorly Pay threat 5 (checkout script integrity) for the Radiology staff web app, where billing, payment links and online payments live in one
  * document per app: no inline script, no inline event handler, no third-party script anywhere in the shipped pages, and the policy the API and the container
  * send stays strict (scripts from this origin only, no forms posted anywhere, no base or framing tricks).
  */
 const root = new URL("..", import.meta.url).pathname;
-const apps = [["Radiology", "apps/web/public", "apps/api/src/http.ts", "apps/web/Dockerfile"], ["Dental", "apps/dental-web/public", "apps/dental-api/src/http.ts", "apps/dental-web/Dockerfile"]] as const;
+const apps = [["Radiology", "apps/web/public", "apps/api/src/http.ts", "apps/web/Dockerfile"]] as const; // Dental runs the same check in kiorly-dental (ADR-107)
 const files = (dir: string): string[] => readdirSync(join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "fonts" ? [] : files(join(dir, e.name))) : [join(dir, e.name)]));
 
 for (const [name, pub, http, docker] of apps) {

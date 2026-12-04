@@ -1,6 +1,6 @@
 # kiorly-radiology
 
-Kiorly Radiology Management (Kiorly RM), Kiorly Dental Management (Kiorly DM, ADR-095: hosted here for Phase 0) and the Kiorly Vertical Framework (KVF 1.2.0). Documents: `kiorex-v2/_docs/radiology/`, ADR-069..075 in `_docs/adr/`. Agent rules: `AGENTS.md`.
+Kiorly Radiology Management (Kiorly RM) and the Kiorly Vertical Framework (KVF 1.2.0). Kiorly Dental moved to its own repository, `mshall/kiorly-dental`, on 4 Dec 2026 (ADR-107, supersedes ADR-095's placement); it consumes KVF as the versioned tarball from `npm run pack:kvf`, which also carries the shared staff design system (`web/`). Documents: `kiorex-v2/_docs/radiology/`, ADR-069..075 in `_docs/adr/`. Agent rules: `AGENTS.md`.
 
 | Package | Purpose | Tests |
 |---|---|---|
@@ -9,9 +9,7 @@ Kiorly Radiology Management (Kiorly RM), Kiorly Dental Management (Kiorly DM, AD
 | `packages/edge-gateway` | Edge Gateway core: encrypted store-and-forward queue, duplicate suppression, retry, reconciliation, no device control, compatibility matrix | 7 |
 | `packages/interop-fhir` | FHIR R4 mapping (shape-checked only) | 6 |
 | `apps/api` | Postgres API: tenancy with row level security, equipment slot exclusion constraint, outbox, hash-chained audit, full referral-to-report flow, payments mirror, critical-finding worker, HTTP router | 40 e2e |
-| `packages/dental-domain` | Kiorly Dental engine (KDE): FDI/Universal/Palmer numbering, surface odontogram with sealed versioned snapshots and comparison, six-site perio, treatment plans (clinical, payment and insurance as separate machines), specialty records, dental lab work orders, sterilization and recall, chairs and equipment, imaging via Radiology, listing de-duplication, Egypt localization, config, manifest | 31 |
-| `apps/dental-api` | Dental Postgres API: RLS tenancy, gates (flags off = writes 403, reads still work), chair exclusion constraint, outbox, hash-chained audit, four-mode, security and resilience e2e | 33 e2e |
-| `test/architecture.test.ts`, `test/registry.test.ts` | Three-layer fitness functions; radiology and dental register together | 9 |
+| `test/architecture.test.ts`, `test/registry.test.ts` | Three-layer fitness functions; the radiology manifest registers and passes conformance | 9 |
 
 ```bash
 npm install
@@ -31,7 +29,7 @@ Per-tenant DICOMweb archive (QIDO/WADO/STOW, TLS and mTLS, credentials by secret
 
 Shared runtimes come from `@kiorex/engines` 0.10.0 (ADR-100, vendored in `vendor/`): audit chain (`auditChain`), inbox (`inboxRunner`), outbound outbox state machine (`outboxRunner`, over the vertical-framework `SqlOutboxStore`), flag evaluation (`flagGate`), request stats and SLO (`requestStats`), maker-checker, policy parity. Here live only the storage adapters (`PgAuditStore`, `PgInboxStore`), gates and domain handlers; `test/engine-fitness.test.ts` (P1, D1) fails if engine code is copied again.
 
-Built here in Radiology and Dental, one commit each, all **OFF or permission-gated by default**, tested on a throwaway PostgreSQL (`RM_TEST_ADMIN_URL` / `KD_TEST_ADMIN_URL`, any free port). None is deployed or verified on kx-test (Radiology and Dental have no deploy path), so none meets the plan's full definition of done. Evidence per engine: `_docs/phase0/ENGINE_INTEGRATION_PLAN.md`.
+Built here in Radiology and (before the move to kiorly-dental, ADR-107) Dental, one commit each, all **OFF or permission-gated by default**, tested on a throwaway PostgreSQL (`RM_TEST_ADMIN_URL` / `KD_TEST_ADMIN_URL`, any free port). None is deployed or verified on kx-test (Radiology and Dental have no deploy path), so none meets the plan's full definition of done. Evidence per engine: `_docs/phase0/ENGINE_INTEGRATION_PLAN.md`.
 
 | Engine | Radiology | Dental | Switch |
 |---|---|---|---|
@@ -59,7 +57,7 @@ Run the engine suites against a local database: `docker run -d -p 55437:5432 -e 
 
 ## Status and documentation (1 Dec 2026)
 
-Radiology (RM), Dental (DM) and the Vertical Framework.
+Radiology (RM) and the Vertical Framework. Dental (DM): see `mshall/kiorly-dental`.
 
 | Area | Status |
 |---|---|
@@ -68,7 +66,7 @@ Radiology (RM), Dental (DM) and the Vertical Framework.
 | Google Drive export | **FIXTURE_TESTED** against a mock server only; **OFF** (`radiology.drive_sync`, `RM_DRIVE_MODE=off|mock|real`) |
 | Real Google OAuth, vendor PACS, real modality, KMS-backed secret store | **UNVERIFIED**; `RM_SECRETS_KEY` and `RM_IDENTITY_KEY` needed before enablement |
 | Referral intake from the Clinic | contracts 1.19.0 events **BUILT** on the Clinic side |
-| Dental (KDE): engine, API, web workspace (odontogram, perio, plans, consents, chairs, billing, sterilization, lab), staff app module, patient plan and visits | **BUILT** as a production product, manifest **BETA**, `dental.*` flags **OFF** (ADR-095); consent wording, GDN1 and GDN2, Passport client, messaging provider **UNVERIFIED** (`_docs/dental/DENTAL_STATUS.md`) |
+| Dental (KDE) | moved to `mshall/kiorly-dental` (ADR-107); the Dental column in the engine table above records what was built here before the move |
 | Patient results path (Radiology side `/v1/me/reports*`) | **BUILT**; the Kiorex proxy and patient app screens are **BUILT** with a **MOCK** port (`_docs/radiology/RAD_PRODUCT_ARCHITECTURE.md` section 8) |
 | Diagram sets (architecture, sequence, state machine, ER, deployment, swimlane) | Radiology and Dental, rendered with the Mermaid CLI 1 Dec 2026 (`_docs/handbook/02_Architecture_and_Diagrams.md` section 8) |
 

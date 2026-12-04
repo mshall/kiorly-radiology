@@ -1,2 +1,0 @@
-// Kiorly staff web: apply the saved theme before the first paint (no flash). Light by default; dark only when the person chose it, never from the operating system.
-(function () { var t = null; try { t = localStorage.getItem(document.documentElement.getAttribute("data-theme-key") || "kiorly_theme"); } catch (e) { /* storage blocked */ } document.documentElement.setAttribute("data-theme", t === "dark" ? "dark" : "light"); })();

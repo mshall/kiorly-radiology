@@ -2,7 +2,7 @@
   "name": "kiorly-radiology",
   "private": true,
   "version": "0.0.1",
-  "description": "Kiorly Radiology Management (RM): Kiorly Vertical Framework (KVF) plus the Radiology domain core. Phase 0 slice 1: pure TypeScript, no database, no network. Also hosts the Kiorly Dental engine (packages/dental-domain, apps/dental-api) per the dental placement ADR.",
+  "description": "Kiorly Radiology Management (RM): Kiorly Vertical Framework (KVF) plus the Radiology domain core. Kiorly Dental moved to its own repository, kiorly-dental (ADR-107); it consumes KVF as the tarball built by `npm run pack:kvf`.",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -11,13 +11,14 @@
     "node": ">=24"
   },
   "scripts": {
-    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain && npm run test -w @kiorly/dental-domain && npm run test -w @kiorly/edge-gateway && npm run test -w @kiorly/interop-fhir && npm run test -w @kiorly/radiology-adapters && npm run test:arch && npm run test -w @kiorly/radiology-api && npm run test -w @kiorly/dental-api",
-    "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain && npm run typecheck -w @kiorly/dental-domain && npm run typecheck -w @kiorly/edge-gateway && npm run typecheck -w @kiorly/interop-fhir && npm run typecheck -w @kiorly/radiology-adapters && npm run typecheck -w @kiorly/radiology-api && npm run typecheck -w @kiorly/dental-api",
+    "test": "npm run test -w @kiorly/vertical-framework && npm run test -w @kiorly/radiology-domain && npm run test -w @kiorly/edge-gateway && npm run test -w @kiorly/interop-fhir && npm run test -w @kiorly/radiology-adapters && npm run test:arch && npm run test -w @kiorly/radiology-api",
+    "typecheck": "npm run typecheck -w @kiorly/vertical-framework && npm run typecheck -w @kiorly/radiology-domain && npm run typecheck -w @kiorly/edge-gateway && npm run typecheck -w @kiorly/interop-fhir && npm run typecheck -w @kiorly/radiology-adapters && npm run typecheck -w @kiorly/radiology-api",
     "scaffold": "node packages/vertical-framework/scripts/scaffold.ts",
     "test:arch": "node --test \"test/*.test.ts\"",
     "e2e:stack": "node scripts/e2e-private-stack.ts",
     "lighthouse": "node scripts/lighthouse-budget.ts",
-    "compat:pay": "kiorly-pay-compat --package apps/api/package.json --require ^1.3.0 && kiorly-pay-compat --package apps/dental-api/package.json --require ^1.3.0"
+    "compat:pay": "kiorly-pay-compat --package apps/api/package.json --require ^1.3.0",
+    "pack:kvf": "node scripts/pack-kvf.ts"
   },
   "devDependencies": {
     "@kiorex/engines": "file:vendor/kiorex-engines-0.10.0.tgz"

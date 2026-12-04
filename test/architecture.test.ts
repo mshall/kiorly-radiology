@@ -68,7 +68,7 @@ test("no tax-authority integration (ADR-011) and no clinical-AI enabling anywher
 });
 
 test("domain events are never raw PHI-bearing: event contracts list only id-like fields", () => {
-  for (const [file, marker] of [["packages/radiology-domain/src/events.ts", "RADIOLOGY_EVENTS"], ["packages/dental-domain/src/events.ts", "DENTAL_EVENTS"]] as const) {
+  for (const [file, marker] of [["packages/radiology-domain/src/events.ts", "RADIOLOGY_EVENTS"]] as const) {
     const s = readFileSync(join(ROOT, file), "utf8");
     const block = s.slice(s.indexOf(marker), s.indexOf("as const"));
     for (const bad of ["patientName", "dob", "phone", "findings", "impression", "note", "probingDepth", "surfaces"]) assert.ok(!block.includes(`"${bad}"`), `${file}: event contract carries ${bad}`);

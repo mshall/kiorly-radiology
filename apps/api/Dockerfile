@@ -8,12 +8,10 @@ WORKDIR /repo
 COPY package.json package-lock.json ./
 COPY packages/vertical-framework/package.json packages/vertical-framework/
 COPY packages/radiology-domain/package.json packages/radiology-domain/
-COPY packages/dental-domain/package.json packages/dental-domain/
 COPY packages/edge-gateway/package.json packages/edge-gateway/
 COPY packages/interop-fhir/package.json packages/interop-fhir/
 COPY packages/adapters/package.json packages/adapters/
 COPY apps/api/package.json apps/api/
-COPY apps/dental-api/package.json apps/dental-api/
 COPY vendor ./vendor
 RUN npm ci --omit=dev --ignore-scripts
 
