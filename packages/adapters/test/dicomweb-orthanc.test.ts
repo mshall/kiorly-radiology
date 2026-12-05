@@ -206,6 +206,11 @@ test("secret store: tenant-scoped, encrypted at rest, tamper-evident, env refere
   assert.ok(!row.toString("utf8").includes("p@ss"));
   const flipped = Buffer.from(row); flipped[flipped.length - 1]! ^= 1; mem.rows.set("orgA|pacs-pass", flipped);
   await assert.rejects(s.resolve("orgA", ref), (e: any) => e.code === "SECRET_UNREADABLE");
+  // Truncated auth tag must be refused (authTagLength: 16), not accepted as a short GCM tag.
+  mem.rows.set("orgA|pacs-pass", row.subarray(0, 20));
+  await assert.rejects(s.resolve("orgA", ref), (e: any) => e.code === "SECRET_UNREADABLE");
+  mem.rows.set("orgA|pacs-pass", row);
+  assert.equal(await s.resolve("orgA", ref), "p@ss");
   assert.equal(await s.resolve("orgA", "env:KX_SECRET_A"), "va");
   await assert.rejects(s.resolve("orgA", "env:RM_TOKEN_SECRET"), (e: any) => e.code === "SECRET_REF_INVALID");
   assert.throws(() => new EncryptedBlobSecretStore("short", mem), /32 bytes/);

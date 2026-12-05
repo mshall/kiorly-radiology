@@ -54,7 +54,10 @@ export class EncryptedBlobSecretStore implements SecretStore {
     const blob = await this.storage.get(orgId, name);
     if (!blob) throw new DomainError("SECRET_NOT_FOUND", "secret reference does not resolve");
     try {
-      const d = createDecipheriv("aes-256-gcm", this.key, blob.subarray(1, 13)); d.setAAD(this.aad(orgId, name)); d.setAuthTag(blob.subarray(13, 29));
+      // authTagLength: 16 rejects a truncated blob that would otherwise accept a short tag (semgrep gcm-no-tag-length).
+      if (blob.length < 1 + 12 + 16 + 1) throw new Error("truncated");
+      const d = createDecipheriv("aes-256-gcm", this.key, blob.subarray(1, 13), { authTagLength: 16 });
+      d.setAAD(this.aad(orgId, name)); d.setAuthTag(blob.subarray(13, 29));
       return Buffer.concat([d.update(blob.subarray(29)), d.final()]).toString("utf8");
     } catch { throw new DomainError("SECRET_UNREADABLE", "secret could not be decrypted (wrong key or tampered)"); }
   }

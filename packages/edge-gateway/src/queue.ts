@@ -24,7 +24,14 @@ export class EncryptedQueue {
     if (existsSync(file)) this.replay(); else writeFileSync(file, "");
   }
   private seal(obj: unknown): string { const iv = randomBytes(12); const c = createCipheriv("aes-256-gcm", this.key, iv); const ct = Buffer.concat([c.update(JSON.stringify(obj), "utf8"), c.final()]); return Buffer.concat([iv, c.getAuthTag(), ct]).toString("base64"); }
-  private open(line: string): any { const b = Buffer.from(line, "base64"); const d = createDecipheriv("aes-256-gcm", this.key, b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28)); return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8")); }
+  private open(line: string): any {
+    const b = Buffer.from(line, "base64");
+    // authTagLength: 16 rejects a truncated record that would otherwise accept a short tag (semgrep gcm-no-tag-length).
+    if (b.length < 12 + 16 + 1) throw new Error("truncated queue record");
+    const d = createDecipheriv("aes-256-gcm", this.key, b.subarray(0, 12), { authTagLength: 16 });
+    d.setAuthTag(b.subarray(12, 28));
+    return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8"));
+  }
   private append(rec: unknown) { appendFileSync(this.file, this.seal(rec) + "\n"); }
   private replay() {
     for (const line of readFileSync(this.file, "utf8").split("\n").filter(Boolean)) {

@@ -67,7 +67,13 @@ export const unseal = (enc: string): string | undefined => {
   if (p.length !== 4) return undefined;
   const k = createHash("sha256").update(kek()).digest();
   if (p[0] === "v2") {
-    try { const d = createDecipheriv("aes-256-gcm", k, Buffer.from(p[1]!, "base64url")); d.setAuthTag(Buffer.from(p[3]!, "base64url")); return Buffer.concat([d.update(Buffer.from(p[2]!, "base64url")), d.final()]).toString("utf8"); } catch { return undefined; }
+    try {
+      const tag = Buffer.from(p[3]!, "base64url");
+      if (tag.length !== 16) return undefined;
+      const d = createDecipheriv("aes-256-gcm", k, Buffer.from(p[1]!, "base64url"), { authTagLength: 16 });
+      d.setAuthTag(tag);
+      return Buffer.concat([d.update(Buffer.from(p[2]!, "base64url")), d.final()]).toString("utf8");
+    } catch { return undefined; }
   }
   if (p[0] !== "v1") return undefined;
   const s = Buffer.from(p[2]!, "base64url").toString("utf8");
