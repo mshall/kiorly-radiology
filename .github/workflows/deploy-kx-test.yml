@@ -1,0 +1,103 @@
+# Auto-deploy Kiorly Radiology (API + staff web images) to kx-test after CI succeeds on main.
+
+name: Deploy to kx-test
+
+on:
+  workflow_run:
+    workflows: ["ci"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Git ref to deploy (default: the selected branch tip)"
+        required: false
+        type: string
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: deploy-kx-test-radiology
+  cancel-in-progress: true
+
+env:
+  AWS_REGION: eu-central-1
+  KX_ECR_REGISTRY: 990597228737.dkr.ecr.eu-central-1.amazonaws.com/kx-test
+
+jobs:
+  build-push:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 90
+    outputs:
+      short_sha: ${{ steps.meta.outputs.short_sha }}
+    steps:
+      - name: Resolve ref
+        id: ref
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            REF="${{ inputs.ref }}"
+            REF="${REF:-${{ github.sha }}}"
+          else
+            REF="${{ github.event.workflow_run.head_sha }}"
+          fi
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
+      - name: Short SHA
+        id: meta
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          echo "short_sha=${SHA:0:8}" >> "$GITHUB_OUTPUT"
+          echo "Deploying $SHA (${SHA:0:8})"
+
+      - name: Configure AWS (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to ECR
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push radiology-api (arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ${{ env.KX_ECR_REGISTRY }}/radiology-api:${{ steps.meta.outputs.short_sha }}
+
+      - name: Build and push radiology-web (arm64)
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          platforms: linux/arm64
+          push: true
+          provenance: false
+          tags: ${{ env.KX_ECR_REGISTRY }}/radiology-web:${{ steps.meta.outputs.short_sha }}
+
+  release:
+    needs: build-push
+    uses: mshall/kiorex-workspace/.github/workflows/kx-test-release.yml@main
+    with:
+      tags: radiology-api=${{ needs.build-push.outputs.short_sha }} radiology-web=${{ needs.build-push.outputs.short_sha }}
+      smoke_urls: https://radiology.test.kiorly.com/app/
+    secrets:
+      AWS_DEPLOY_ROLE_ARN: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
