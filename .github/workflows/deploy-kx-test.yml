@@ -27,42 +27,37 @@ env:
 
 jobs:
   build-push:
+    # Deploy when manually dispatched, or when CI on main finished green.
+    # (workflow_run.event is usually push; also allow workflow_dispatch of CI.)
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
-       github.event.workflow_run.event == 'push' &&
-       github.event.workflow_run.head_branch == 'main')
+       github.event.workflow_run.head_branch == 'main' &&
+       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 90
     outputs:
       short_sha: ${{ steps.meta.outputs.short_sha }}
     steps:
       - name: Resolve ref
-        id: ref
+        id: meta
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             REF="${{ inputs.ref }}"
-            REF="${REF:-${{ github.sha }}}"
+            REF="${REF:-${{ github.ref }}}"
           else
             REF="${{ github.event.workflow_run.head_sha }}"
           fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${REF:0:8}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.ref.outputs.ref }}
-
-      - name: Short SHA
-        id: meta
-        run: |
-          set -euo pipefail
-          SHA="$(git rev-parse HEAD)"
-          echo "short_sha=${SHA:0:8}" >> "$GITHUB_OUTPUT"
-          echo "Deploying $SHA (${SHA:0:8})"
+          ref: ${{ steps.meta.outputs.ref }}
 
       - name: Configure AWS (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
