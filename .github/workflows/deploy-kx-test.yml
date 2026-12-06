@@ -40,21 +40,28 @@ jobs:
       short_sha: ${{ steps.meta.outputs.short_sha }}
     steps:
       - name: Resolve ref
-        id: meta
+        id: ref
         run: |
           set -euo pipefail
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             REF="${{ inputs.ref }}"
-            REF="${REF:-${{ github.ref }}}"
+            REF="${REF:-${{ github.sha }}}"
           else
             REF="${{ github.event.workflow_run.head_sha }}"
           fi
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
-          echo "short_sha=${REF:0:8}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v4
         with:
-          ref: ${{ steps.meta.outputs.ref }}
+          ref: ${{ steps.ref.outputs.ref }}
+
+      - name: Short SHA
+        id: meta
+        run: |
+          set -euo pipefail
+          SHA="$(git rev-parse HEAD)"
+          echo "short_sha=${SHA:0:8}" >> "$GITHUB_OUTPUT"
+          echo "Deploying $SHA (${SHA:0:8})"
 
       - name: Configure AWS (OIDC)
         uses: aws-actions/configure-aws-credentials@v6
