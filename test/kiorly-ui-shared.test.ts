@@ -24,7 +24,7 @@ test("the dark theme is a neutral grey, not blue", () => {
   const css = readFileSync(rad("kiorly-ui.css"), "utf8");
   const dark = /:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
   for (const k of ["--bg", "--surface", "--surface-2", "--line"]) {
-    const hex = new RegExp(`${k}: (#[0-9a-f]{6})`).exec(dark)?.[1]; assert.ok(hex, `${k} is set`);
+    const hex = new RegExp(`${k}: (#[0-9a-fA-F]{6})`).exec(dark)?.[1]; assert.ok(hex, `${k} is set`);
     const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex!.slice(i, i + 2), 16));
     assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8 && b - r <= 6, `${k} ${hex} is grey (no blue cast)`);
   }
