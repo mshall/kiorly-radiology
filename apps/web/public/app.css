@@ -68,6 +68,10 @@ main.solo { display: block; max-inline-size: 52rem; margin: 0 auto; padding: 1.5
 #authbox summary { margin-block-start: .25rem; }
 #authbox .form { margin-block-start: .75rem; }
 
+/* R08: embedded viewer pane (founder allow; CSP allowlist still ops-owned) */
+.viewer-pane { margin-block: .75rem; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; background: var(--surface-2); }
+.viewer-pane iframe { display: block; inline-size: 100%; block-size: min(70vh, 36rem); border: 0; background: #000; }
+
 @media (max-width: 960px) { .split { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   .calgrid { grid-auto-flow: row; grid-auto-columns: auto; min-inline-size: 0; } .cal { overflow-x: visible; }

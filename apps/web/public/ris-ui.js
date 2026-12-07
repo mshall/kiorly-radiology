@@ -291,7 +291,21 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   const reportCall = (path, after) => guard(async () => { $("#rederr").textContent = ""; try { if (rep.state === "DRAFT" && !rep.review) { const f = $("#radform"); await api("PUT", `/v1/reports/${encodeURIComponent(rep.id)}/draft`, { content: { language: f.elements.language.value, technique: f.elements.technique.value, findings: f.elements.content.value, impression: f.elements.impression.value, structured: quality?.structuredOf(f) }, aiAssisted: false }); } await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/${path}`); toast(tr("done")); await openReport(rep.id); await rad(); after?.(); } catch (e) { $("#rederr").textContent = errText(e); } });
   const ASK = { sign: ["cfSign", "cfSignBody"], release: ["cfRelease", "cfReleaseBody"] };
   for (const b of document.querySelectorAll("[data-act2]")) b.addEventListener("click", async () => { const c = ASK[b.dataset.act2]; if (c && !(await ask({ title: c[0], body: c[1], confirmKey: b.dataset.act2, danger: false }))) return; await reportCall({ review: "submit-review", sign: "sign", release: "release" }[b.dataset.act2])(b); });
-  $("#reviewer").addEventListener("click", guard(async () => { const x = await api("GET", `/v1/reports/${encodeURIComponent(rep.id)}`); void x; const ex = await api("GET", "/v1/exams?state=QC_PASSED"); const row = ex.find((e) => e.report_id === rep.id); if (!row) throw Object.assign(new Error("none"), { data: { error: "NO_STUDY" } }); const v = await api("POST", `/v1/exams/${encodeURIComponent(row.id)}/viewer-launch`); window.open(v.url, "_blank", "noopener,noreferrer"); }));
+  async function launchViewer(embed) {
+    const x = await api("GET", `/v1/reports/${encodeURIComponent(rep.id)}`); void x;
+    const ex = await api("GET", "/v1/exams?state=QC_PASSED");
+    const row = ex.find((e) => e.report_id === rep.id);
+    if (!row) throw Object.assign(new Error("none"), { data: { error: "NO_STUDY" } });
+    const v = await api("POST", `/v1/exams/${encodeURIComponent(row.id)}/viewer-launch`);
+    if (!embed) { window.open(v.url, "_blank", "noopener,noreferrer"); return; }
+    // R08 founder 7 Dec 2026: allow embed under CSP allowlist; fall back to new tab if host blocks framing.
+    const pane = $("#viewer-pane"); const frame = $("#viewer-frame");
+    if (!pane || !frame) { window.open(v.url, "_blank", "noopener,noreferrer"); return; }
+    frame.src = v.url; pane.hidden = false;
+  }
+  $("#reviewer").addEventListener("click", guard(() => launchViewer(false)));
+  $("#reviewer-embed")?.addEventListener("click", guard(() => launchViewer(true)));
+  $("#viewer-close")?.addEventListener("click", () => { const pane = $("#viewer-pane"); const frame = $("#viewer-frame"); if (frame) frame.src = "about:blank"; if (pane) pane.hidden = true; });
   async function showDocument(path) { const r = await api("GET", path); const box = $("#docbox"); box.replaceChildren(renderDocument(r.document, el)); dlg("docdialog").showModal(); }
   $("#redoc").addEventListener("click", guard(() => showDocument(`/v1/reports/${encodeURIComponent(rep.id)}/document`)));
   $("#docclose").addEventListener("click", () => dlg("docdialog").close()); $("#docprint").addEventListener("click", () => window.print());
