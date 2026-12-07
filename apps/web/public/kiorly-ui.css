@@ -41,7 +41,8 @@
   color-scheme: dark;
   --bg: #2A2A2A; --surface: #404040; --surface-2: #525252; --surface-3: #6B6B6B; --overlay: rgba(0, 0, 0, .48);
   --line: #525252; --line-strong: #6B6B6B;
-  --text: #ededef; --muted: #a1a1aa; --subtle: #8b8b94;
+  /* Muted/subtle must clear WCAG AA 4.5:1 on surface-2 (#525252) chips and side nav (axe dark gate). */
+  --text: #ededef; --muted: #d4d4d8; --subtle: #c4c4cc;
   --accent: #818cf8; --accent-hover: #a5b4fc; --accent-fg: #0c0c0f; --accent-soft: rgba(129, 140, 248, .14); --accent-line: rgba(129, 140, 248, .4); --accent-text: #a5b4fc;
   --ocean: #38bdf8; --ocean-soft: rgba(56, 189, 248, .12); --coral: #f08a76; --coral-text: #f4a898;
   --ok: #34d399; --ok-bg: rgba(52, 211, 153, .12); --ok-line: rgba(52, 211, 153, .35);

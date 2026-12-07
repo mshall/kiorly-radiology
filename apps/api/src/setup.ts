@@ -284,6 +284,16 @@ export function setupApi(d: Deps) {
         [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null]);
       await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, dup.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
       await ident.auditSharedPhone(c, p, key, r.samePhone, "booking_intake");
+      // ADR-110 evaluate-only after local registration (flag OFF → no-op; never sends).
+      try {
+        const flags = await effectiveFlags(c, p.orgId).catch(() => ({} as Record<string, boolean>));
+        const { MarketplaceAcquisitionEvaluateService } = await import("./marketplace-acquisition/marketplace-acquisition-evaluate.ts");
+        new MarketplaceAcquisitionEvaluateService({
+          isEnabled: (flag: string) => !!flags[flag],
+        }).afterLocalRegistration({ orgId: p.orgId, patientId: key, market: "EG", phoneVerified: !!i.phone });
+      } catch {
+        /* fail-open: registration must never block on acquisition evaluate */
+      }
       return { patientKey: key, duplicateCandidates: dup.map((x) => x.patient_key), reused: false, reusedBy: undefined };
     });
   }
