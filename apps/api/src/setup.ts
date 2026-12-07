@@ -290,7 +290,13 @@ export function setupApi(d: Deps) {
         const { MarketplaceAcquisitionEvaluateService } = await import("./marketplace-acquisition/marketplace-acquisition-evaluate.ts");
         new MarketplaceAcquisitionEvaluateService({
           isEnabled: (flag: string) => !!flags[flag],
-        }).afterLocalRegistration({ orgId: p.orgId, patientId: key, market: "EG", phoneVerified: !!i.phone });
+        }).afterLocalRegistration({
+          orgId: p.orgId,
+          patientId: key,
+          market: "EG",
+          // Desk-entered phone ≠ verified ownership; Passport-linked patients set phoneVerified at that path.
+          phoneVerified: false,
+        });
       } catch {
         /* fail-open: registration must never block on acquisition evaluate */
       }

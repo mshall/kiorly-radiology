@@ -76,7 +76,7 @@ export class MarketplaceAcquisitionEvaluateService {
         marketCode: (input.market ?? "EG").toUpperCase(),
         vertical: "RADIOLOGY",
         dateOfBirth: input.dob ? input.dob.toISOString().slice(0, 10) : null,
-        contactVerified: input.phoneVerified !== false,
+        contactVerified: input.phoneVerified === true,
         messagingConsentForInviteChannel: false,
         priorInvitationCount: 0,
         patientOptedOut: false,
