@@ -49,6 +49,8 @@ export const radiologyManifest: VerticalManifest = {
   featureFlags: [
     { key: "radiology.enabled", description: "Master switch", defaultOn: true, launchLocked: false },
     { key: "radiology.marketplace", description: "Kiorex marketplace publishing", defaultOn: false, launchLocked: true },
+    /** ADR-110 Final Closure: evaluate-only marketplace acquisition scaffold; launch-locked OFF; never sends. TODO(contracts): add to shared catalogue. */
+    { key: "radiology.marketplace_acquisition", description: "Consent-based Kiorex marketplace invitation eligibility evaluate after local patient create (evaluate-only; never sends)", defaultOn: false, launchLocked: true },
     { key: "radiology.pacs.managed", description: "Kiorly-managed PACS", defaultOn: false, launchLocked: true },
     { key: "radiology.safety.rule_approval", description: "Screening rules fire only from versions approved by a second, credentialed clinician (replaces the configured rule list)", defaultOn: false, launchLocked: false },
     { key: "radiology.queue", description: "Waiting-room queue: tickets, priority order with aging, station calls and an anonymous board", defaultOn: true, launchLocked: false },
