@@ -8,3 +8,7 @@ dist/
 
 # local UI review screenshots
 scripts/ui-review/out/
+
+# Local scratch
+reports/
+dist-kvf/
