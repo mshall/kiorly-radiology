@@ -253,10 +253,22 @@ export function setupApi(d: Deps) {
 
   // ---- Patients (radiology-local registry; integrated departments reuse the host organisation's registry through the Patient port) ----
   /**
-   * Booking intake. Reuse of an existing patient only on externalPatientKey, national-id equality or phone + same full name + same date of birth
-   * (patient-identity.ts); the dob + phone "possible duplicate" stop with an audited override is kept; a shared phone creates a new record and audits SHARED_PHONE_NEW_RECORD.
+   * Booking intake. Strong identifiers (externalPatientKey / national-id) may auto-reuse.
+   * Phone+name+DOB is only a suggestion: staff must send confirmPatientKey equal to the candidate
+   * before imaging can attach (wrong-patient / twin / shared-phone hazard). Shared phone with a
+   * different person creates a new record and audits SHARED_PHONE_NEW_RECORD.
    */
-  type RegisterInput = { fullName: string; dob: string; phone: string; sex?: "M" | "F"; nationalId?: string; externalPatientKey?: string; confirmNotDuplicate?: string };
+  type RegisterInput = {
+    fullName: string;
+    dob: string;
+    phone: string;
+    sex?: "M" | "F";
+    nationalId?: string;
+    externalPatientKey?: string;
+    confirmNotDuplicate?: string;
+    /** Required when reuse would be PHONE_NAME_DOB — must equal the suggested patient_key. */
+    confirmPatientKey?: string;
+  };
   async function registerPatient(p: Principal, i: RegisterInput) { return registerPatientCore(p, i, {}); }
 
   /**
@@ -273,7 +285,24 @@ export function setupApi(d: Deps) {
       const r = await ident.resolveExisting(c, p.orgId, orgCode, i, nid);
       if (r.reuse && o.noReuse) throw new DomainError("PATIENT_ALREADY_EXISTS", `a patient matching these details is already registered (${r.reuse.patient_key}): link it instead of creating a new record`);
       if (r.reuse) {
-        await audit(c, p.orgId, p.userId, "PATIENT_REUSED", "patient", r.reuse.patient_key, { by: r.reusedBy });
+        // Demographic phone+name+DOB match is ambiguous (twins, shared contacts, Arabic variants) —
+        // require explicit operator confirmation of the patient_key before reuse/attach.
+        if (r.reusedBy === "PHONE_NAME_DOB") {
+          const confirmed = i.confirmPatientKey?.trim();
+          if (!confirmed || confirmed !== r.reuse.patient_key) {
+            throw Object.assign(
+              new DomainError(
+                "PATIENT_MATCH_CONFIRMATION_REQUIRED",
+                "a patient with the same phone, name and date of birth already exists — confirm the patient key before attaching studies",
+              ),
+              { candidates: [r.reuse.patient_key], suggestedBy: "PHONE_NAME_DOB" },
+            );
+          }
+        }
+        await audit(c, p.orgId, p.userId, "PATIENT_REUSED", "patient", r.reuse.patient_key, {
+          by: r.reusedBy,
+          confirmed: r.reusedBy === "PHONE_NAME_DOB",
+        });
         return { patientKey: r.reuse.patient_key, duplicateCandidates: [] as string[], reused: true, reusedBy: r.reusedBy };
       }
       const dup = r.samePhone.filter((x) => (x.dob instanceof Date ? x.dob.toISOString().slice(0, 10) : String(x.dob).slice(0, 10)) === i.dob);

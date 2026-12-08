@@ -23,10 +23,11 @@ test("shared household phone: different people get two records and SHARED_PHONE_
   await rejectsCode(w.app.registerPatient(r, { fullName: "Nour Samy Fathy", dob: "2016-04-04", phone: "01055550001" }), "DUPLICATE_SUSPECTED");
 });
 
-test("same person (phone, full name incl. Arabic variants, dob) is ONE patient; name alone, phone alone or a different dob never attach", async () => {
+test("same person (phone, full name incl. Arabic variants, dob) requires confirmPatientKey before reuse; name alone, phone alone or a different dob never attach", async () => {
   const r = who.reception(A.orgId);
   const a = await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "1980-01-01", phone: "01055550002" });
-  const b = await w.app.registerPatient(r, { fullName: "احمد حسن علي", dob: "1980-01-01", phone: "+201055550002" });
+  await rejectsCode(w.app.registerPatient(r, { fullName: "احمد حسن علي", dob: "1980-01-01", phone: "+201055550002" }), "PATIENT_MATCH_CONFIRMATION_REQUIRED");
+  const b = await w.app.registerPatient(r, { fullName: "احمد حسن علي", dob: "1980-01-01", phone: "+201055550002", confirmPatientKey: a.patientKey });
   assert.equal(b.patientKey, a.patientKey); assert.equal(b.reused, true); assert.equal(b.reusedBy, "PHONE_NAME_DOB");
   assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "1980-01-01", phone: "01055550003" })).patientKey, a.patientKey, "same name other phone");
   assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "2008-01-01", phone: "01055550002" })).patientKey, a.patientKey, "father and son: same name and phone, different dob");
@@ -39,7 +40,8 @@ test("twins (same surname, phone and dob, different given names) are two records
   await rejectsCode(w.app.registerPatient(r, { ...base, fullName: "Amr Tarek Mansour" }), "DUPLICATE_SUSPECTED");
   const amr = await w.app.registerPatient(r, { ...base, fullName: "Amr Tarek Mansour", confirmNotDuplicate: "twin brothers, ID cards checked (synthetic)" });
   assert.notEqual(amr.patientKey, omar.patientKey);
-  assert.equal((await w.app.registerPatient(r, { ...base, fullName: "Omar Tarek Mansour" })).patientKey, omar.patientKey);
+  await rejectsCode(w.app.registerPatient(r, { ...base, fullName: "Omar Tarek Mansour" }), "PATIENT_MATCH_CONFIRMATION_REQUIRED");
+  assert.equal((await w.app.registerPatient(r, { ...base, fullName: "Omar Tarek Mansour", confirmPatientKey: omar.patientKey })).patientKey, omar.patientKey);
 });
 
 test("national id: validated (400 NATIONAL_ID_INVALID), stored only as a blind index + last 4, reused unless sex or dob conflict", async () => {
