@@ -10,7 +10,7 @@
   },
   "dependencies": {
     "@kiorex/contracts": "file:../../vendor/kiorex-contracts-1.74.0.tgz",
-    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.17.0.tgz",
+    "@kiorex/engines": "file:../../vendor/kiorex-engines-0.18.0.tgz",
     "@kiorex/patient-identity": "file:../../vendor/kiorex-patient-identity-0.1.1.tgz",
     "@kiorex/pay-contract": "file:../../vendor/kiorex-pay-contract-1.3.0.tgz",
     "@kiorly/commerce-kernel": "file:../../vendor/kiorly-commerce-kernel-0.1.1.tgz",
