@@ -28,6 +28,8 @@ const CORE: readonly Capability[] = ["patient-management", "staff-management", "
 /**
  * Radiology editions. The capability split and the limits are a product draft (limits null = nothing enforced or promised); prices are not decided here
  * (plan_prices, set by a Kiorly administrator). Clinical safety controls are never plan-gated.
+ * Egypt pilot targets (publish via setPlanPrice — not public self-serve): Standalone ≈ RADIOLOGY_PRO MONTHLY 1499 EGP;
+ * Internal department add-on ≈ 799 EGP still needs a dedicated edition/add-on SKU (gap).
  */
 export const radiologyCatalog = new PlanCatalog<Capability>([
   { edition: "LITE", rank: 0, maxUsers: null, maxBranches: null, capabilities: CORE, addOns: [] },
