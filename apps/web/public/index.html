@@ -199,12 +199,8 @@
           <p id="rederr" class="err" role="alert"></p>
           <div class="row"><button type="submit" data-i="saveDraft">Save draft</button><button type="button" data-act2="review" class="ghost" data-i="submitReview">Send for peer review</button><button type="button" data-act2="sign" data-i="sign">Sign</button><button type="button" data-act2="release" data-i="release">Release</button></div>
         </form>
-        <div class="row"><button type="button" id="reviewer" class="ghost" data-i="viewImages">Open images</button><button type="button" id="reviewer-embed" class="ghost" data-i="embedViewer">Embed viewer</button><button type="button" id="redoc" class="ghost" data-i="sealedDoc">Sealed document</button><button type="button" id="reshare" class="ghost" data-i="share">Share</button><button type="button" id="reamend" class="ghost" data-i="amend">Amend or add addendum</button><button type="button" id="recrit" class="ghost" data-i="raiseCritical">Critical result</button></div>
-        <p class="hint" data-i="viewerNote">The image viewer is for review and comparison. Primary diagnosis follows your centre's cleared diagnostic workstation unless your regulator has cleared this viewer.</p>
-        <div id="viewer-pane" class="viewer-pane" hidden>
-          <div class="row"><strong data-i="embedViewerTitle">Embedded viewer</strong><span class="spacer"></span><button type="button" id="viewer-close" class="ghost" data-i="close">Close</button></div>
-          <iframe id="viewer-frame" title="Imaging viewer" sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerpolicy="no-referrer"></iframe>
-        </div>
+        <div class="row"><button type="button" id="reviewer" class="ghost" data-i="viewImages">Open images</button><button type="button" id="redoc" class="ghost" data-i="sealedDoc">Sealed document</button><button type="button" id="reshare" class="ghost" data-i="share">Share</button><button type="button" id="reamend" class="ghost" data-i="amend">Amend or add addendum</button><button type="button" id="recrit" class="ghost" data-i="raiseCritical">Critical result</button></div>
+        <p class="hint" data-i="viewerNote">The image viewer opens in a new tab for review and comparison. Primary diagnosis follows your centre's cleared diagnostic workstation unless your regulator has cleared this viewer.</p>
         <div id="reextra" class="stack"></div>
         <h3 data-i="priorsTitle">Prior studies</h3><div id="repriors" class="stack" aria-live="polite"></div>
       </div>

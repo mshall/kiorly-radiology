@@ -1,21 +1,13 @@
-# CSP — embedded viewer pane (R08)
+# CSP — radiology viewer framing (R08)
 
-**Founder decision (7 Dec 2026):** allow embedding the configured OHIF/PACS viewer in the Radiology report editor.
+**Founder decision (8 Dec 2026, supersedes 7 Dec allowlist):** **Disallow** embedding the OHIF/PACS viewer in an iframe inside the Radiology staff web. Open the viewer in a **new browser tab** or the centre’s external viewer app only.
 
-## Policy
-
-| Surface | CSP rule |
+| Surface | Policy |
 |---|---|
 | Sealed / shared documents | Keep `frame-ancestors 'none'` (never iframe PHI docs) |
-| Staff RIS web (report editor) | `frame-src 'self' <VIEWER_ORIGIN_ALLOWLIST>` |
-| Viewer host (OHIF / Orthanc) | `frame-ancestors` = Radiology staff origins only (env allowlist) |
+| Staff RIS web (report editor) | **No** viewer `iframe`. “Open viewer” uses `window.open` / external URL only |
+| CSP | Do **not** add third-party viewer origins to `frame-src` for the RIS app |
 
-Allowlist sources (in order): centre PACS `viewer.urlTemplate` origin, then `RM_VIEWER_FRAME_SRC` / `RM_VIEWER_FRAME_ANCESTORS` env lists. Empty allowlist → open in new tab only (previous behaviour).
+`RM_VIEWER_FRAME_SRC` / allowlist embed pane are **not** used. Empty / unused env is fine.
 
-## Diagnostic disclaimer
-
-Unchanged: embedded viewer is for review/comparison unless the centre’s regulator has cleared it as a primary diagnostic workstation.
-
-## Status
-
-Policy **recorded**. Embed pane implementation follows in Radiology web (`ris-ui` report editor) behind the allowlist; no live CSP weaken without an origin list.
+Unchanged: primary diagnostic use of any viewer remains a centre/regulator matter; Kiorly only launches the configured HTTPS viewer URL with study UID (no patient identifiers in the URL).
