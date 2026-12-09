@@ -11,6 +11,8 @@
 <link rel="icon" href="brand/radiology/favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="apple-touch-icon" href="brand/radiology/apple-touch-icon.png">
 <link rel="preload" href="brand/fonts/Jost_500Medium.ttf" as="font" type="font/ttf" crossorigin>
+<!-- before kiorly-ui: both define @keyframes kc-in, and the base one (no fade) must win -->
+<link rel="stylesheet" href="kiorly-cards.css">
 <link rel="stylesheet" href="kiorly-ui.css">
 <link rel="stylesheet" href="app.css">
 </head>
@@ -223,6 +225,10 @@
       <p class="hint" data-i="fiHint">Each figure shows how it is worked out and where it comes from. A figure with a missing input is unknown, not zero.</p>
       <div id="fiout" class="stack" aria-live="polite"></div>
       <div id="firows" class="tablewrap" hidden></div>
+    </section>
+    <section id="sharedfi" class="stack" data-kc-brand="radiology" aria-labelledby="sftitle" hidden>
+      <h3 id="sftitle" data-i="sfTitle">Shared business view</h3>
+      <div id="sfout" class="stack" aria-live="polite"></div>
     </section>
   </section>
   <section id="ops" class="panel" hidden>

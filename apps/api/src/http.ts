@@ -261,6 +261,12 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/finance/intelligence", ({ p, query }) => app.financeIntelligence(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
+  // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
+  add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined }));
+  add("POST", "/v1/fi/refresh", ({ p, query }) => app.fiRefresh(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
+  add("GET", "/v1/fi/actions", ({ p }) => app.fiActions(p));
+  add("GET", "/v1/fi/actions/:id/events", ({ p, params }) => app.fiActionEvents(p, params[0]!));
+  add("POST", "/v1/fi/actions/:id/commands", ({ p, params, body }) => app.fiActionCommand(p, params[0]!, body as never));
   add("GET", "/v1/billing/ledger", ({ p, query }) => app.accountantExport(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }));
   add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
   add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));

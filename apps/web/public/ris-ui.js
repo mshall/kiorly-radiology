@@ -2,6 +2,7 @@
 // Presentation only: the API decides every rule. Server text is written with textContent only (strict CSP, no innerHTML).
 import { renderDocument } from "./sealed-view.js";
 import { confirmAction, emptyState } from "./ux.js";
+import { enhanceCards } from "./kiorly-cards.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -403,12 +404,44 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     }
     out.replaceChildren(grid);
   }
+  // The shared Financial Intelligence view (@kiorex/engines), the same blocks in every product. Hidden while its flag is off. Read only here.
+  async function sharedFinance() {
+    const box = $("#sharedfi"), out = $("#sfout"); if (!box || !can("radiology.finance.view")) return;
+    const ar = getLang() === "ar", from = $("#fifrom").value;
+    let x; try { x = await api("GET", `/v1/fi/command-center?locale=${ar ? "ar" : "en"}${from ? `&from=${from}` : ""}`); }
+    catch (e) { const off = ["FEATURE_DISABLED", "FORBIDDEN", "DEPARTMENT_FORBIDDEN"].includes(e?.data?.code); box.hidden = off; if (!off) out.replaceChildren(el("p", errText(e), "hint")); return; }
+    box.hidden = false; box.dir = x.dir;
+    const s = x.sections, num = new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-GB");
+    const refs = (list) => { const p = el("p", list.slice(0, 5).map((r) => `${r.sourceType}:${r.sourceId}`).join(", "), "hint"); p.dir = "ltr"; return p; };
+    const card = (title, critical) => { const c = el("article", undefined, critical ? "kc-card kc-static" : "kc-card"); c.append(el("h4", title, "kc-label")); return c; };
+    const board = el("div", undefined, "kc-board");
+    for (const m of s.howIsBusiness) {
+      const c = card(m.label), change = s.whatChanged.find((w) => w.id === m.id);
+      c.append(el("b", m.valueMinor === null ? tr("sfUnavailable") : money(m.valueMinor), "kc-stat"));
+      c.append(el("p", `${m.status === "OK" ? tr(`sfNature_${m.nature}`) : tr(`sfStatus_${m.status}`)} · ${tr("sfComplete")} ${num.format(m.completenessBps / 100)}%`, "hint"));
+      if (change?.comparable && change.deltaMinor !== null) c.append(el("p", `${tr("sfChange")}: ${money(change.deltaMinor)}`, "hint"));
+      const how = el("details", undefined, "hint"), formula = el("p", m.formula); formula.dir = "ltr";
+      how.append(el("summary", tr("sfHow")), formula, el("p", `${m.from} / ${m.to} · ${m.freshAsOf ? when(m.freshAsOf) : "-"}`), refs(m.sources)); c.append(how); board.append(c);
+    }
+    const found = [["sfMoneyLost", s.moneyLost], ["sfWaste", s.waste], ["sfAttention", s.needsAttention]].map(([title, list]) => {
+      const c = card(tr(title), true);
+      if (!list.length) c.append(el("p", tr("sfNoneFound")));
+      for (const f of list) { const text = ar ? f.ar : f; c.append(el("p", `${ar ? f.title.ar : f.title.en}${f.impact ? ` · ${money(f.impact.amountMinor)}` : ""}`), el("p", text.facts.join(" ")), el("p", `${tr("sfCauses")}: ${text.possibleCauses.join(" · ")}`), el("p", `${tr("sfSuggested")}: ${text.recommendedActions.join(" · ")}`), refs(f.evidence)); }
+      return c;
+    });
+    const actions = card(tr("sfActions"), true);
+    if (!s.actions.length) actions.append(el("p", tr("sfNoActions")));
+    for (const a of s.actions) actions.append(el("p", `${a.ruleId} · ${tr(`sfState_${a.status}`)} · ${a.ownerRole}${a.dueAt ? ` · ${when(a.dueAt)}` : ""}`));
+    out.replaceChildren(board, ...found, actions);
+    if (x.notChecked.length) out.append(el("p", `${tr("sfNotChecked")}: ${x.notChecked.join(", ")}`, "hint"));
+    enhanceCards();
+  }
   async function commandCenter() {
     const box = $("#cctiles"); if (!box || !can("radiology.view")) return;
     let x; try { x = await api("GET", "/v1/command-center"); } catch { box.replaceChildren(); return; }
     box.replaceChildren(...x.tiles.map((t) => { const card = el("article", undefined, t.value ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
   }
-  $("#firun").addEventListener("click", guard(intelligence));
+  $("#firun").addEventListener("click", guard(async () => { await intelligence(); await sharedFinance(); }));
 
   $("#billrefresh").addEventListener("click", billing); $("#billfilter").addEventListener("change", billing);
   $("#billexport").addEventListener("click", guard(async () => { const res = await fetch("/v1/billing/export", { headers: { authorization: `Bearer ${tokenOf()}` } }); if (!res.ok) throw Object.assign(new Error("x"), { data: await res.json().catch(() => ({})) }); const blob = await res.blob(); const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "charges.csv"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }));
