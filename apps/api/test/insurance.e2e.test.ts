@@ -35,7 +35,8 @@ test("MOCK flow: eligibility, pre-authorisation, claim checked, submitted once, 
   assert.equal((await w.app.claimAction(rec(), id, "submit")).claim.history.length, 2, "a second submit is a no-op");
   const adj = await w.app.claimAction(rec(), id, "adjudicate"); assert.equal(adj.claim.status, "APPROVED"); assert.equal(adj.claim.approvedMinor, 90000);
   await rejectsCode(w.app.claimAction(rec(), id, "remit", { paidMinor: 95000, remittanceRef: "RM-1" }), "INSURANCE_OVERPAYMENT");
-  assert.equal((await w.app.claimAction(rec(), id, "remit", { paidMinor: 85000, remittanceRef: "RM-1" })).claim.status, "PAID");
+  assert.equal((await w.app.claimAction(rec(), id, "remit", { paidMinor: 85000, remittanceRef: "RM-1" })).claim.status, "APPROVED", "a short payment is never PAID");
+  assert.equal((await w.app.claimAction(rec(), id, "remit", { paidMinor: 5000, remittanceRef: "RM-2" })).claim.status, "PAID");
   const ev = (await w.db.system((c) => c.query("select count(*)::int n from outbox where org_id=$1 and event->>'name'='InsuranceClaimStateChanged'", [S.orgId]))).rows[0].n; assert.ok(ev >= 6);
 });
 
