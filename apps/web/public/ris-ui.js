@@ -374,6 +374,42 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       const act = el("td"); if (c.status === "CAPTURED") { act.append(btn("invoice", guard(async () => { const r = await api("POST", "/v1/billing/invoices", { bookingId: c.booking_id }); toast(`${tr("invoiceNo")} ${r.number}`); await billing(); }), "primary"), document.createTextNode(" "), btn("void", guard(async () => { const why = await ask({ title: "cfVoid", body: "cfVoidBody", confirmKey: "void", reason: true }); if (!why) return; await api("POST", `/v1/billing/charges/${encodeURIComponent(c.id)}/void`, { reason: why }); await billing(); }), "danger")); } tr_.append(act); tb.append(tr_); }
     t.append(tb); out.append(t);
   }
+  // ---------------- Financial intelligence and command center ----------------
+  const metricValue = (m, v = m.value) => v === null ? tr("fiUnknown") : m.unit === "money_minor" ? money(v) : m.unit === "percent_bps" ? `${(v / 100).toFixed(1)}%` : String(v);
+  const fiKey = (id) => id.replace(/\./g, "_");
+  async function drill(id, q) {
+    const box = $("#firows"); const x = await api("GET", `/v1/finance/intelligence/${id}${q}`);
+    box.hidden = false;
+    if (!x.rows.length) return void box.replaceChildren(el("p", tr("fiNoRows"), "hint"));
+    const cols = Object.keys(x.rows[0]), table = el("table"), head = el("tr"), body = el("tbody"), thead = el("thead");
+    for (const c of cols) { const th = el("th", c); th.scope = "col"; th.dir = "ltr"; head.append(th); }
+    for (const row of x.rows.slice(0, 200)) { const line = el("tr"); for (const c of cols) { const td = el("td", row[c] === null ? tr("fiUnknown") : c === "amount_minor" ? money(row[c]) : String(row[c])); td.dir = "auto"; line.append(td); } body.append(line); }
+    thead.append(head); table.append(el("caption", tr("fi_" + fiKey(id))), thead, body); box.replaceChildren(table);
+  }
+  async function intelligence() {
+    const out = $("#fiout"); if (!out || !can("radiology.finance.view")) return;
+    const to = $("#fito"), from = $("#fifrom"); to.value ||= ymd(new Date()); from.value ||= `${to.value.slice(0, 8)}01`;
+    const q = `?from=${from.value}&to=${to.value}`;
+    let x; try { x = await api("GET", `/v1/finance/intelligence${q}`); } catch (e) { out.replaceChildren(el("p", errText(e), "hint")); return; }
+    $("#firows").hidden = true;
+    const grid = el("div", undefined, "fitiles");
+    for (const m of x.metrics) {
+      const card = el("article", undefined, "kpi");
+      card.append(el("span", tr("fi_" + fiKey(m.id))), el("b", metricValue(m)), el("small", `${tr("fiKind_" + m.kind)} · ${tr("fiHow_" + fiKey(m.id))}`, "hint"));
+      if (m.value === null && m.knownPartMinor !== undefined) card.append(el("small", `${tr("fiKnownPart")}: ${money(m.knownPartMinor)}`, "hint"));
+      card.append(el("small", `${tr("fiSource")}: ${m.source} · ${tr("fiNewest")}: ${m.freshness ? when(m.freshness) : tr("fiUnknown")} · ${tr("fiCoverage")} ${m.coverage.known}/${m.coverage.total}`, "hint"));
+      if (x.drilldowns.includes(m.id)) card.append(btn("fiDetails", guard(() => drill(m.id, q)), "ghost"));
+      grid.append(card);
+    }
+    out.replaceChildren(grid);
+  }
+  async function commandCenter() {
+    const box = $("#cctiles"); if (!box || !can("radiology.view")) return;
+    let x; try { x = await api("GET", "/v1/command-center"); } catch { box.replaceChildren(); return; }
+    box.replaceChildren(...x.tiles.map((t) => { const card = el("article", undefined, t.value ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
+  }
+  $("#firun").addEventListener("click", guard(intelligence));
+
   $("#billrefresh").addEventListener("click", billing); $("#billfilter").addEventListener("change", billing);
   $("#billexport").addEventListener("click", guard(async () => { const res = await fetch("/v1/billing/export", { headers: { authorization: `Bearer ${tokenOf()}` } }); if (!res.ok) throw Object.assign(new Error("x"), { data: await res.json().catch(() => ({})) }); const blob = await res.blob(); const a = el("a"); a.href = URL.createObjectURL(blob); a.download = "charges.csv"; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); }));
   const tokenOf = () => { try { return sessionStorage.getItem("rm_token") ?? ""; } catch { return ""; } };
@@ -414,5 +450,5 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   $("#polform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#polerr").textContent = ""; try { await api("PUT", "/v1/config/release_policy", { value: { peerReviewRequired: f.elements.peerReviewRequired.checked, releaseRequiresPayment: f.elements.releaseRequiresPayment.checked, notifyPatient: f.elements.notifyPatient.checked, patientImages: f.elements.patientImages.checked }, reason: f.elements.reason.value }); toast(tr("saved")); f.elements.reason.value = ""; } catch (err) { $("#polerr").textContent = errText(err); } });
   $("#onbform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#onberr").textContent = ""; $("#onbok").textContent = ""; try { const mods = [...f.querySelectorAll("input[name=m]:checked")].map((x) => x.value); const r = await api("POST", "/v1/admin/onboard", { id: f.elements.id.value, orgCode: f.elements.orgCode.value, name: f.elements.name.value, structure: "INDEPENDENT_ORGANIZATION", kiorex: f.elements.kiorex.value, modalities: mods }); $("#onbok").textContent = `${tr("onbDone")}: ${r.organizationId}`; } catch (err) { $("#onberr").textContent = errText(err); } });
 
-  return { refresh: { overview, reception: calendar, tech, rad, critical, billing, admin }, loadMe, can };
+  return { refresh: { overview: async () => { await Promise.all([overview(), commandCenter()]); }, reception: calendar, tech, rad, critical, billing: async () => { await Promise.all([billing(), intelligence()]); }, admin }, loadMe, can };
 }

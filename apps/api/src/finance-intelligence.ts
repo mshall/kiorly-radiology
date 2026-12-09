@@ -1,0 +1,140 @@
+// Financial Intelligence and Command Center read models (V4.2). Read only, computed on request from the ledger and the operational tables.
+// Every metric says its formula, basis, currency, period, source, freshness, whether it is ACTUAL / ESTIMATED / UNKNOWN, how much of the input is known,
+// and where to drill down. A missing input makes the value unknown (null), never zero. Money is in integer minor units. No patient names.
+import { DomainError } from "@kiorly/radiology-domain";
+import { requirePermission } from "./auth.ts";
+import type { Principal } from "./auth.ts";
+import type { Deps } from "./deps.ts";
+import type { Tx } from "./db.ts";
+import { getConfig } from "./setup.ts";
+
+export type Basis = "ledger" | "cash" | "open_items" | "claims" | "estimate" | "operational";
+export interface Metric {
+  id: string; value: number | null; unit: "money_minor" | "count" | "minutes" | "percent_bps"; currency: string | null;
+  basis: Basis; kind: "ACTUAL" | "ESTIMATED" | "UNKNOWN"; formula: string; source: string;
+  period: { from: string; to: string } | { asOf: string }; freshness: string | null;
+  coverage: { known: number; total: number };
+  /** The part that is known when the whole is not. Never to be shown as the value. */
+  knownPartMinor?: number;
+}
+export const DRILLDOWNS = ["revenue.booked", "cash.collected", "receivables.patient", "receivables.insurance", "cost.consumables", "equipment.utilisation"] as const;
+export type DrillId = (typeof DRILLDOWNS)[number];
+
+type Row = Record<string, any>;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MAX_ROWS = 5000;
+/** The product prices, charges and takes payment in one currency today. */
+const CURRENCY = "EGP";
+const OPEN_CLAIM = ["SUBMITTED", "IN_REVIEW", "APPROVED", "PARTIALLY_APPROVED"];
+const newest = (xs: unknown[]) => { const t = Math.max(0, ...xs.map((x) => (x ? Date.parse(String(x instanceof Date ? x.toISOString() : x)) : 0))); return t ? new Date(t).toISOString() : null; };
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+export function financeIntelligenceApi(d: Deps) {
+  const { db } = d;
+  function range(q: { from?: string; to?: string }) {
+    const to = q.to || d.now().slice(0, 10), from = q.from || `${to.slice(0, 8)}01`;
+    if (!DAY.test(from) || !DAY.test(to) || from > to || Number.isNaN(Date.parse(from)) || Number.isNaN(Date.parse(to))) throw new DomainError("DATE_INVALID", "from and to must be YYYY-MM-DD, from not after to");
+    return { from, to, a: `${from}T00:00:00Z`, b: `${to}T23:59:59.999Z` };
+  }
+  type Range = ReturnType<typeof range>;
+
+  /** Each source returns the rows behind a figure and the figure, so the number and its drill-down cannot disagree. */
+  async function sources(c: Tx, orgId: string, r: Range) {
+    const ledger = (where: string) => c.query(`select posting_key, kind, source_type, source_id, created_at,
+        case when ${where.replaceAll("ACC", "debit_account")} then amount_minor else -amount_minor end amount_minor
+      from ledger_entries where currency=$3 and (${where.replaceAll("ACC", "debit_account")} or ${where.replaceAll("ACC", "credit_account")}) and created_at between $1 and $2 order by created_at desc, id desc limit ${MAX_ROWS + 1}`, [r.a, r.b, CURRENCY]).then((x) => x.rows as Row[]);
+    // revenue is credit-positive, cash debit-positive
+    const revenue = (await ledger("ACC='REVENUE'")).map((x): Row & { amount_minor: number } => ({ ...x, amount_minor: -Number(x.amount_minor) }));
+    const cash = (await ledger("(ACC like 'CASH:%' or ACC like 'PSP:%')")).map((x): Row & { amount_minor: number } => ({ ...x, amount_minor: Number(x.amount_minor) }));
+    const otherCurrency = Number((await c.query("select count(*)::int n from ledger_entries where currency<>$3 and created_at between $1 and $2", [r.a, r.b, CURRENCY])).rows[0].n);
+    const patient = (await c.query(`select x.booking_id, x.charged - coalesce(p.paid_minor - p.refunded_minor, 0) amount_minor, x.last_at from
+        (select booking_id, sum(amount_minor) charged, max(created_at) last_at from charge_items where status<>'VOIDED' and payer='SELF' group by booking_id) x
+        left join payments p on p.booking_id=x.booking_id where x.charged - coalesce(p.paid_minor - p.refunded_minor, 0) > 0 order by x.last_at desc limit ${MAX_ROWS + 1}`)).rows as Row[];
+    const insurerCharges = (await c.query("select count(*)::int n from charge_items where status<>'VOIDED' and payer='INSURANCE'")).rows[0].n as number;
+    const claims = (await c.query("select id, status, data, updated_at from insurance_claims where org_id=$1 and status = any($2) order by updated_at desc limit " + (MAX_ROWS + 1), [orgId, OPEN_CLAIM])).rows
+      .filter((x) => x.data.currency === CURRENCY)
+      .map((x) => ({ claim_id: x.id as string, status: x.status as string, agreed: x.data.approvedMinor !== undefined, amount_minor: Math.max(0, Number(x.data.approvedMinor ?? x.data.totalMinor) - Number(x.data.paidMinor ?? 0)), updated_at: x.updated_at }));
+    const otherClaims = Number((await c.query("select count(*)::int n from insurance_claims where org_id=$1 and status = any($2) and data->>'currency' <> $3", [orgId, OPEN_CLAIM, CURRENCY])).rows[0].n);
+    const used = (await c.query(`select m.seq, m.sku, abs(m.qty) qty, i.unit_cost_minor, m.procedure_ref exam_id, m.at from stock_movements m join stock_items i on i.org_id=m.org_id and i.sku=m.sku
+        where m.org_id=$1 and m.kind='CONSUME' and m.at between $2 and $3 order by m.at desc limit ${MAX_ROWS + 1}`, [orgId, r.a, r.b])).rows
+      .map((x) => ({ movement: String(x.seq), sku: x.sku as string, qty: Number(x.qty), exam_id: x.exam_id as string | null, amount_minor: Number(x.unit_cost_minor) > 0 ? Number(x.unit_cost_minor) * Number(x.qty) : null, at: x.at }));
+    const tracksStock = (await c.query("select 1 from stock_items where org_id=$1 limit 1", [orgId])).rows.length > 0;
+    return { revenue, cash, otherCurrency, patient, insurerCharges, claims, otherClaims, used, tracksStock };
+  }
+
+  async function utilisation(c: Tx, orgId: string, r: Range) {
+    const cap = await getConfig<{ minutesPerEquipmentPerDay?: number }>(c, orgId, "capacity", {});
+    const machines = (await c.query("select id, name from equipment where status<>'RETIRED' order by name")).rows as Row[];
+    const booked = (await c.query(`select equipment_id, sum(extract(epoch from (upper(during)-lower(during)))/60)::bigint minutes, max(upper(during)) last_at from equipment_slots
+        where active and booking_id not like 'downtime:%' and booking_id not like 'hold:%' and lower(during) between $1 and $2 group by equipment_id`, [r.a, r.b])).rows as Row[];
+    const days = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1;
+    const perMachine = Number(cap.minutesPerEquipmentPerDay) > 0 ? Number(cap.minutesPerEquipmentPerDay) * days : null;
+    return {
+      freshness: newest(booked.map((x) => x.last_at)),
+      rows: machines.map((m) => { const mins = Number(booked.find((x) => x.equipment_id === m.id)?.minutes ?? 0); return { equipment_id: m.id as string, name: m.name as string, booked_minutes: mins, available_minutes: perMachine, utilisation_bps: perMachine ? Math.round((mins / perMachine) * 10_000) : null }; }),
+    };
+  }
+
+  function metrics(s: Awaited<ReturnType<typeof sources>>, u: Awaited<ReturnType<typeof utilisation>>, r: Range): Metric[] {
+    const period = { from: r.from, to: r.to }, asOf = { asOf: d.now() };
+    const money = (id: string, basis: Basis, formula: string, source: string, rows: { amount_minor: number }[], at: unknown[], p: Metric["period"], unknownWhen = false, estimated = false): Metric => {
+      const truncated = rows.length > MAX_ROWS, known = sum(rows.map((x) => x.amount_minor));
+      const unknown = truncated || unknownWhen;
+      return { id, value: unknown ? null : known, unit: "money_minor", currency: CURRENCY, basis, kind: unknown ? "UNKNOWN" : estimated ? "ESTIMATED" : "ACTUAL", formula, source, period: p, freshness: newest(at), coverage: { known: rows.length, total: rows.length }, ...(unknown ? { knownPartMinor: known } : {}) };
+    };
+    const priced = s.used.filter((x) => x.amount_minor !== null) as { amount_minor: number }[];
+    const cost: Metric = { ...money("cost.consumables", "estimate", "Quantity used × the item's current unit cost; unknown when the centre records no stock. Contrast and consumables only: no staff, equipment or overhead cost.", "stock_movements, stock_items", priced, s.used.map((x) => x.at), period, !s.tracksStock || priced.length < s.used.length, true), coverage: { known: priced.length, total: s.used.length } };
+    const revenue = money("revenue.booked", "ledger", "Charges posted minus voided charges, by posting date (UTC days).", "ledger_entries", s.revenue, s.revenue.map((x) => x.created_at), period, s.otherCurrency > 0);
+    const marginKnown = revenue.value !== null && cost.value !== null;
+    const margin: Metric = { id: "margin.after_consumables", value: marginKnown ? revenue.value! - cost.value! : null, unit: "money_minor", currency: CURRENCY, basis: "estimate", kind: marginKnown ? "ESTIMATED" : "UNKNOWN", formula: "Booked revenue minus consumables used. Not profit: staff, equipment, reading fees and overhead are not recorded.", source: "ledger_entries, stock_movements", period, freshness: newest([revenue.freshness, cost.freshness]), coverage: cost.coverage };
+    const insurance = money("receivables.insurance", "claims", "Open claims: the agreed amount, or the claimed amount while the payer has not answered, minus payments. Insurer charges not yet claimed are not included.", "insurance_claims", s.claims, s.claims.map((x) => x.updated_at), asOf, s.otherClaims > 0, s.claims.some((x) => !x.agreed));
+    const patientRows = s.patient.map((x) => ({ amount_minor: Number(x.amount_minor) }));
+    const withBooked = u.rows.filter((x) => x.available_minutes !== null);
+    const util: Metric = { id: "equipment.utilisation", value: withBooked.length ? Math.round((sum(withBooked.map((x) => x.booked_minutes)) / sum(withBooked.map((x) => x.available_minutes!))) * 10_000) : null, unit: "percent_bps", currency: null, basis: "operational", kind: withBooked.length ? "ESTIMATED" : "UNKNOWN",
+      formula: "Booked minutes ÷ (configured opening minutes per machine per day × days). Downtime is not subtracted.", source: "equipment_slots, equipment, config capacity", period, freshness: u.freshness, coverage: { known: withBooked.length, total: u.rows.length } };
+    return [
+      revenue,
+      money("cash.collected", "cash", "Cash and online payments received minus refunds, by posting date (UTC days).", "ledger_entries", s.cash, s.cash.map((x) => x.created_at), period, s.otherCurrency > 0),
+      money("receivables.patient", "open_items", "Per booking, self-pay charges minus net payments, where positive.", "charge_items, payments", patientRows, s.patient.map((x) => x.last_at), asOf),
+      insurance, cost, margin, util,
+    ];
+  }
+
+  async function financeIntelligence(p: Principal, q: { from?: string; to?: string } = {}) {
+    requirePermission(p, "radiology.finance.view"); const r = range(q);
+    return db.tenant(p.orgId, async (c) => {
+      const s = await sources(c, p.orgId, r);
+      return { from: r.from, to: r.to, generatedAt: d.now(), currency: CURRENCY, insurerChargeLines: s.insurerCharges, metrics: metrics(s, await utilisation(c, p.orgId, r), r), drilldowns: DRILLDOWNS };
+    });
+  }
+  async function financeDrilldown(p: Principal, id: string, q: { from?: string; to?: string } = {}) {
+    requirePermission(p, "radiology.finance.view"); const r = range(q);
+    if (!(DRILLDOWNS as readonly string[]).includes(id)) throw new DomainError("NOT_FOUND", "metric");
+    return db.tenant(p.orgId, async (c) => {
+      if (id === "equipment.utilisation") return { id, from: r.from, to: r.to, truncated: false, rows: (await utilisation(c, p.orgId, r)).rows };
+      const s = await sources(c, p.orgId, r);
+      const rows: Row[] = id === "revenue.booked" ? s.revenue : id === "cash.collected" ? s.cash : id === "receivables.patient" ? s.patient : id === "receivables.insurance" ? s.claims : s.used;
+      return { id, from: r.from, to: r.to, truncated: rows.length > MAX_ROWS, rows: rows.slice(0, MAX_ROWS) };
+    });
+  }
+
+  /** Counts of what is waiting now, limited to the departments the person works in. No money and no patient data. */
+  async function commandCenter(p: Principal) {
+    requirePermission(p, "radiology.view");
+    const dep = p.departmentIds === "*" ? null : p.departmentIds;
+    return db.tenant(p.orgId, async (c) => {
+      const states = (await c.query("select state, count(*)::int n from exams where ($1::text[] is null or department_id = any($1)) group by state", [dep])).rows as Row[];
+      const n = (s: string) => Number(states.find((x) => x.state === s)?.n ?? 0);
+      const one = async (sql: string, args: unknown[] = []) => Number((await c.query(sql, args)).rows[0].n);
+      const tiles = [
+        { id: "studiesOnHold", value: n("STUDY_HOLD") },
+        { id: "identityOrSafetyHold", value: n("IDENTITY_HOLD") + n("SCREENING_HOLD") },
+        { id: "transferFailed", value: n("TRANSFER_FAILED") },
+        { id: "criticalUnacknowledged", value: await one("select count(*)::int n from critical_findings f join reports r on r.id=f.report_id join exams e on e.id=r.exam_id where not f.acknowledged and ($1::text[] is null or e.department_id = any($1))", [dep]) },
+        { id: "equipmentOutOfService", value: await one("select count(*)::int n from equipment where status in ('OUT_OF_SERVICE','CALIBRATION_LAPSED')") },
+      ];
+      return { generatedAt: d.now(), examsByState: Object.fromEntries(states.map((x) => [x.state, x.n])), tiles };
+    });
+  }
+  return { financeIntelligence, financeDrilldown, commandCenter };
+}

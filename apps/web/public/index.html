@@ -108,6 +108,7 @@
     <div class="row"><h2 data-i="ovTitle">Today at a glance</h2><span class="spacer"></span><label class="inline"><span data-i="from">From</span><input type="date" id="ovfrom" dir="ltr"></label><label class="inline"><span data-i="to">To</span><input type="date" id="ovto" dir="ltr"></label><button id="ovrefresh" type="button" data-i="refresh">Refresh</button></div>
     <p id="ovstatus" class="hint" role="status"></p>
     <section id="kuitour" class="card stack kui-tour" hidden></section>
+    <div id="cctiles" class="fitiles" aria-live="polite"></div>
     <div id="ovcards" class="cards"></div>
     <h3 data-i="ovAttention">Needs attention</h3><ul id="ovattn" class="list"></ul>
     <div id="anblock" class="stack" hidden>
@@ -217,6 +218,12 @@
     <div class="row"><h2 data-i="billTitle">Charges and invoices</h2><span class="spacer"></span><select id="billfilter" aria-label="Status"><option value="">All</option><option value="CAPTURED">Captured</option><option value="INVOICED">Invoiced</option><option value="VOIDED">Voided</option></select><button id="billrefresh" type="button" data-i="refresh">Refresh</button><button id="billexport" type="button" class="ghost" data-i="exportCsv">Export CSV</button></div>
     <p id="billstatus" class="hint" role="status" aria-live="polite"></p>
     <div id="billout" class="tablewrap"></div>
+    <section class="card stack" aria-labelledby="fititle">
+      <div class="row"><h3 id="fititle" data-i="fiTitle">Financial intelligence</h3><span class="spacer"></span><label class="inline"><span data-i="from">From</span><input type="date" id="fifrom" dir="ltr"></label><label class="inline"><span data-i="to">To</span><input type="date" id="fito" dir="ltr"></label><button type="button" id="firun" data-i="anRun">Show</button></div>
+      <p class="hint" data-i="fiHint">Each figure shows how it is worked out and where it comes from. A figure with a missing input is unknown, not zero.</p>
+      <div id="fiout" class="stack" aria-live="polite"></div>
+      <div id="firows" class="tablewrap" hidden></div>
+    </section>
   </section>
   <section id="ops" class="panel" hidden>
     <p class="hint" data-i="opsHint">Forms, insurance claims, stock and data requests. Every action is checked and recorded by the server.</p>
