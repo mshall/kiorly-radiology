@@ -197,7 +197,7 @@ Object.assign(T.en, {
   e_PASSPORT_DISABLED: "The Kiorex Passport is switched off. Register the patient manually.", e_PASSPORT_NOT_AVAILABLE: "The Kiorex Passport is not available right now. Register the patient manually.", e_PASSPORT_RATE_LIMITED: "Too many scans. Wait a minute and try again.",
   e_PASSPORT_UNREACHABLE: "Kiorex could not be reached. Register the patient manually or try again.", e_PASSPORT_NOT_CONNECTED: "This centre is not connected to Kiorex yet.", e_PASSPORT_REFUSED: "Kiorex refused this request.",
   e_PASSPORT_REF_ALREADY_LINKED: "This Kiorex patient is already linked to a patient here. Open that record.", e_PATIENT_LINKED_TO_OTHER_PASSPORT: "This patient is already linked to a different Kiorex patient.",
-  e_PATIENT_ALREADY_EXISTS: "A matching patient is already registered. Link that patient instead.", e_DUPLICATE_SUSPECTED: "A patient with the same date of birth and phone exists. Check the list above.",
+  e_PATIENT_ALREADY_EXISTS: "A matching patient is already registered. Link that patient instead.", e_DUPLICATE_SUSPECTED: "A patient with the same date of birth and phone exists. Check the list above.", e_PATIENT_MATCH_CONFIRMATION_REQUIRED: "A patient with this phone, name and date of birth already exists. Check their identity document, then confirm below.", ptSamePerson: "Same person", ptSameTitle: "Use the existing record?", ptSameBody: "Confirm only after checking the identity document. Twins and family members can share a phone, a name and a date of birth.", ptReused: "Existing record used",
   e_NATIONAL_ID_INVALID: "This is not a valid Egyptian National ID.", e_FORBIDDEN: "You do not have permission for this.", e_UNAUTHENTICATED: "Enter a valid access token first.", e_DOB_INVALID: "Enter a valid date of birth.",
 });
 Object.assign(T.ar, {
@@ -219,7 +219,7 @@ Object.assign(T.ar, {
   e_PASSPORT_DISABLED: "جواز كيوريكس متوقف حاليًا. سجّل المريض يدويًا.", e_PASSPORT_NOT_AVAILABLE: "جواز كيوريكس غير متاح الآن. سجّل المريض يدويًا.", e_PASSPORT_RATE_LIMITED: "محاولات مسح كثيرة. انتظر دقيقة ثم حاول مجددًا.",
   e_PASSPORT_UNREACHABLE: "تعذّر الاتصال بكيوريكس. سجّل المريض يدويًا أو حاول مجددًا.", e_PASSPORT_NOT_CONNECTED: "هذا المركز غير متصل بكيوريكس بعد.", e_PASSPORT_REFUSED: "رفضت كيوريكس هذا الطلب.",
   e_PASSPORT_REF_ALREADY_LINKED: "هذا المريض مرتبط بالفعل بمريض هنا. افتح ذلك السجل.", e_PATIENT_LINKED_TO_OTHER_PASSPORT: "هذا المريض مرتبط بالفعل بمريض آخر في كيوريكس.",
-  e_PATIENT_ALREADY_EXISTS: "يوجد مريض مطابق مسجل بالفعل. اربط ذلك المريض بدلًا من إنشاء سجل جديد.", e_DUPLICATE_SUSPECTED: "يوجد مريض بنفس تاريخ الميلاد والهاتف. راجع القائمة أعلاه.",
+  e_PATIENT_ALREADY_EXISTS: "يوجد مريض مطابق مسجل بالفعل. اربط ذلك المريض بدلًا من إنشاء سجل جديد.", e_DUPLICATE_SUSPECTED: "يوجد مريض بنفس تاريخ الميلاد والهاتف. راجع القائمة أعلاه.", e_PATIENT_MATCH_CONFIRMATION_REQUIRED: "يوجد مريض بنفس الهاتف والاسم وتاريخ الميلاد. تحقّق من إثبات الهوية ثم أكّد أدناه.", ptSamePerson: "نفس الشخص", ptSameTitle: "استخدام السجل الموجود؟", ptSameBody: "أكّد فقط بعد مراجعة إثبات الهوية. قد يتشارك التوائم وأفراد الأسرة الهاتف والاسم وتاريخ الميلاد.", ptReused: "تم استخدام السجل الموجود",
   e_NATIONAL_ID_INVALID: "الرقم القومي غير صالح.", e_FORBIDDEN: "ليس لديك صلاحية لهذا الإجراء.", e_UNAUTHENTICATED: "أدخل رمز دخول صالحًا أولًا.", e_DOB_INVALID: "أدخل تاريخ ميلاد صحيحًا.",
 });
 Object.assign(T.en, {
@@ -1231,7 +1231,19 @@ $("#ptregister").addEventListener("click", async () => {
   try {
     const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorexPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);
     passportRef = null; ptStatus.textContent = `${tr("ptRegistered")}: ${r.patientKey}`; show(r);
-  } catch (err) { ptStatus.textContent = errText(err); }
+  } catch (err) {
+    ptStatus.textContent = errText(err);
+    if (err.data?.error !== "PATIENT_MATCH_CONFIRMATION_REQUIRED") return;
+    // phone, name and date of birth alone do not prove it is the same person: staff choose and confirm; the server accepts only the record it suggested
+    try {
+      const m = await api("POST", "/v1/patients/identity/match", clean({ name: v.fullName, dob: v.dob, sex: v.sex, phone: v.phone, nationalId: v.nationalId }));
+      showMatches(ptMatches, m.candidates, "ptSamePerson", async (c) => {
+        if (!(await confirmAction(tr, { title: "ptSameTitle", body: "ptSameBody", confirmKey: "ptSamePerson", danger: false }))) return;
+        try { const r = await api("POST", "/v1/patients", { ...draft, confirmPatientKey: c.patientKey }); ptStatus.textContent = `${tr("ptReused")}: ${r.patientKey}`; ptMatches.replaceChildren(); show(r); }
+        catch (e2) { ptStatus.textContent = errText(e2); }
+      });
+    } catch (e1) { ptStatus.textContent = errText(e1); }
+  }
 });
 
 function renderPassport(g) {
