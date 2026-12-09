@@ -2,7 +2,7 @@ import { createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { createRequire } from "node:module";
 const catalogue = createRequire(import.meta.url)("@kiorex/contracts/flags/catalogue.json");
 import { flagGate } from "@kiorex/engines";
-import { DomainError, reconcileStudy, examMachine, sha256, verifySeal } from "@kiorly/radiology-domain";
+import { DomainError, reconcileStudy, examMachine, sha256, verifySeal, STUDY_DAY_LIMIT } from "@kiorly/radiology-domain";
 import type { PacsAdapter, ReportVersion } from "@kiorly/radiology-domain";
 import { DicomWebClient, DicomWebPacsAdapter, resolvePacsConnection, validatePacsConfig, buildViewerUrl, buildReportSr, DEFAULT_POLICY, isDicomUid, SECRET_NAME } from "@kiorly/radiology-adapters";
 import type { PacsConnectionConfig } from "@kiorly/radiology-adapters";
@@ -179,21 +179,88 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
       throw e;
     }
     if (!found.length) return { outcome: "NO_STUDY_YET", state: ex.state };
+    const rejected = await db.tenant(p.orgId, (c) => rejectedStudies(c, examId));
+    found = found.filter((s) => !rejected.has(s.studyInstanceUid));
+    if (!found.length) return { outcome: "NO_STUDY_YET", state: ex.state };
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? ex.patient_key : s.patientKey })));
-    const chosen = found[0]!;
+    const chosen = found.find((s) => s.accessionNumber === ex.accession) ?? found[0]!;
     return db.tenant(p.orgId, async (c) => {
       const cur = await load(c);
       await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, chosen.studyInstanceUid, ex.accession, chosen.instanceCount, outcome]);
       if (outcome !== "MATCHED") {
-        if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${outcome}`, actor: p.userId, at: now });
+        if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${cur.state_version}:${outcome}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome, source: "pacs-sync" });
         return { outcome, state: "STUDY_HOLD" };
       }
       let state = cur.state;
-      if (cur.state === "ACQUIRED") { state = (await transitionRow(c, "exams", examMachine, examId, "images_received", { key: `ir:${examId}`, actor: p.userId, at: now })).tracked.state; await emit(c, p.orgId, "ImagingStudyReceived", { examId, studyInstanceUidHash: sha256(chosen.studyInstanceUid), instanceCount: chosen.instanceCount }, `ImagingStudyReceived:${examId}`, now); }
+      // the archive was corrected after a hold: release the hold, then continue as for a first match
+      if (cur.state === "STUDY_HOLD") state = (await transitionRow(c, "exams", examMachine, examId, "resolve_study", { key: `rs:${examId}:${cur.state_version}`, actor: p.userId, at: now })).tracked.state;
+      if (state === "ACQUIRED") { state = (await transitionRow(c, "exams", examMachine, examId, "images_received", { key: `ir:${examId}:${cur.state_version}`, actor: p.userId, at: now })).tracked.state; await emit(c, p.orgId, "ImagingStudyReceived", { examId, studyInstanceUidHash: sha256(chosen.studyInstanceUid), instanceCount: chosen.instanceCount }, `ImagingStudyReceived:${examId}`, now); }
       await audit(c, p.orgId, p.userId, "STUDY_LINKED_FROM_PACS", "exam", examId, { instances: chosen.instanceCount });
       return { outcome, state, instanceCount: chosen.instanceCount };
     });
+  }
+
+  async function rejectedStudies(c: Tx, examId: string): Promise<Set<string>> {
+    return new Set((await c.query("select study_instance_uid from study_refs where exam_id=$1 and reconciliation='REJECTED'", [examId])).rows.map((r) => r.study_instance_uid as string));
+  }
+
+  // ---------- study reconciliation: held and unmatched studies ----------
+  /** Examinations whose study was held, in the departments the person may work. */
+  async function heldStudies(p: Principal) {
+    requirePermission(p, "radiology.acquire");
+    return db.tenant(p.orgId, async (c) => (await c.query(`select e.id exam_id, e.accession, e.modality, e.department_id, pt.full_name patient_name,
+        (select a.detail->>'outcome' from audit_log a where a.org_id=e.org_id and a.entity='exam' and a.entity_id=e.id and a.action='STUDY_RECONCILIATION_FAILED' order by a.id desc limit 1) outcome
+      from exams e join patients pt on pt.org_id=e.org_id and pt.patient_key=e.patient_key where e.state='STUDY_HOLD' order by e.accession limit 200`)).rows
+      .filter((r) => p.departmentIds === "*" || p.departmentIds.includes(r.department_id as string))
+      .map((r) => ({ examId: r.exam_id, accession: r.accession, modality: r.modality, patientName: r.patient_name, outcome: r.outcome })));
+  }
+  /** What the archive holds under this examination's accession, so a person can see why it was held. */
+  async function studyCandidates(p: Principal, examId: string) {
+    requirePermission(p, "radiology.acquire");
+    const { ex, rejected } = await db.tenant(p.orgId, async (c) => ({ ex: await loadExam(c, p, examId, "radiology.acquire"), rejected: await rejectedStudies(c, examId) }));
+    const found = await (await pacsFor(p.orgId)).findStudiesByAccession(ex.accession);
+    return { examId, accession: ex.accession, state: ex.state, expectedPatientKey: ex.patient_key,
+      studies: found.map((s) => ({ studyInstanceUid: s.studyInstanceUid, patientKey: s.patientKey, patientMatches: s.patientKey === ex.patient_key || s.patientKey === "UNKNOWN", modality: s.modality, instanceCount: s.instanceCount, rejected: rejected.has(s.studyInstanceUid) })) };
+  }
+  /**
+   * Sets one study of a held examination aside (wrong patient, duplicate send). The study is never attached to another examination here and a mismatched study is
+   * never accepted by hand: the correct one has to match on accession and patient, from the archive.
+   */
+  async function rejectStudy(p: Principal, examId: string, i: { studyInstanceUid?: string; reason?: string }) {
+    requirePermission(p, "radiology.acquire");
+    const uid = String(i.studyInstanceUid ?? ""), reason = String(i.reason ?? "").trim();
+    if (!isDicomUid(uid)) throw new DomainError("INVALID_INPUT", "studyInstanceUid");
+    if (reason.length < 3) throw new DomainError("REASON_REQUIRED", "say why this study is set aside");
+    const ex = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
+    const known = (await (await pacsFor(p.orgId)).findStudiesByAccession(ex.accession)).some((s) => s.studyInstanceUid === uid);
+    await db.tenant(p.orgId, async (c) => {
+      const cur = (await c.query("select * from exams where id=$1 for update", [examId])).rows[0] as Row;
+      if (cur.state !== "STUDY_HOLD") throw new DomainError("STUDY_NOT_ON_HOLD", "only a study of an examination on hold can be set aside");
+      const row = (await c.query("select exam_id from study_refs where org_id=$1 and study_instance_uid=$2", [p.orgId, uid])).rows[0];
+      if (row ? row.exam_id !== examId : !known) throw new DomainError("NOT_FOUND", "that study is not one of this examination's studies");
+      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,0,'REJECTED') on conflict (org_id,study_instance_uid) do update set reconciliation='REJECTED' where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, uid, ex.accession]);
+      await transitionRow(c, "exams", examMachine, examId, "resolve_study", { key: `rs:${examId}:${cur.state_version}`, actor: p.userId, at: d.now() });
+      await audit(c, p.orgId, p.userId, "STUDY_REJECTED", "exam", examId, { studyUidHash: sha256(uid).slice(0, 16), reason });
+    });
+    const fresh = await db.tenant(p.orgId, (c) => loadExam(c, p, examId, "radiology.acquire"));
+    return { rejected: true, ...(await syncCore(p, examId, fresh, false) as Record<string, unknown>) };
+  }
+  /** Studies in the archive for one day whose accession number is no examination of this centre: images without an order. Read only; they are fixed at the source. */
+  async function unmatchedStudies(p: Principal, q: { date?: string }) {
+    requirePermission(p, "radiology.acquire");
+    const date = String(q.date ?? d.now().slice(0, 10));
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new DomainError("DATE_INVALID", "date must be YYYY-MM-DD");
+    // an image with no order carries nothing that says whose it is, so it is listed only from an archive this centre alone is connected to
+    const dedicated = (await db.system((c) => c.query(`select 1 from pacs_connections m where m.org_id=$1 and m.enabled and not exists
+      (select 1 from pacs_connections o where o.org_id<>m.org_id and o.enabled and lower(rtrim(o.config->>'baseUrl','/'))=lower(rtrim(m.config->>'baseUrl','/')))`, [p.orgId]))).rows.length > 0
+      && await db.tenant(p.orgId, (c) => flagOn(c, p.orgId, FLAG_PACS));
+    if (!dedicated) return { date, supported: false, truncated: false, studies: [] };
+    const pacs = await pacsFor(p.orgId);
+    if (!pacs.findStudiesByDate) return { date, supported: false, truncated: false, studies: [] };
+    const found = await pacs.findStudiesByDate(date);
+    const known = await db.tenant(p.orgId, async (c) => new Set((await c.query("select accession from exams where accession = any($1)", [found.map((s) => s.accessionNumber)])).rows.map((r) => r.accession as string)));
+    return { date, supported: true, truncated: found.length >= STUDY_DAY_LIMIT, studies: found.filter((s) => !known.has(s.accessionNumber)).map((s) => ({ studyInstanceUid: s.studyInstanceUid, accessionNumber: s.accessionNumber || null, patientKey: s.patientKey, modality: s.modality, instanceCount: s.instanceCount, studyDate: s.studyDate })) };
   }
 
   /**
@@ -351,5 +418,5 @@ export function pacsIntegrationApi(d: Deps, hooks: { issueImageAccess: (p: Princ
   }
 
   return { pacsFor, pacsIndexTick, onReportReleased, putSecret, deleteSecret, listSecrets, setPacsConnection: setConnection, disablePacsConnection: disableConnection, getPacsConnection: getConnection, testPacsConnection: testConnection,
-    studyLink, syncStudy, viewerLaunch, proxyDicomweb, attachReportToPacs: attachReport, retryPacsAttachment: retryAttachment, listPacsAttachments: listAttachments, pacsTick };
+    heldStudies, studyCandidates, rejectStudy, unmatchedStudies, studyLink, syncStudy, viewerLaunch, proxyDicomweb, attachReportToPacs: attachReport, retryPacsAttachment: retryAttachment, listPacsAttachments: listAttachments, pacsTick };
 }

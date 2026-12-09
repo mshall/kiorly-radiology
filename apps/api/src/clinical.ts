@@ -396,12 +396,14 @@ export function clinicalApi(d: Deps) {
       throw e;
     }
     const found = await pacs.findStudiesByAccession(ex.accession);
-    const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
+    const setAside = await db.tenant(p.orgId, async (q) => new Set((await q.query("select study_instance_uid from study_refs where exam_id=$1 and reconciliation='REJECTED'", [examId])).rows.map((r) => r.study_instance_uid as string)));
+    if (setAside.has(study.studyInstanceUid)) throw new DomainError("STUDY_REJECTED_FOR_EXAM", "this study was set aside for this examination");
+    const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.filter((s) => !setAside.has(s.studyInstanceUid)).map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
     return db.tenant(p.orgId, async (c) => {
       const cur = await loadExam(c, p, examId, "radiology.acquire");
       await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome]);
       if (outcome !== "MATCHED") {
-        if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${outcome}`, actor: p.userId, at: now });
+        if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${cur.state_version}:${outcome}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome });
         return { outcome, state: "STUDY_HOLD", results };
       }

@@ -77,3 +77,5 @@ main.solo { display: block; max-inline-size: 52rem; margin: 0 auto; padding: 1.5
   .panel > .row:first-child h2 { flex-basis: 100%; }
 }
 @media print { .row, .toast, button { display: none !important; } .doc { border: 0; max-inline-size: none; box-shadow: none; } }
+.studylist { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .4rem; }
+.studylist li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; overflow-wrap: anywhere; }

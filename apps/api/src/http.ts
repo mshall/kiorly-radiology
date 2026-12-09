@@ -18,7 +18,7 @@ const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_F
   PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, AUDIT_CHAIN_BROKEN: 409, NOT_A_CLINICIAN: 403, CREDENTIAL_NOT_VERIFIED: 403, LICENCE_EXPIRED: 403, SELF_APPROVAL_FORBIDDEN: 403, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409, REASON_REQUIRED: 400,
   BAD_REQUEST: 400, USE_KIORLY_PAY: 409, MARKETPLACE_PAYMENT_NOT_ENABLED: 409, PAY_NOT_CONFIGURED: 503, CHECKOUT_HOST_NOT_ALLOWED: 502, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, BOOKING_CLOSED: 409, REFUND_EXCEEDS_PAID: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, PAY_NOT_REFUNDABLE: 409,
   DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
-  NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409,
+  NATIONAL_ID_INVALID: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409, STUDY_NOT_ON_HOLD: 409, STUDY_REJECTED_FOR_EXAM: 409, 
 };
 const status = (e: unknown) => (e instanceof DomainError ? (e.code === "INVALID_INPUT" ? 400 : STATUS[e.code] ?? 422) : e instanceof TypeError ? 400 : 500);
 
@@ -338,6 +338,10 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/integrations/pacs/attachments", ({ p }) => app.listPacsAttachments(p));
   add("POST", "/v1/integrations/pacs/attachments/:id/:version/retry", ({ p, params }) => app.retryPacsAttachment(p, decodeURIComponent(params[0]!), Number(params[1])));
   add("GET", "/v1/exams/:id/study", ({ p, params }) => app.studyLink(p, params[0]!));
+  add("GET", "/v1/studies/holds", ({ p }) => app.heldStudies(p));
+  add("GET", "/v1/studies/unmatched", ({ p, query }) => app.unmatchedStudies(p, { date: query.get("date") ?? undefined }));
+  add("GET", "/v1/exams/:id/study/candidates", ({ p, params }) => app.studyCandidates(p, params[0]!));
+  add("POST", "/v1/exams/:id/study/reject", ({ p, params, body }) => app.rejectStudy(p, params[0]!, body as never));
   add("POST", "/v1/exams/:id/pacs/sync", ({ p, params }) => app.syncStudy(p, params[0]!));
   add("POST", "/v1/exams/:id/viewer-launch", ({ p, params }) => app.viewerLaunch(p, params[0]!));
   add("POST", "/v1/reports/:id/attach-to-pacs", ({ p, params }) => app.attachReportToPacs(p, params[0]!));

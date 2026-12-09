@@ -213,11 +213,32 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       if (r.state === "INCOMPLETE") row.append(btn("repeat", guard(async () => { const why = await ask({ title: "cfRepeat", body: "cfRepeatBody", confirmKey: "repeat", danger: false, reason: true }); if (!why) return; await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/repeat`, { reason: why }); toast(tr("done")); await tech(); }), "primary"));
       if (r.state === "ACQUIRED") row.append(uploadButton(r), btn("findInArchive", call("pacs/sync", undefined), "ghost"));
       if (r.state === "TRANSFER_FAILED") row.append(btn("retryTransfer", call("retry-transfer"), "primary"), uploadButton(r));
-      if (r.state === "STUDY_HOLD") it.append(el("p", tr("studyHoldNote"), "hint"));
+      if (r.state === "STUDY_HOLD") { it.append(el("p", tr("studyHoldNote"), "hint")); row.append(btn("studyCheckAgain", call("pacs/sync", undefined), "primary"), btn("studyReview", guard(async () => reviewStudy(r, it)), "ghost")); }
       if (["ACQUIRED", "IMAGES_RECEIVED", "QC_PASSED"].includes(r.state)) row.append(btn("viewImages", guard(async () => { const v = await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/viewer-launch`); window.open(v.url, "_blank", "noopener,noreferrer"); }), "ghost"));
       it.append(row); box.append(it);
     }
   }
+  /** A held examination: what the archive has under its accession, and the way to set a wrong study aside. */
+  async function reviewStudy(r, host) {
+    const x = await api("GET", `/v1/exams/${encodeURIComponent(r.id)}/study/candidates`);
+    const list = el("ul", undefined, "studylist"); list.dataset.review = r.id;
+    for (const s of x.studies) {
+      const li = el("li"); li.append(el("span", s.studyInstanceUid, "mono"), el("span", `${s.modality} · ${s.instanceCount} ${tr("studyImages")}`), el("span", tr(s.patientMatches ? "studyPatientOk" : "studyPatientMismatch"), `tag ${s.patientMatches ? "ok" : "bad"}`));
+      if (s.rejected) li.append(el("span", tr("studySetAsideDone"), "hint"));
+      else li.append(btn("studySetAside", guard(async () => { const why = await ask({ title: "studySetAside", body: "studySetAsideBody", confirmKey: "studySetAside", danger: true, reason: true }); if (!why) return; await api("POST", `/v1/exams/${encodeURIComponent(r.id)}/study/reject`, { studyInstanceUid: s.studyInstanceUid, reason: why }); toast(tr("done")); await tech(); }), "ghost"));
+      list.append(li);
+    }
+    host.querySelector("[data-review]")?.remove(); host.append(list);
+  }
+  async function unmatched() {
+    const box = $("#unmatchedlist"); if (!box) return;
+    const x = await api("GET", "/v1/studies/unmatched");
+    box.replaceChildren(el("p", tr("studyUnmatchedHint"), "hint"));
+    if (!x.supported) return void box.append(el("p", tr("studyUnmatchedUnsupported"), "hint"));
+    if (!x.studies.length) return void box.append(el("p", tr("studyUnmatchedNone"), "hint"));
+    for (const s of x.studies) { const it = el("div", undefined, "item meta"); it.append(el("span", s.accessionNumber ?? tr("studyNoAccession"), "mono"), el("span", s.patientKey, "mono"), el("span", `${s.modality} · ${s.instanceCount} ${tr("studyImages")}`)); box.append(it); }
+  }
+  $("#unmatchedbtn")?.addEventListener("click", guard(unmatched));
   /** Manual upload (sites without machine integration, or an archive outage): the file goes to the archive like a machine-sent study. */
   function uploadButton(r) {
     const lab = el("label", undefined, "btn ghost file"); const span = el("span", tr("uploadImages")); const inp = el("input"); inp.type = "file"; inp.accept = ".dcm,application/dicom,application/pdf,image/jpeg,image/png"; inp.className = "sr";

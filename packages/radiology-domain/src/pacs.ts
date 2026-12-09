@@ -17,7 +17,11 @@ export interface PacsAdapter {
   findStudiesByAccession(accessionNumber: string): Promise<StudyRef[]>;
   /** R01: the archive's studies for one patient (PatientID = the organisation-local patient key). Optional: an adapter without it is reported as not supporting archive priors. */
   findStudiesByPatient?(patientKey: string, o?: { limit?: number }): Promise<ArchiveStudy[]>;
+  /** Study reconciliation: the archive's studies of one day (YYYY-MM-DD), to find images with no order. Optional: without it that list is reported as not supported. */
+  findStudiesByDate?(date: string): Promise<ArchiveStudy[]>;
 }
+/** Most studies one day listing returns; a full page is reported as truncated. */
+export const STUDY_DAY_LIMIT = 500;
 
 /** Accession numbers: org-scoped, monotonic, not guessable from patient data. */
 export function nextAccession(orgCode: string, sequence: number, year: number): string {
@@ -54,6 +58,11 @@ export class SimulatedPacs implements PacsAdapter {
     const own = [...new Set([...this.instances.values()].map((i) => i.studyInstanceUid))].filter((u) => this.studyPatient.get(u) === patientKey)
       .map((u) => { const list = [...this.instances.values()].filter((i) => i.studyInstanceUid === u); return { studyInstanceUid: u, accessionNumber: list[0]!.accessionNumber, patientKey, modality: "OT", seriesCount: new Set(list.map((x) => x.seriesInstanceUid)).size, instanceCount: list.length, studyDate: null, description: null }; });
     return [...own, ...this.archive.filter((s) => s.patientKey === patientKey)].slice(0, o.limit ?? 200);
+  }
+  async findStudiesByDate(date: string): Promise<ArchiveStudy[]> {
+    const uids = [...new Set([...this.instances.values()].map((i) => i.studyInstanceUid))];
+    const sent = uids.map((u) => { const list = [...this.instances.values()].filter((i) => i.studyInstanceUid === u); return { studyInstanceUid: u, accessionNumber: list[0]!.accessionNumber, patientKey: this.studyPatient.get(u) ?? "UNKNOWN", modality: "OT", seriesCount: new Set(list.map((x) => x.seriesInstanceUid)).size, instanceCount: list.length, studyDate: date, description: null }; });
+    return [...sent, ...this.archive.filter((s) => s.studyDate === date)].slice(0, STUDY_DAY_LIMIT);
   }
   async store(i: InstanceInput) {
     if (this.failNext) { this.failNext = false; throw new DomainError("PACS_UNAVAILABLE", "simulated failure"); }

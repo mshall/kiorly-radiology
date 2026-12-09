@@ -1,5 +1,5 @@
-import { DomainError } from "@kiorly/radiology-domain";
-import type { PacsAdapter, InstanceInput, StudyRef } from "@kiorly/radiology-domain";
+import { DomainError, STUDY_DAY_LIMIT } from "@kiorly/radiology-domain";
+import type { ArchiveStudy, PacsAdapter, InstanceInput, StudyRef } from "@kiorly/radiology-domain";
 
 /**
  * Orthanc REST adapter behind the vendor-neutral PACS port (ADR-073).
@@ -35,6 +35,14 @@ export class OrthancAdapter implements PacsAdapter {
     if (out.Status === "AlreadyStored") return { stored: false, duplicate: true };
     if (out.Status === "Success") return { stored: true, duplicate: false };
     throw new DomainError("PACS_REJECTED", "unexpected archive answer");
+  }
+  async findStudiesByDate(date: string): Promise<ArchiveStudy[]> {
+    const rows: any[] = await this.call("/tools/find", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ Level: "Study", Expand: true, Limit: STUDY_DAY_LIMIT, Query: { StudyDate: date.replaceAll("-", "") } }) });
+    return rows.map((r) => ({
+      studyInstanceUid: String(r.MainDicomTags?.StudyInstanceUID ?? ""), accessionNumber: String(r.MainDicomTags?.AccessionNumber ?? ""),
+      patientKey: String(r.PatientMainDicomTags?.PatientID ?? "UNKNOWN"), modality: String(r.MainDicomTags?.ModalitiesInStudy ?? "OT"),
+      seriesCount: Array.isArray(r.Series) ? r.Series.length : 0, instanceCount: Number(r.Statistics?.CountInstances ?? 0), studyDate: date, description: String(r.MainDicomTags?.StudyDescription ?? "") || null,
+    })).filter((s) => s.studyInstanceUid);
   }
   async findStudiesByAccession(accessionNumber: string): Promise<StudyRef[]> {
     const rows: any[] = await this.call("/tools/find", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ Level: "Study", Expand: true, Query: { AccessionNumber: accessionNumber } }) });
