@@ -234,16 +234,19 @@ export function fiApi(d: Deps) {
     if (!command || typeof command.type !== "string" || !Number.isInteger(version)) throw new DomainError("INVALID_INPUT", "command and expectedVersion are required");
     if (command.type === "assign" && command.assigneeId !== p.userId
       && !(await db.tenant(p.orgId, (c) => c.query("select 1 from staff_links where org_id=$1 and id=$2 and status='ACTIVE'", [p.orgId, command.assigneeId]))).rows.length) throw new DomainError("INVALID_INPUT", "assignee is not active staff of this organisation");
-    // one recorded result counts once: a second verification over the same source records is refused
-    if (command.type === "verify") {
-      const all = await store.list(p.orgId), item = all.find((a) => a.id === id);
-      if (item && alreadyCounted(item, all)) throw new DomainError("DOUBLE_COUNT", "these source records already count toward another verified action");
-    }
     if (command.type === "complete") await assertSources(p.orgId, command.evidence);
     if (command.type === "measure") await assertSources(p.orgId, command.measurement?.sources);
     try {
       // the engine checks the permission each command needs, maker-checker, the legal step and the version
-      return await store.run(p.orgId, id, command, { id: p.userId, orgRef: p.orgId, permissions: fiPermissions(p) }, d.now(), version as number);
+      const run = () => store.run(p.orgId, id, command, { id: p.userId, orgRef: p.orgId, permissions: fiPermissions(p) }, d.now(), version as number);
+      if (command.type !== "verify") return await run();
+      // one recorded result counts once: verifications of an organisation are serialised (the second is told to retry, never queued), then the sources are checked
+      return await db.tenant(p.orgId, async (c) => {
+        if (!(await c.query("select pg_try_advisory_xact_lock(hashtext($1)) as ok", [`fi-verify:${p.orgId}`])).rows[0].ok) throw new DomainError("VERIFY_BUSY", "another verification is in progress, try again");
+        const all = await store.list(p.orgId), item = all.find((a) => a.id === id);
+        if (item && alreadyCounted(item, all)) throw new DomainError("DOUBLE_COUNT", "these source records already count toward another verified action");
+        return run();
+      });
     } catch (e) {
       if (!(e instanceof fiActionCenter.ActionError)) throw e;
       const code = ["WRONG_ORGANISATION", "WRONG_BRANCH", "NOT_ASSIGNEE", "EXECUTOR_CANNOT_VERIFY"].includes(e.code) ? "FORBIDDEN" : e.code === "MAKER_CANNOT_CHECK" ? "FOUR_EYES_REQUIRED" : e.code === "ILLEGAL_TRANSITION" ? "INVALID_TRANSITION" : e.code;
