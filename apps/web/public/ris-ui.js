@@ -470,11 +470,11 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   // one rate per performed examination for every modality; per-modality rates are set through the configuration API
   function costRates(done) {
     const form = el("form", undefined, "row"), field = (key) => { const l = el("label", undefined, "inline"), i = el("input"); i.inputMode = "decimal"; i.dir = "ltr"; l.append(el("span", tr(key)), i); return { l, i }; };
-    const reading = field("plReadingRate"), machine = field("plEquipmentRate"), go = el("button", tr("plSaveRates")); go.type = "submit"; form.append(reading.l, machine.l, go);
+    const reading = field("plReadingRate"), machine = field("plEquipmentRate"), down = field("plDowntimeRate"), go = el("button", tr("plSaveRates")); go.type = "submit"; form.append(reading.l, machine.l, down.l, go);
     form.addEventListener("submit", guard(async (ev) => {
       ev.preventDefault();
       const table = (v) => (v.trim() === "" ? undefined : { default: Math.round(Number(v) * 100) });
-      await api("PUT", "/v1/config/cost_inputs", { value: { readingFeeMinor: table(reading.i.value), equipmentCostMinor: table(machine.i.value) }, reason: "cost rates entered on the finance screen" });
+      await api("PUT", "/v1/config/cost_inputs", { value: { readingFeeMinor: table(reading.i.value), equipmentCostMinor: table(machine.i.value), downtimeCostPerHourMinor: table(down.i.value) }, reason: "cost rates entered on the finance screen" });
       await done();
     }));
     return form;

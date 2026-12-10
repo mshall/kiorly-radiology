@@ -67,19 +67,26 @@ export function financeIntelligenceApi(d: Deps) {
     return { revenue, cash, otherCurrency, patient, insurerCharges, claims, otherClaims, used, tracksStock };
   }
 
+  // the first of the machine's modalities that has its own rate, else the default; no rate means unknown, never zero
+  const downtimeCost = (rates: Record<string, number> | undefined, modalities: string[] | null, minutes: number): number | null => {
+    const rate = rateFor(rates, (modalities ?? []).find((m) => rates && Object.hasOwn(rates, m)) ?? null);
+    return rate === null ? null : Math.round((rate * minutes) / 60);
+  };
+
   async function utilisation(c: Tx, orgId: string, r: Range) {
     const cap = await getConfig<{ minutesPerEquipmentPerDay?: number }>(c, orgId, "capacity", {});
-    const machines = (await c.query("select id, name from equipment where status<>'RETIRED' order by name")).rows as Row[];
+    const machines = (await c.query("select id, name, modalities from equipment where status<>'RETIRED' order by name")).rows as Row[];
     const booked = (await c.query(`select equipment_id, sum(extract(epoch from (upper(during)-lower(during)))/60)::bigint minutes, max(upper(during)) last_at from equipment_slots
         where active and booking_id not like 'downtime:%' and booking_id not like 'hold:%' and lower(during) between $1 and $2 group by equipment_id`, [r.a, r.b])).rows as Row[];
-    // time a machine was blocked as out of service, shown beside what was booked; no cost is put on it
+    // time a machine was blocked as out of service; costed only where the centre set its own hourly rate
+    const rates = (await getConfig<CostInputs>(c, orgId, "cost_inputs", {})).downtimeCostPerHourMinor;
     const down = (await c.query(`select equipment_id, sum(extract(epoch from (upper(during)-lower(during)))/60)::bigint minutes from equipment_slots
         where active and booking_id like 'downtime:%' and lower(during) between $1 and $2 group by equipment_id`, [r.a, r.b])).rows as Row[];
     const days = Math.round((Date.parse(r.to) - Date.parse(r.from)) / 86_400_000) + 1;
     const perMachine = Number(cap.minutesPerEquipmentPerDay) > 0 ? Number(cap.minutesPerEquipmentPerDay) * days : null;
     return {
       freshness: newest(booked.map((x) => x.last_at)),
-      rows: machines.map((m) => { const mins = Number(booked.find((x) => x.equipment_id === m.id)?.minutes ?? 0); return { equipment_id: m.id as string, name: m.name as string, booked_minutes: mins, downtime_minutes: Number(down.find((x) => x.equipment_id === m.id)?.minutes ?? 0), available_minutes: perMachine, utilisation_bps: perMachine ? Math.round((mins / perMachine) * 10_000) : null }; }),
+      rows: machines.map((m) => { const mins = Number(booked.find((x) => x.equipment_id === m.id)?.minutes ?? 0); return { equipment_id: m.id as string, name: m.name as string, booked_minutes: mins, downtime_minutes: Number(down.find((x) => x.equipment_id === m.id)?.minutes ?? 0), downtime_cost_minor: downtimeCost(rates, m.modalities as string[] | null, Number(down.find((x) => x.equipment_id === m.id)?.minutes ?? 0)), available_minutes: perMachine, utilisation_bps: perMachine ? Math.round((mins / perMachine) * 10_000) : null }; }),
     };
   }
 

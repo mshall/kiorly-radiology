@@ -2,8 +2,8 @@
  * The centre's own cost rates per performed examination, by modality ("default" applies to the rest). There are no built-in values:
  * a modality without a rate has an unknown cost, never a zero one.
  */
-export interface CostInputs { readingFeeMinor?: Record<string, number>; equipmentCostMinor?: Record<string, number> }
-const KEYS = ["readingFeeMinor", "equipmentCostMinor"] as const;
+export interface CostInputs { readingFeeMinor?: Record<string, number>; equipmentCostMinor?: Record<string, number>; downtimeCostPerHourMinor?: Record<string, number> }
+const KEYS = ["readingFeeMinor", "equipmentCostMinor", "downtimeCostPerHourMinor"] as const;
 
 export function parseCostInputs(value: unknown): CostInputs {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new RangeError("cost inputs are an object");
