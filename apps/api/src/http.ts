@@ -261,6 +261,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/finance/intelligence", ({ p, query }) => app.financeIntelligence(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
+  add("PUT", "/v1/command-center/layout", ({ p, body }) => app.saveCommandCenterLayout(p, body));
   // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
   add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined, currency: query.get("currency") ?? undefined }));
   add("GET", "/v1/fi/briefing", ({ p, query }) => app.fiBriefingPreview(p, { cadence: query.get("cadence") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined }));

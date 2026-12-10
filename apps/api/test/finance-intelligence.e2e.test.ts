@@ -70,3 +70,15 @@ test("the command center counts what is waiting, in the person's departments onl
   assert.deepEqual(none.examsByState, {});
   assert.ok(!/minor|patient/i.test(JSON.stringify(all)));
 });
+
+test("a saved command center layout cannot hide a safety tile and belongs to one person", async () => {
+  const admin = who.admin(S.orgId), other = who.tech(S.orgId);
+  await assert.rejects(w.app.saveCommandCenterLayout(admin, { hidden: ["criticalUnacknowledged"] }), /cannot be hidden/);
+  await w.app.saveCommandCenterLayout(admin, { order: ["examsToday"], hidden: ["transferFailed"] });
+  const mine = (await w.app.commandCenter(admin)).tiles;
+  assert.equal(mine[0]!.id, "examsToday");
+  assert.equal(mine.find((t) => t.id === "transferFailed")!.hidden, true);
+  assert.equal((await w.app.commandCenter(other)).tiles[0]!.id, "studiesOnHold");
+  await w.app.saveCommandCenterLayout(admin, {});
+  assert.equal((await w.app.commandCenter(admin)).tiles[0]!.id, "studiesOnHold");
+});

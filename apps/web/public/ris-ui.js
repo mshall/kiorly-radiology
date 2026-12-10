@@ -436,10 +436,27 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     if (x.notChecked.length) out.append(el("p", `${tr("sfNotChecked")}: ${x.notChecked.join(", ")}`, "hint"));
     enhanceCards();
   }
+  // a person's own order and hidden tiles; safety tiles cannot be hidden
+  function layoutEditor(box, tiles) {
+    let host = $("#cclayout");
+    if (!host) { host = el("details"); host.id = "cclayout"; box.after(host); }
+    const open = host.open, hidden = tiles.filter((t) => t.hidden).map((t) => t.id), ids = tiles.map((t) => t.id);
+    const save = (order, hide) => guard(async () => { await api("PUT", "/v1/command-center/layout", { order, hidden: hide }); await commandCenter(); });
+    const swap = (at, by) => { const o = [...ids]; [o[at], o[at + by]] = [o[at + by], o[at]]; return save(o, hidden); };
+    const rows = tiles.map((t, at) => {
+      const row = el("div", undefined, "row item"); row.append(el("span", tr("cc_" + t.id), "grow"));
+      const arrow = (sign, key, by) => { const b = btn(key, swap(at, by), "ghost"); b.textContent = sign; b.setAttribute("aria-label", `${tr(key)}: ${tr("cc_" + t.id)}`); b.disabled = !ids[at + by]; return b; };
+      row.append(arrow("↑", "ccUp", -1), arrow("↓", "ccDown", 1), t.mandatory ? el("span", tr("ccAlways"), "tag") : btn(t.hidden ? "ccShow" : "ccHide", save(ids, t.hidden ? hidden.filter((x) => x !== t.id) : [...hidden, t.id]), "ghost"));
+      return row;
+    });
+    host.replaceChildren(el("summary", tr("ccCustomize")), ...rows, btn("ccRestore", save([], []), "ghost"));
+    host.open = open;
+  }
   async function commandCenter() {
     const box = $("#cctiles"); if (!box || !can("radiology.view")) return;
     let x; try { x = await api("GET", "/v1/command-center"); } catch { box.replaceChildren(); return; }
-    box.replaceChildren(...x.tiles.map((t) => { const card = el("article", undefined, t.value && t.id !== "examsToday" ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
+    box.replaceChildren(...x.tiles.filter((t) => !t.hidden).map((t) => { const card = el("article", undefined, t.value && t.id !== "examsToday" ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
+    layoutEditor(box, x.tiles);
   }
   $("#firun").addEventListener("click", guard(async () => { await intelligence(); await sharedFinance(); }));
 

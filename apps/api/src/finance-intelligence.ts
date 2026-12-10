@@ -1,12 +1,16 @@
 // Financial Intelligence and Command Center read models (V4.2). Read only, computed on request from the ledger and the operational tables.
 // Every metric says its formula, basis, currency, period, source, freshness, whether it is ACTUAL / ESTIMATED / UNKNOWN, how much of the input is known,
 // and where to drill down. A missing input makes the value unknown (null), never zero. Money is in integer minor units. No patient names.
+import { applyLayout, toLayout } from "./layout.ts";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
 import type { Tx } from "./db.ts";
 import { getConfig } from "./setup.ts";
+
+/** Safety items a person may move but never hide. */
+const MANDATORY_TILES = ["identityOrSafetyHold", "criticalUnacknowledged"];
 
 export type Basis = "ledger" | "cash" | "open_items" | "claims" | "estimate" | "operational";
 export interface Metric {
@@ -138,8 +142,23 @@ export function financeIntelligenceApi(d: Deps) {
         { id: "awaitingReport", value: await one("select count(*)::int n from exams e where e.state='QC_PASSED' and not exists (select 1 from reports r join report_versions v on v.report_id=r.id where r.exam_id=e.id and v.state in ('SIGNED','RELEASED')) and ($1::text[] is null or e.department_id = any($1))", [dep]) },
         { id: "archiveTestFailed", value: await one("select count(*)::int n from pacs_connections where enabled and last_test->>'ok' = 'false'") },
       ];
-      return { generatedAt: d.now(), examsByState: Object.fromEntries(states.map((x) => [x.state, x.n])), tiles };
+      const saved = (await c.query("select body from command_center_layout where org_id=$1 and user_id=$2 and surface='operations'", [p.orgId, p.userId])).rows[0]?.body;
+      return { generatedAt: d.now(), examsByState: Object.fromEntries(states.map((x) => [x.state, x.n])), tiles: applyLayout(tiles, saved, (t) => MANDATORY_TILES.includes(t.id)) };
     });
   }
-  return { financeIntelligence, financeDrilldown, commandCenter };
+  /** Order and hiding only; an empty body restores the default. */
+  async function saveCommandCenterLayout(p: Principal, body: { order?: unknown; hidden?: unknown } | undefined) {
+    const { tiles } = await commandCenter(p);
+    let layout;
+    try { layout = toLayout(body ?? {}, tiles.map((t) => t.id), MANDATORY_TILES); } catch (e) {
+      if (e instanceof RangeError) throw new DomainError("INVALID_INPUT", e.message);
+      throw e;
+    }
+    await db.tenant(p.orgId, async (c) => {
+      if (!layout.order.length && !layout.hidden.length) await c.query("delete from command_center_layout where org_id=$1 and user_id=$2 and surface='operations'", [p.orgId, p.userId]);
+      else await c.query("insert into command_center_layout(org_id,user_id,surface,body) values($1,$2,'operations',$3) on conflict (org_id,user_id,surface) do update set body=excluded.body, updated_at=now()", [p.orgId, p.userId, JSON.stringify(layout)]);
+    });
+    return layout;
+  }
+  return { financeIntelligence, financeDrilldown, commandCenter, saveCommandCenterLayout };
 }
