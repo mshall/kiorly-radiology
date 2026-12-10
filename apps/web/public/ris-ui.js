@@ -420,6 +420,33 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     out.replaceChildren(grid);
   }
   // The shared Financial Intelligence view (@kiorex/engines), the same blocks in every product. Hidden while its flag is off. Read only here.
+  // the briefing as it would read (nothing is sent) and a what-if estimate over the period's records (nothing changes)
+  async function briefingCard(ar, card) {
+    const c = card(tr("plBriefing"), true), body = el("div"), pick = el("select"); pick.setAttribute("aria-label", tr("plCadence"));
+    for (const v of ["daily", "weekly"]) { const o = el("option", tr(`pl_${v}`)); o.value = v; pick.append(o); }
+    const load = async () => { try { const b = await api("GET", `/v1/fi/briefing?cadence=${pick.value}&locale=${ar ? "ar" : "en"}`); body.dir = b.dir; body.replaceChildren(el("p", b.headline), ...b.lines.map((l) => el("p", l, "hint"))); } catch (e) { body.replaceChildren(el("p", errText(e), "hint")); } };
+    pick.addEventListener("change", () => void load()); c.append(pick, body, el("p", tr("plNotSent"), "hint")); await load(); return c;
+  }
+  function whatIfCard(card) {
+    const c = card(tr("plWhatIf"), true), form = el("form", undefined, "row"), result = el("div"); result.setAttribute("role", "status");
+    const type = el("select"); type.setAttribute("aria-label", tr("plType"));
+    for (const v of ["PRICE", "STAFFING", "HOURS", "EQUIPMENT"]) { const o = el("option", tr(`plt_${v}`)); o.value = v; type.append(o); }
+    const field = (key) => { const l = el("label", undefined, "inline"), i = el("input"); i.inputMode = "decimal"; i.dir = "ltr"; l.append(el("span", tr(key)), i); return { l, i }; };
+    const price = field("plPrice"), cap = field("plCapacityDelta"), cost = field("plCostDelta"), capacity = field("plCapacity"), fixed = field("plFixed"), noShow = field("plNoShow");
+    const show = () => { const p = type.value === "PRICE"; price.l.hidden = !p; cap.l.hidden = cost.l.hidden = p; }; type.addEventListener("change", show); show();
+    const go = el("button", tr("plRun")); go.type = "submit"; form.append(type, price.l, cap.l, cost.l, capacity.l, fixed.l, noShow.l, go);
+    form.addEventListener("submit", guard(async (ev) => {
+      ev.preventDefault();
+      const minor = (v) => Math.round(Number(v) * 100);
+      const change = type.value === "PRICE" ? { type: type.value, priceMinor: minor(price.i.value) } : { type: type.value, capacityDeltaUnits: Math.round(Number(cap.i.value)), costDeltaMinor: minor(cost.i.value) };
+      const assumptions = { ...(capacity.i.value ? { capacityUnits: Math.round(Number(capacity.i.value)) } : {}), ...(fixed.i.value ? { fixedCostMinor: minor(fixed.i.value) } : {}), ...(noShow.i.value ? { noShowBps: Math.round(Number(noShow.i.value) * 100) } : {}) };
+      const from = $("#fifrom").value, to = $("#fito").value;
+      const r = await api("POST", `/v1/fi/simulate?from=${from}&to=${to}`, { change, assumptions });
+      const notes = el("div", undefined, "hint"); notes.dir = "ltr"; notes.append(...[...r.assumptions, ...r.limitations].map((t) => el("p", t)));
+      result.replaceChildren(el("p", r.status === "OK" ? `${tr("plMargin")}: ${money(r.baseline.marginMinor)} → ${money(r.scenario.marginMinor)} (${money(r.deltaMarginMinor)})` : `${tr("plMissing")}: ${r.missing.join(", ")}`), notes);
+    }));
+    c.append(form, result); return c;
+  }
   async function sharedFinance() {
     const box = $("#sharedfi"), out = $("#sfout"); if (!box || !can("radiology.finance.view")) return;
     const ar = getLang() === "ar", from = $("#fifrom").value;
@@ -449,6 +476,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     for (const a of s.actions) actions.append(el("p", `${a.ruleId} · ${tr(`sfState_${a.status}`)} · ${a.ownerRole}${a.dueAt ? ` · ${when(a.dueAt)}` : ""}`));
     out.replaceChildren(board, ...found, actions);
     if (x.notChecked.length) out.append(el("p", `${tr("sfNotChecked")}: ${x.notChecked.join(", ")}`, "hint"));
+    out.append(await briefingCard(ar, card), whatIfCard(card));
     enhanceCards();
   }
   // a person's own order and hidden tiles; safety tiles cannot be hidden
