@@ -14,6 +14,13 @@ test("profitability groups charges and refuses an unknown grouping", async () =>
   await assert.rejects(w.app.financeProfitability(admin, { by: "colour" }), /examination, branch or payer/);
 });
 
+test("the cut-over month can be set and removed only while it has not started", async () => {
+  const admin = who.admin(S.orgId);
+  assert.deepEqual(await w.app.setCutover(admin, { startsOn: "2099-01-01" }), { cutover: "2099-01-01" });
+  assert.deepEqual(await w.app.setCutover(admin, { startsOn: null }), { cutover: null });
+  await assert.rejects(w.app.setCutover(admin, { startsOn: "2020-01-01" }), /not started/);
+});
+
 test("the journal is off without a cut-over date; then it follows the ledger, and a refund needs a second person", async () => {
   const admin = who.admin(S.orgId), desk = who.reception(S.orgId);
   const patient = await w.app.registerPatient(desk, { fullName: "Journal Test Person", dob: "1980-01-01", sex: "F" });

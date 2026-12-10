@@ -263,6 +263,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/finance/intelligence", ({ p, query }) => app.financeIntelligence(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
+  add("PUT", "/v1/accounting/cutover", ({ p, body }) => app.setCutover(p, body));
   add("GET", "/v1/accounting/journal", ({ p, query }) => app.accountingJournal(p, { month: query.get("month") ?? undefined }));
   add("POST", "/v1/bookings/:id/refund-requests", ({ p, params, body }) => app.requestRefund(p, params[0]!, body));
   add("GET", "/v1/refund-requests", ({ p }) => app.openRefundRequests(p));

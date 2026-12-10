@@ -1,4 +1,5 @@
 import { checkPrepConfig } from "./prep.ts";
+import { parseThresholds } from "./fi-settings.ts";
 import { effectiveFlags } from "./pacs-integration.ts";
 import { checkProtocolConfig } from "./protocols.ts";
 import { checkReferenceLevels } from "./dose.ts";
@@ -17,7 +18,7 @@ import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThro
 import type { Deps } from "./deps.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -119,6 +120,8 @@ export function setupApi(d: Deps) {
     } else if (key === "walk_in_modalities") {
       // country policy, not an organisation choice (FD-R03): role enforced in setConfig
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of modality ids");
+    } else if (key === "fi_thresholds") {
+      try { parseThresholds(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
     } else if (key === "procedure_code_map") {

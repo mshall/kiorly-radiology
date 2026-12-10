@@ -1,4 +1,5 @@
 // ADR-113 for radiology: the accrual journal derived from the append-only ledger, charges, claims and report releases, and the second person on refunds.
+import { checkCutover } from "./fi-settings.ts";
 import { randomUUID } from "node:crypto";
 import { DomainError } from "@kiorly/radiology-domain";
 import { localDate } from "@kiorly/vertical-framework";
@@ -119,5 +120,19 @@ export function accountingApi(d: Deps) {
     });
   }
 
-  return { requestRefund, approveRefund, openRefundRequests, accountingJournal: journal };
+  /** The first day of a month that has not started; null removes it while it has not started. Reversible until then. */
+  async function setCutover(p: Principal, body: { startsOn?: unknown } | undefined) {
+    requirePermission(p, "radiology.admin");
+    return db.tenant(p.orgId, async (c) => {
+      const tz = (await c.query("select timezone from organizations where id=$1", [p.orgId])).rows[0].timezone as string;
+      let next: string | null;
+      try { next = checkCutover(await accountingCutover(c, p.orgId), body?.startsOn ?? null, localDate(d.now(), tz)); } catch (e) { throw new DomainError("INVALID_INPUT", (e as Error).message); }
+      if (next) await c.query("insert into accounting_cutover(org_id, starts_on, set_by) values($1,$2,$3) on conflict (org_id) do update set starts_on=excluded.starts_on, set_by=excluded.set_by, set_at=now()", [p.orgId, next, p.userId]);
+      else await c.query("delete from accounting_cutover where org_id=$1", [p.orgId]);
+      await audit(c, p.orgId, p.userId, "ACCOUNTING_CUTOVER_SET", "organization", p.orgId, { startsOn: next });
+      return { cutover: next };
+    });
+  }
+
+  return { setCutover, requestRefund, approveRefund, openRefundRequests, accountingJournal: journal };
 }

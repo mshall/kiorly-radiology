@@ -3,6 +3,7 @@
 // partial or not given, never zero. Record ids only: no patient names, no clinical content. Launch-locked flag, OFF.
 // Every amount keeps the currency it was recorded in; days are the organisation's local days; every record of a period is read, inside one
 // snapshot, with no row limit.
+import type { FiThresholds } from "./fi-settings.ts";
 import { randomUUID } from "node:crypto";
 import { fiActionCenter, fiActionStore, fiCommandCenter, fiDetectors, type fiMetrics } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
@@ -160,10 +161,12 @@ export function fiApi(d: Deps) {
     actions: async () => (await store.list(p.orgId)).filter((x) => !branchRef || x.branchRef === branchRef),
   });
 
+  const thresholdsOf = (orgId: string) => db.tenant(orgId, (c) => getConfig<FiThresholds>(c, orgId, "fi_thresholds", {}));
+
   async function fiCommandCenterView(p: Principal, q: Query = {}) {
     await gate(p, "fi.view");
     const scope = await scopeOf(p, q);
-    return fiCommandCenter.buildCommandCenter(adapter(p, scope.branchRef), { orgRef: p.orgId, permissions: fiPermissions(p) }, scope, q.locale === "ar" ? "ar" : "en");
+    return fiCommandCenter.buildCommandCenter(adapter(p, scope.branchRef), { orgRef: p.orgId, permissions: fiPermissions(p) }, scope, q.locale === "ar" ? "ar" : "en", await thresholdsOf(p.orgId));
   }
 
   /** The briefing as it would read, for the person asking. Nothing is sent from here. */
@@ -188,7 +191,7 @@ export function fiApi(d: Deps) {
   /** Runs the rules and files one action per finding (idempotent), then records escalations. */
   async function file(orgId: string, scope: fiMetrics.FiScope) {
     const input = await db.tenant(orgId, (c) => detectorInput(c, scope), SNAPSHOT);
-    const found = fiDetectors.runDetectors({ orgRef: orgId, currency: scope.currency, asOf: scope.to }, input);
+    const found = fiDetectors.runDetectors({ orgRef: orgId, currency: scope.currency, asOf: scope.to }, input, await thresholdsOf(orgId));
     const now = d.now(); let created = 0;
     for (const f of found.findings) if ((await store.detect(orgId, f, { id: randomUUID(), now })).created) created++;
     return { findings: found.findings.length, created, escalated: await store.escalateOverdue(orgId, now), notChecked: found.notChecked };
