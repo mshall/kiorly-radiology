@@ -1,0 +1,24 @@
+/* Shell for plain-HTML apps. Load after the product stylesheet and paper layer. */
+.kx-shell-tools { display: flex; gap: .35rem; justify-content: flex-end; flex-wrap: wrap; }
+.side .kx-shell-tools button, .side .kx-shell-tools button:hover:not(:disabled) { inline-size: 40px; min-block-size: 40px; flex: none; padding: 0; justify-content: center; background: transparent; color: var(--muted); }
+.side .kx-shell-tools button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.side .kx-shell-tools .kx-rail-toggle { display: none; }
+@media (min-width: 961px) {
+  .side .kx-shell-tools .kx-rail-toggle { display: inline-flex; }
+  [dir="rtl"] .kx-rail-toggle svg { transform: scaleX(-1); }
+  .shell[data-kx-rail="collapsed"] { --nav-w: 4.25rem; }
+  .shell[data-kx-rail="collapsed"] .side { padding-inline: .625rem; overflow-x: hidden; }
+  .shell[data-kx-rail="collapsed"] .kx-shell-tools { flex-direction: column; align-items: center; }
+  .shell[data-kx-rail="collapsed"] .side [data-tab], .shell[data-kx-rail="collapsed"] .side a { justify-content: center; gap: 0; padding-inline: 0; }
+  /* Labels stay in the accessibility tree; only the pixels go. */
+  .shell[data-kx-rail="collapsed"] .side :is([data-tab], a) > span, .shell[data-kx-rail="collapsed"] .side .grp { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.kx-palette { inline-size: min(36rem, calc(100vw - 2rem)); max-block-size: min(70vh, 34rem); margin: 12vh auto auto; padding: 0; border: 1px solid var(--line); border-radius: 18px; background: var(--surface); color: var(--text); box-shadow: 0 30px 60px -30px rgba(0,0,0,.55); overflow: hidden; }
+.kx-palette[open] { display: flex; flex-direction: column; }
+.kx-palette::backdrop { background: rgba(10, 10, 14, .5); }
+.kx-palette input { inline-size: 100%; border: 0; border-block-end: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; padding: 1rem 1.25rem; font: inherit; font-size: 1rem; outline-offset: -3px; }
+.kx-palette ul { list-style: none; margin: 0; padding: .4rem; overflow-y: auto; }
+.kx-palette li { display: flex; align-items: center; min-block-size: 44px; padding: .4rem .85rem; border-radius: 10px; cursor: pointer; }
+.kx-palette li[aria-selected="true"] { background: var(--accent-soft); color: var(--accent-text); }
+.kx-palette p { margin: 0; padding: 1rem 1.25rem; color: var(--muted); }
+:root[data-density="compact"] :is(td, th) { padding-block: .35rem !important; }
