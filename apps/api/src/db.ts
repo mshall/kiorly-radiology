@@ -14,7 +14,7 @@ export type Tx = pg.PoolClient;
  */
 export class Db {
   readonly pool: pg.Pool;
-  constructor(url: string) { this.pool = new pg.Pool({ connectionString: url, max: 10 }); this.pool.on("error", () => undefined); /* idle client lost (e.g. database restart): the pool replaces it */ }
+  constructor(url: string) { this.pool = new pg.Pool({ connectionString: url, max: 10 }); this.pool.on("error", () => undefined); this.pool.on("connect", (c) => c.on("error", () => undefined)); /* a connection killed while checked out: the query rejects, the process stays up */ /* idle client lost (e.g. database restart): the pool replaces it */ }
 
   async migrate(dir = join(import.meta.dirname, "..", "migrations")): Promise<void> {
     await this.pool.query("create table if not exists schema_migrations(name text primary key, applied_at timestamptz default now())");

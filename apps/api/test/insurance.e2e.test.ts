@@ -40,6 +40,32 @@ test("MOCK flow: eligibility, pre-authorisation, claim checked, submitted once, 
   const ev = (await w.db.system((c) => c.query("select count(*)::int n from outbox where org_id=$1 and event->>'name'='InsuranceClaimStateChanged'", [S.orgId]))).rows[0].n; assert.ok(ev >= 6);
 });
 
+// V4.3 section 35: a settlement that dies part way (audit write fails, or the connection is killed under it) leaves nothing behind
+test("settlement survives an audit failure and process termination: nothing is recorded, then it settles once", async () => {
+  const made = await w.app.createClaim(rec(), { patientKey: S.patientKey, payerRef: "mockco", planRef: "gold", memberRef: "M-35123", idempotencyKey: "claim-s35-0001", items: [{ serviceRef: S.ctService, quantity: 1, amountMinor: 90000 }] });
+  const id = made.claim.claimId;
+  await w.app.claimAction(rec(), id, "submit");
+  const approved = (await w.app.claimAction(rec(), id, "adjudicate")).claim;
+  const remit = () => w.app.claimAction(rec(), id, "remit", { paidMinor: approved.approvedMinor, remittanceRef: "RM-35" });
+  const stored = async () => (await w.db.system(async (c) => (await c.query("select status, data from insurance_claims where org_id=$1 and id=$2", [S.orgId, id])).rows[0]))!;
+  const drop = () => w.db.system(async (c) => { await c.query("drop trigger if exists s35_break on audit_log"); await c.query("drop function if exists s35_break()"); });
+  try {
+    for (const statement of ["raise exception 'audit store down'", "perform pg_terminate_backend(pg_backend_pid())"]) {
+      await drop();
+      await w.db.system(async (c) => {
+        await c.query(`create function s35_break() returns trigger language plpgsql security definer as $$ begin if new.action = 'CLAIM_REMIT' then ${statement}; end if; return new; end $$`);
+        await c.query("create trigger s35_break before insert on audit_log for each row execute function s35_break()");
+      });
+      await assert.rejects(remit());
+      const after = await stored();
+      assert.equal(after.status, "APPROVED");
+      assert.equal((after.data as { paidMinor?: number }).paidMinor ?? 0, 0);
+    }
+  } finally { await drop(); }
+  assert.equal((await remit()).claim.status, "PAID");
+  assert.equal((await stored()).status, "PAID");
+});
+
 test("MANUAL payer: rejection needs a code, a corrected claim is linked; denials are summarised; finance sees claims; switched off = FEATURE_DISABLED", async () => {
   await w.app.upsertPayer(adm(), { payerRef: "manualco", name: "Manual Insurer (synthetic)", mode: "MANUAL", currency: "EGP", plans: [plan] });
   await rejectsCode(w.app.checkEligibility(rec(), { patientKey: S.patientKey, payerRef: "manualco", planRef: "gold" }), "INSURANCE_MANUAL_ANSWER_REQUIRED");
