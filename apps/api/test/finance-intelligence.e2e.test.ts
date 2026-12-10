@@ -64,7 +64,7 @@ test("finance needs the finance permission, bad dates are refused, and another o
 
 test("the command center counts what is waiting, in the person's departments only, without money or names", async () => {
   const all = await w.app.commandCenter(who.admin(S.orgId));
-  assert.deepEqual(all.tiles.map((t) => t.value >= 0), [true, true, true, true, true]);
+  assert.deepEqual(all.tiles.map((t) => [t.id, t.value >= 0]), ["studiesOnHold", "identityOrSafetyHold", "transferFailed", "criticalUnacknowledged", "equipmentOutOfService", "referralsToBook", "examsToday", "awaitingScreening", "awaitingReport", "archiveTestFailed"].map((id) => [id, true]));
   assert.ok(Object.values(all.examsByState).reduce((a: number, b) => a + Number(b), 0) >= 1);
   const none = await w.app.commandCenter(who.tech(S.orgId, { departmentIds: ["elsewhere"] }));
   assert.deepEqual(none.examsByState, {});

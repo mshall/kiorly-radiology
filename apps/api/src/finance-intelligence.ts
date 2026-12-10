@@ -132,6 +132,11 @@ export function financeIntelligenceApi(d: Deps) {
         { id: "transferFailed", value: n("TRANSFER_FAILED") },
         { id: "criticalUnacknowledged", value: await one("select count(*)::int n from critical_findings f join reports r on r.id=f.report_id join exams e on e.id=r.exam_id where not f.acknowledged and ($1::text[] is null or e.department_id = any($1))", [dep]) },
         { id: "equipmentOutOfService", value: await one("select count(*)::int n from equipment where status in ('OUT_OF_SERVICE','CALIBRATION_LAPSED')") },
+        { id: "referralsToBook", value: await one("select count(*)::int n from referral_intake i where i.status='RECEIVED' and (i.valid_until is null or i.valid_until > $1::timestamptz) and not exists (select 1 from referral_intake_links l where l.org_id=i.org_id and l.source=i.source and l.referral_id=i.referral_id)", [d.now()]) },
+        { id: "examsToday", value: await one("select count(*)::int n from bookings where state not in ('CANCELLED','REJECTED','RESCHEDULED') and (starts_at at time zone 'Africa/Cairo')::date = ($1::timestamptz at time zone 'Africa/Cairo')::date and ($2::text[] is null or department_id = any($2))", [d.now(), dep]) },
+        { id: "awaitingScreening", value: n("AWAITING_SCREENING") },
+        { id: "awaitingReport", value: await one("select count(*)::int n from exams e where e.state='QC_PASSED' and not exists (select 1 from reports r join report_versions v on v.report_id=r.id where r.exam_id=e.id and v.state in ('SIGNED','RELEASED')) and ($1::text[] is null or e.department_id = any($1))", [dep]) },
+        { id: "archiveTestFailed", value: await one("select count(*)::int n from pacs_connections where enabled and last_test->>'ok' = 'false'") },
       ];
       return { generatedAt: d.now(), examsByState: Object.fromEntries(states.map((x) => [x.state, x.n])), tiles };
     });

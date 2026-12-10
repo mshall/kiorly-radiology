@@ -439,7 +439,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   async function commandCenter() {
     const box = $("#cctiles"); if (!box || !can("radiology.view")) return;
     let x; try { x = await api("GET", "/v1/command-center"); } catch { box.replaceChildren(); return; }
-    box.replaceChildren(...x.tiles.map((t) => { const card = el("article", undefined, t.value ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
+    box.replaceChildren(...x.tiles.map((t) => { const card = el("article", undefined, t.value && t.id !== "examsToday" ? "kpi alert" : "kpi"); card.append(el("span", tr("cc_" + t.id)), el("b", String(t.value))); return card; }));
   }
   $("#firun").addEventListener("click", guard(async () => { await intelligence(); await sharedFinance(); }));
 
