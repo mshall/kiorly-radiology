@@ -447,6 +447,33 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     }));
     c.append(form, result); return c;
   }
+  // booked revenue less what was used, and less reading fee and equipment cost where the centre set its rates; a dash means not recorded
+  function profitCard(card) {
+    const c = card(tr("plProfit"), true), pick = el("select"), body = el("div"); pick.setAttribute("aria-label", tr("plBy"));
+    for (const v of ["examination", "branch", "payer"]) { const o = el("option", tr(`plby_${v}`)); o.value = v; pick.append(o); }
+    const amount = (v) => (v === null ? "—" : money(v));
+    const load = async () => {
+      try {
+        const x = await api("GET", `/v1/finance/profitability?by=${pick.value}&from=${$("#fifrom").value}&to=${$("#fito").value}`);
+        body.replaceChildren(...x.rows.slice(0, 20).map((r) => el("p", `${r.name}: ${money(r.revenueMinor)} · ${tr("plConsumables")} ${amount(r.consumableCostMinor)} · ${tr("plReading")} ${amount(r.readingFeeMinor)} · ${tr("plEquipment")} ${amount(r.equipmentCostMinor)} · ${tr("plContribution")} ${amount(r.contributionMinor)}`, "hint")));
+      } catch (e) { body.replaceChildren(el("p", errText(e), "hint")); }
+    };
+    pick.addEventListener("change", () => void load()); c.append(pick, body); void load();
+    if (can("radiology.admin")) c.append(costRates(() => load()));
+    return c;
+  }
+  // one rate per performed examination for every modality; per-modality rates are set through the configuration API
+  function costRates(done) {
+    const form = el("form", undefined, "row"), field = (key) => { const l = el("label", undefined, "inline"), i = el("input"); i.inputMode = "decimal"; i.dir = "ltr"; l.append(el("span", tr(key)), i); return { l, i }; };
+    const reading = field("plReadingRate"), machine = field("plEquipmentRate"), go = el("button", tr("plSaveRates")); go.type = "submit"; form.append(reading.l, machine.l, go);
+    form.addEventListener("submit", guard(async (ev) => {
+      ev.preventDefault();
+      const table = (v) => (v.trim() === "" ? undefined : { default: Math.round(Number(v) * 100) });
+      await api("PUT", "/v1/config/cost_inputs", { value: { readingFeeMinor: table(reading.i.value), equipmentCostMinor: table(machine.i.value) }, reason: "cost rates entered on the finance screen" });
+      await done();
+    }));
+    return form;
+  }
   async function sharedFinance() {
     const box = $("#sharedfi"), out = $("#sfout"); if (!box || !can("radiology.finance.view")) return;
     const ar = getLang() === "ar", from = $("#fifrom").value;
@@ -476,7 +503,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     for (const a of s.actions) actions.append(el("p", `${a.ruleId} · ${tr(`sfState_${a.status}`)} · ${a.ownerRole}${a.dueAt ? ` · ${when(a.dueAt)}` : ""}`));
     out.replaceChildren(board, ...found, actions);
     if (x.notChecked.length) out.append(el("p", `${tr("sfNotChecked")}: ${x.notChecked.join(", ")}`, "hint"));
-    out.append(await briefingCard(ar, card), whatIfCard(card));
+    out.append(await briefingCard(ar, card), whatIfCard(card), profitCard(card));
     enhanceCards();
   }
   // a person's own order and hidden tiles; safety tiles cannot be hidden

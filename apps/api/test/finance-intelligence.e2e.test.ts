@@ -82,3 +82,13 @@ test("a saved command center layout cannot hide a safety tile and belongs to one
   await w.app.saveCommandCenterLayout(admin, {});
   assert.equal((await w.app.commandCenter(admin)).tiles[0]!.id, "studiesOnHold");
 });
+
+test("profitability adds the reading fee and equipment cost only at rates the centre set", async () => {
+  const admin = who.admin(S.orgId);
+  const rows = async () => (await w.app.financeProfitability(admin, { ...Q, by: "branch" })).rows;
+  for (const r of await rows()) assert.deepEqual([r.readingFeeMinor, r.equipmentCostMinor, r.contributionMinor], [null, null, null]);
+  await w.app.setConfig(admin, "cost_inputs", { readingFeeMinor: { default: 500 }, equipmentCostMinor: { default: 700 } }, "rates agreed with the owner");
+  const priced = await rows();
+  assert.ok(priced.length);
+  for (const r of priced) assert.deepEqual([r.readingFeeMinor, r.equipmentCostMinor], [500 * r.examinations, 700 * r.examinations]);
+});

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { buildSite, createWorld, who } from "./helpers.ts";
 import type { Site, World } from "./helpers.ts";
+import { rateFor } from "../src/cost-inputs.ts";
 
 let w: World, S: Site;
 before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false }); });
@@ -46,4 +47,13 @@ test("the journal is off without a cut-over date; then it follows the ledger, an
   await w.app.refund(admin, booking, 50000, "journal-refund");
   const after_ = await w.app.accountingJournal(admin, { month }) as { netDebitByAccountMinor: Record<string, Record<string, number>>; exceptions: unknown[] };
   assert.deepEqual([after_.netDebitByAccountMinor.EGP!.CASH, after_.exceptions.length], [0, 0]);
+});
+
+test("the centre's own cost rates are validated, and without them the cost stays unknown", async () => {
+  const admin = who.admin(S.orgId);
+  await assert.rejects(w.app.setConfig(admin, "cost_inputs", { readingFeeMinor: { default: -1 } }, "test"), /zero or more/);
+  await assert.rejects(w.app.setConfig(admin, "cost_inputs", { salaries: {} }, "test"), /unknown cost input/);
+  await w.app.setConfig(admin, "cost_inputs", { readingFeeMinor: { default: 5000 }, equipmentCostMinor: { CT: 20000 } }, "test");
+  assert.equal(rateFor({ default: 5000, CT: 9 }, "CT"), 9);
+  assert.equal(rateFor({ CT: 20000 }, "MR"), null);
 });

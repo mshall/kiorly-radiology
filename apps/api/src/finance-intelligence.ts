@@ -1,6 +1,7 @@
 // Financial Intelligence and Command Center read models (V4.2). Read only, computed on request from the ledger and the operational tables.
 // Every metric says its formula, basis, currency, period, source, freshness, whether it is ACTUAL / ESTIMATED / UNKNOWN, how much of the input is known,
 // and where to drill down. A missing input makes the value unknown (null), never zero. Money is in integer minor units. No patient names.
+import { rateFor, type CostInputs } from "./cost-inputs.ts";
 import { applyLayout, toLayout } from "./layout.ts";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -120,17 +121,24 @@ export function financeIntelligenceApi(d: Deps) {
     if (by !== "examination" && by !== "branch" && by !== "payer") throw new DomainError("INVALID_INPUT", "by is examination, branch or payer");
     return db.tenant(p.orgId, async (c) => {
       const s = await sources(c, p.orgId, r);
-      const charges = (await c.query(`select x.exam_id, x.code, x.description, x.payer, x.amount_minor, b.branch_id, br.name branch_name from charge_items x
+      const charges = (await c.query(`select x.exam_id, x.code, x.description, x.payer, x.amount_minor, b.branch_id, br.name branch_name, e.modality from charge_items x left join exams e on e.id=x.exam_id
           join bookings b on b.id=x.booking_id left join branches br on br.id=b.branch_id where x.status<>'VOIDED' and x.created_at between $1 and $2 limit ${MAX_ROWS + 1}`, [r.a, r.b])).rows as Row[];
-      const rows = new Map<string, { key: string; name: string; examinations: number; revenueMinor: number; knownCostMinor: number; unpriced: number }>();
+      const rows = new Map<string, { key: string; name: string; examinations: number; revenueMinor: number; knownCostMinor: number; unpriced: number; fee: number | null; equipment: number | null }>();
+      const rates = await getConfig<CostInputs>(c, p.orgId, "cost_inputs", {}), counted = new Set<string>();
       for (const x of charges) {
         const [key, name] = by === "examination" ? [x.code, x.description] : by === "branch" ? [x.branch_id, x.branch_name ?? x.branch_id] : [x.payer, x.payer];
-        const row = rows.get(key) ?? rows.set(key, { key, name, examinations: 0, revenueMinor: 0, knownCostMinor: 0, unpriced: 0 }).get(key)!;
+        const row = rows.get(key) ?? rows.set(key, { key, name, examinations: 0, revenueMinor: 0, knownCostMinor: 0, unpriced: 0, fee: 0, equipment: 0 }).get(key)!;
+        // an examination with several charge lines is costed once
+        if (!counted.has(String(x.exam_id))) {
+          counted.add(String(x.exam_id));
+          const fee = rateFor(rates.readingFeeMinor, x.modality as string | null), machine = rateFor(rates.equipmentCostMinor, x.modality as string | null);
+          row.fee = fee === null || row.fee === null ? null : row.fee + fee; row.equipment = machine === null || row.equipment === null ? null : row.equipment + machine;
+        }
         row.examinations += 1; row.revenueMinor += Number(x.amount_minor);
         for (const u of s.used.filter((m) => m.exam_id === x.exam_id)) if (u.amount_minor === null) row.unpriced += 1; else row.knownCostMinor += u.amount_minor;
       }
-      return { by, from: r.from, to: r.to, currency: CURRENCY, basis: "charges not voided, less consumables recorded against the examination", truncated: charges.length > MAX_ROWS,
-        rows: [...rows.values()].map(({ knownCostMinor, unpriced, ...x }) => { const known = s.tracksStock && !unpriced; return { ...x, consumableCostMinor: known ? knownCostMinor : null, marginMinor: known ? x.revenueMinor - knownCostMinor : null }; }).sort((a, b) => b.revenueMinor - a.revenueMinor) };
+      return { by, from: r.from, to: r.to, currency: CURRENCY, basis: "charges not voided, less consumables recorded against the examination; reading fee and equipment cost only at the centre's own rates", truncated: charges.length > MAX_ROWS,
+        rows: [...rows.values()].map(({ knownCostMinor, unpriced, fee, equipment, ...x }) => { const known = s.tracksStock && !unpriced, marginMinor = known ? x.revenueMinor - knownCostMinor : null; return { ...x, consumableCostMinor: known ? knownCostMinor : null, marginMinor, readingFeeMinor: fee, equipmentCostMinor: equipment, contributionMinor: marginMinor === null || fee === null || equipment === null ? null : marginMinor - fee - equipment }; }).sort((a, b) => b.revenueMinor - a.revenueMinor) };
     });
   }
   async function financeDrilldown(p: Principal, id: string, q: { from?: string; to?: string } = {}) {
