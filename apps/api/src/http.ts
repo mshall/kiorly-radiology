@@ -262,8 +262,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
   // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
-  add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined }));
-  add("POST", "/v1/fi/refresh", ({ p, query }) => app.fiRefresh(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
+  add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined, currency: query.get("currency") ?? undefined }));
+  add("POST", "/v1/fi/refresh", ({ p, query }) => app.fiRefresh(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, currency: query.get("currency") ?? undefined }));
   add("GET", "/v1/fi/actions", ({ p }) => app.fiActions(p));
   add("GET", "/v1/fi/actions/:id/events", ({ p, params }) => app.fiActionEvents(p, params[0]!));
   add("POST", "/v1/fi/actions/:id/commands", ({ p, params, body }) => app.fiActionCommand(p, params[0]!, body as never));
