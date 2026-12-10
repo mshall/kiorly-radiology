@@ -99,7 +99,9 @@ export function fiApi(d: Deps) {
       const unrecorded = Number((await rows(`select count(*)::int n from exams e where e.state = any($4) and e.created_at >= $1 and e.created_at < $2 and ($3::text is null or e.branch_id=$3)
         and not exists (select 1 from stock_movements m where m.org_id=$5 and m.kind='CONSUME' and m.procedure_ref=e.id)`, [a, b, br, PERFORMED, s.orgRef]))[0]!.n);
       const lines = used.length + unrecorded;
-      coverage.DIRECT_COST = lines === known ? full : { status: "partial", asOf, knownBps: lines ? Math.floor((known / lines) * 10_000) : 0 };
+      // radiologist compensation and equipment cost are not recorded here, so direct cost is never complete once examinations were performed
+      const performed = Number((await rows("select count(*)::int n from exams e where e.state = any($4) and e.created_at >= $1 and e.created_at < $2 and ($3::text is null or e.branch_id=$3)", [a, b, br, PERFORMED]))[0]!.n);
+      coverage.DIRECT_COST = lines === known ? (performed ? { status: "partial", asOf } : full) : { status: "partial", asOf, knownBps: lines ? Math.floor((known / lines) * 10_000) : 0 };
     }
 
     // open items are a snapshot of now: they cannot be restated for a past date
@@ -193,12 +195,26 @@ export function fiApi(d: Deps) {
     return { events: await store.events(p.orgId, id) };
   }
 
+  /** Evidence and measurement sources must be records of this organisation: a typed identifier alone proves nothing. */
+  async function assertSources(orgId: string, refs: unknown) {
+    const tables: Record<string, [string, string]> = { booking: ["bookings", "id"], charge_item: ["charge_items", "id"], exam: ["exams", "id"], equipment: ["equipment", "id"], insurance_claim: ["insurance_claims", "id"], ledger_entry: ["ledger_entries", "id::text"], stock_movement: ["stock_movements", "seq::text"] };
+    if (!Array.isArray(refs)) return;
+    await db.tenant(orgId, async (c) => {
+      for (const r of refs as { sourceType?: unknown; sourceId?: unknown }[]) {
+        const t = typeof r?.sourceType === "string" && Object.prototype.hasOwnProperty.call(tables, r.sourceType) ? tables[r.sourceType] : undefined;
+        if (!t || !(await c.query(`select 1 from ${t[0]} where org_id=$1 and ${t[1]}=$2`, [orgId, String(r.sourceId)])).rows.length) throw new DomainError("EVIDENCE_NOT_FOUND", "a source must be a record of this organisation");
+      }
+    });
+  }
+
   async function fiActionCommand(p: Principal, id: string, body: { command?: fiActionCenter.Command; expectedVersion?: unknown }) {
     await gate(p, "fi.view");
     const command = body?.command, version = body?.expectedVersion;
     if (!command || typeof command.type !== "string" || !Number.isInteger(version)) throw new DomainError("INVALID_INPUT", "command and expectedVersion are required");
     if (command.type === "assign" && command.assigneeId !== p.userId
       && !(await db.tenant(p.orgId, (c) => c.query("select 1 from staff_links where org_id=$1 and id=$2 and status='ACTIVE'", [p.orgId, command.assigneeId]))).rows.length) throw new DomainError("INVALID_INPUT", "assignee is not active staff of this organisation");
+    if (command.type === "complete") await assertSources(p.orgId, command.evidence);
+    if (command.type === "measure") await assertSources(p.orgId, command.measurement?.sources);
     try {
       // the engine checks the permission each command needs, maker-checker, the legal step and the version
       return await store.run(p.orgId, id, command, { id: p.userId, orgRef: p.orgId, permissions: fiPermissions(p) }, d.now(), version as number);

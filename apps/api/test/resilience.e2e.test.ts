@@ -107,7 +107,7 @@ test("PACS outage, retry, duplicates, corruption and patient mismatch", async ()
   const dup = await w.app.ingestStudy(tech, ex.examId, study); assert.equal(dup.results[0]!.duplicate, true); // duplicate image: safe, no second state change
   assert.equal(await w.db.system(async (c) => (await c.query("select count(*)::int n from outbox where idempotency_key=$1", [`ImagingStudyReceived:${ex.examId}`])).rows[0].n), 1);
   // patient mismatch on a second exam: study belongs to someone else
-  const s2 = await w.app.registerPatient(r, { fullName: "Other Synthetic", dob: "1970-02-02", phone: "01099990000" });
+  const s2 = await w.app.registerPatient(r, { fullName: "Other Synthetic", sex: "F" as const, dob: "1970-02-02", phone: "01099990000" });
   const bk2 = await w.app.createBooking(r, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("11") });
   await w.app.bookingEvent(r, bk2.bookingId, "confirm", "c2"); await w.app.bookingEvent(r, bk2.bookingId, "check_in", "ci2");
   const ex2 = await w.app.createExam(r, bk2.bookingId);
@@ -231,13 +231,13 @@ test("database failure: a failed transaction leaves no partial state; killed con
   const killer = new pg.Client({ connectionString: process.env.RM_TEST_ADMIN_URL ?? "postgres://postgres:postgres@localhost:5433/postgres" }); await killer.connect();
   await killer.query("select pg_terminate_backend(pid) from pg_stat_activity where datname=$1 and pid <> pg_backend_pid()", [dbName]); await killer.end();
   await new Promise((r) => setTimeout(r, 100));
-  const again = await w.app.registerPatient(who.reception(s.orgId), { fullName: "After Outage", dob: "2001-01-01", phone: "01055550000" }).catch(async () => w.app.registerPatient(who.reception(s.orgId), { fullName: "After Outage", dob: "2001-01-01", phone: "01055550001" }));
+  const again = await w.app.registerPatient(who.reception(s.orgId), { fullName: "After Outage", sex: "F" as const, dob: "2001-01-01", phone: "01055550000" }).catch(async () => w.app.registerPatient(who.reception(s.orgId), { fullName: "After Outage", dob: "2001-01-01", phone: "01055550001" }));
   assert.ok(again.patientKey);
 });
 
 test("duplicate patient detection requires an explicit, audited override", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "dup" });
-  const r = who.reception(s.orgId); const base = { fullName: "Dup One", dob: "1999-09-09", phone: "0100 111 2222" };
+  const r = who.reception(s.orgId); const base = { fullName: "Dup One", dob: "1999-09-09", sex: "F" as const, phone: "0100 111 2222" };
   const first = await w.app.registerPatient(r, base);
   const e = await rejectsCode(w.app.registerPatient(r, { ...base, fullName: "Dup One Again", phone: "01001112222" }), "DUPLICATE_SUSPECTED");
   assert.deepEqual(e.candidates, [first.patientKey]);

@@ -182,7 +182,7 @@ Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
   ptLookup: "Look up", ptRegister: "Register new patient", ptMatches: "Possible existing patients", ptNone: "No existing patient matches.", ptUse: "Use this patient",
-  ptNeed: "Name, date of birth and phone are needed to register.", ptRegistered: "Patient registered", ptFilled: "Details filled from the passport. Review them, then register.",
+  ptNeed: "Name, date of birth, sex and phone are needed to register.", ptRegistered: "Patient registered", ptFilled: "Details filled from the passport. Review them, then register.",
   ppTitle: "Kiorex Passport", ppHint: "Ask the patient to show their Kiorex Passport code. The patient approves on their own phone; you only receive what they allow.",
   ppToken: "Code text", ppRead: "Read code", ppCamera: "Scan with camera", ppWaiting: "Waiting for the patient to approve on their phone...", ppGranted: "Shared by the patient", ppNotGranted: "Not shared",
   ppLink: "Link this patient", ppFill: "Fill the form from the passport", ppLinked: "Linked to this Kiorex patient", ppLinkedDone: "Patient linked", ppNever: "Matching never links or merges by itself: you choose.",
@@ -198,13 +198,13 @@ Object.assign(T.en, {
   e_PASSPORT_UNREACHABLE: "Kiorex could not be reached. Register the patient manually or try again.", e_PASSPORT_NOT_CONNECTED: "This centre is not connected to Kiorex yet.", e_PASSPORT_REFUSED: "Kiorex refused this request.",
   e_PASSPORT_REF_ALREADY_LINKED: "This Kiorex patient is already linked to a patient here. Open that record.", e_PATIENT_LINKED_TO_OTHER_PASSPORT: "This patient is already linked to a different Kiorex patient.",
   e_PATIENT_ALREADY_EXISTS: "A matching patient is already registered. Link that patient instead.", e_DUPLICATE_SUSPECTED: "A patient with the same date of birth and phone exists. Check the list above.", e_PATIENT_MATCH_CONFIRMATION_REQUIRED: "A patient with this phone, name and date of birth already exists. Check their identity document, then confirm below.", ptSamePerson: "Same person", ptSameTitle: "Use the existing record?", ptSameBody: "Confirm only after checking the identity document. Twins and family members can share a phone, a name and a date of birth.", ptReused: "Existing record used",
-  e_NATIONAL_ID_INVALID: "This is not a valid Egyptian National ID.", e_FORBIDDEN: "You do not have permission for this.", e_UNAUTHENTICATED: "Enter a valid access token first.", e_DOB_INVALID: "Enter a valid date of birth.",
+  e_NATIONAL_ID_INVALID: "This is not a valid Egyptian National ID.", e_FORBIDDEN: "You do not have permission for this.", e_UNAUTHENTICATED: "Enter a valid access token first.", e_DOB_INVALID: "Enter a valid date of birth.", e_PATIENT_INCOMPLETE: "Name, date of birth and sex are needed to register this patient.",
 });
 Object.assign(T.ar, {
   patients: "المرضى", ptTitle: "البحث عن مريض أو تسجيله", ptHint: "ابحث أولًا: الهاتف المشترك وحده لا يعني نفس الشخص. لا يتم أي دمج أو ربط تلقائيًا.",
   ptName: "الاسم الكامل", ptDob: "تاريخ الميلاد", ptSex: "النوع", ptSexNone: "غير محدد", ptF: "أنثى", ptM: "ذكر", ptPhone: "الهاتف", ptNid: "الرقم القومي",
   ptLookup: "بحث", ptRegister: "تسجيل مريض جديد", ptMatches: "مرضى محتملون موجودون", ptNone: "لا يوجد مريض مطابق.", ptUse: "استخدم هذا المريض",
-  ptNeed: "الاسم وتاريخ الميلاد والهاتف مطلوبة للتسجيل.", ptRegistered: "تم تسجيل المريض", ptFilled: "تمت تعبئة البيانات من الجواز. راجعها ثم سجّل.",
+  ptNeed: "الاسم وتاريخ الميلاد والنوع والهاتف مطلوبة للتسجيل.", ptRegistered: "تم تسجيل المريض", ptFilled: "تمت تعبئة البيانات من الجواز. راجعها ثم سجّل.",
   ppTitle: "جواز كيوريكس", ppHint: "اطلب من المريض إظهار رمز جواز كيوريكس. يوافق المريض من هاتفه ولا تصلك إلا البيانات التي يسمح بها.",
   ppToken: "نص الرمز", ppRead: "قراءة الرمز", ppCamera: "مسح بالكاميرا", ppWaiting: "في انتظار موافقة المريض على هاتفه...", ppGranted: "ما شاركه المريض", ppNotGranted: "غير مشارَك",
   ppLink: "ربط هذا المريض", ppFill: "تعبئة النموذج من الجواز", ppLinked: "مرتبط بهذا المريض في كيوريكس", ppLinkedDone: "تم ربط المريض", ppNever: "المطابقة لا تربط ولا تدمج تلقائيًا: القرار لك.",
@@ -220,7 +220,7 @@ Object.assign(T.ar, {
   e_PASSPORT_UNREACHABLE: "تعذّر الاتصال بكيوريكس. سجّل المريض يدويًا أو حاول مجددًا.", e_PASSPORT_NOT_CONNECTED: "هذا المركز غير متصل بكيوريكس بعد.", e_PASSPORT_REFUSED: "رفضت كيوريكس هذا الطلب.",
   e_PASSPORT_REF_ALREADY_LINKED: "هذا المريض مرتبط بالفعل بمريض هنا. افتح ذلك السجل.", e_PATIENT_LINKED_TO_OTHER_PASSPORT: "هذا المريض مرتبط بالفعل بمريض آخر في كيوريكس.",
   e_PATIENT_ALREADY_EXISTS: "يوجد مريض مطابق مسجل بالفعل. اربط ذلك المريض بدلًا من إنشاء سجل جديد.", e_DUPLICATE_SUSPECTED: "يوجد مريض بنفس تاريخ الميلاد والهاتف. راجع القائمة أعلاه.", e_PATIENT_MATCH_CONFIRMATION_REQUIRED: "يوجد مريض بنفس الهاتف والاسم وتاريخ الميلاد. تحقّق من إثبات الهوية ثم أكّد أدناه.", ptSamePerson: "نفس الشخص", ptSameTitle: "استخدام السجل الموجود؟", ptSameBody: "أكّد فقط بعد مراجعة إثبات الهوية. قد يتشارك التوائم وأفراد الأسرة الهاتف والاسم وتاريخ الميلاد.", ptReused: "تم استخدام السجل الموجود",
-  e_NATIONAL_ID_INVALID: "الرقم القومي غير صالح.", e_FORBIDDEN: "ليس لديك صلاحية لهذا الإجراء.", e_UNAUTHENTICATED: "أدخل رمز دخول صالحًا أولًا.", e_DOB_INVALID: "أدخل تاريخ ميلاد صحيحًا.",
+  e_NATIONAL_ID_INVALID: "الرقم القومي غير صالح.", e_FORBIDDEN: "ليس لديك صلاحية لهذا الإجراء.", e_UNAUTHENTICATED: "أدخل رمز دخول صالحًا أولًا.", e_DOB_INVALID: "أدخل تاريخ ميلاد صحيحًا.", e_PATIENT_INCOMPLETE: "الاسم وتاريخ الميلاد والنوع مطلوبة لتسجيل هذا المريض.",
 });
 Object.assign(T.en, {
   integrations: "Integrations", ixPacsTitle: "PACS (DICOMweb)", ixPacsHint: "Connect this centre's image archive. Passwords and keys are never typed here. Store them once as secrets below and refer to them by name, for example secret://pacs-password.",
@@ -1226,7 +1226,7 @@ ptForm.addEventListener("submit", async (e) => {
 });
 $("#ptregister").addEventListener("click", async () => {
   const v = ptValues(); ptStatus.textContent = "";
-  if (!v.fullName || !v.dob || !v.phone) { ptStatus.textContent = tr("ptNeed"); return; }
+  if (!v.fullName || !v.dob || !v.phone || (!v.sex && !v.nationalId)) { ptStatus.textContent = tr("ptNeed"); return; }
   const draft = clean({ fullName: v.fullName, dob: v.dob, phone: v.phone, sex: v.sex, nationalId: v.nationalId });
   try {
     const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorexPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);

@@ -17,7 +17,7 @@ before(async () => {
   A = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "isoa" });
   B = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "isob" });
   f = await fullFlow(w, A, { hh: "09" }); await w.app.releaseReport(f.rad, f.reportId);
-  await w.app.registerPatient(who.reception(A.orgId), { fullName: "ZZLEAKMARKER Alpha", dob: "1985-05-05", phone: "01099990000" });
+  await w.app.registerPatient(who.reception(A.orgId), { fullName: "ZZLEAKMARKER Alpha", sex: "F" as const, dob: "1985-05-05", phone: "01099990000" });
 });
 after(async () => { await new Promise((r) => srv.close(r)); await w.close(); });
 

@@ -63,6 +63,9 @@ test("one action per finding even in parallel, then investigate to assign with m
   await rejectsCode(run(maker, { type: "assign", assigneeId: "somebody-else" }), "INVALID_INPUT");
   a = await run(maker, { type: "assign", assigneeId: maker.userId });
   assert.equal((await w.app.fiActionEvents(maker, a.id)).events.length, 6);
+  a = await run(maker, { type: "start" });
+  await rejectsCode(run(maker, { type: "complete", evidence: [{ sourceType: "exam", sourceId: "typed-by-hand" }] }), "EVIDENCE_NOT_FOUND");
+  a = await run(maker, { type: "complete", evidence: a.evidence.filter((e: any) => e.sourceType === "exam") });
   await assert.rejects(w.db.system((c) => c.query("update fi_action_event set actor_id='x'")), /append-only/);
   assert.equal((await w.app.fiDailyTick()).organisations, 2);
   assert.equal((await w.app.fiActions(maker)).items.length, items.length);

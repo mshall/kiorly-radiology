@@ -13,7 +13,7 @@ const signed = (body: string) => { const ts = String(Math.floor(Date.now() / 100
 
 let w: World; let S: Site; let A = "", B = "", C = "";
 const rec = () => who.reception(S.orgId);
-const newPatient = async (n: string) => (await w.app.registerPatient(rec(), { fullName: `Synthetic ${n}`, dob: "1985-03-03", phone: `0102${Math.floor(Math.random() * 1e7)}` })).patientKey as string;
+const newPatient = async (n: string) => (await w.app.registerPatient(rec(), { fullName: `Synthetic ${n}`, sex: "F" as const, dob: "1985-03-03", phone: `0102${Math.floor(Math.random() * 1e7)}` })).patientKey as string;
 async function book(start: string, patientKey = S.patientKey) {
   const b: any = await w.app.createBooking(rec(), { serviceId: S.usService, patientKey, equipmentId: S.us, start, end: new Date(Date.parse(start) + 1_800_000).toISOString() });
   const id = b.bookingId as string; const st = (await w.db.system((c) => c.query("select state from bookings where id=$1", [id]))).rows[0].state;

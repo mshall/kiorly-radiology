@@ -85,7 +85,7 @@ const mk3 = (w: World, clinic: string, A: Site, o: { credentialStatus: "EXPIRED"
 
 test("paper referral is never verified: exam cannot start on an unconfirmed paper referral, can after a recorded manual confirmation", async () => {
   const recep = who.reception(A.orgId), tech = who.tech(A.orgId), rad = who.radiologist(A.orgId);
-  const pk = (await w.app.registerPatient(recep, { fullName: "Paper Patient", dob: "1985-05-05", phone: "01011110001" })).patientKey;
+  const pk = (await w.app.registerPatient(recep, { fullName: "Paper Patient", sex: "F" as const, dob: "1985-05-05", phone: "01011110001" })).patientKey;
   await w.app.receivePaper(recep, { referralId: "paper1", patientKey: pk, items: [{ itemId: "p1", modality: "US", procedureCode: "US-ABD", bodyRegion: "ABDOMEN", fulfilledByExamIds: [] }], clinicalIndication: "paper note", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
   await rejectsCode(w.app.createBooking(recep, { serviceId: A.usService, patientKey: pk, equipmentId: A.us, ...slot("12"), referralId: "paper1", referralItemId: "p1" }), "REFERRAL_NOT_CLAIMED").catch(async () => undefined);
   // paper referrals are stored as claimed by the receiving centre; booking works but start is blocked until confirmed

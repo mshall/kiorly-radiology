@@ -6,7 +6,7 @@ import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
 let w: World; let S: Site; let other = "";
-before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "prep" }); await w.app.setConfig(who.kiorly(S.orgId), "walk_in_modalities", ["US", "CT"], "prep test"); other = (await w.app.registerPatient(who.reception(S.orgId), { fullName: "Other Synthetic", dob: "1980-02-02", phone: "01009990001" })).patientKey; });
+before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "prep" }); await w.app.setConfig(who.kiorly(S.orgId), "walk_in_modalities", ["US", "CT"], "prep test"); other = (await w.app.registerPatient(who.reception(S.orgId), { fullName: "Other Synthetic", sex: "F" as const, dob: "1980-02-02", phone: "01009990001" })).patientKey; });
 after(async () => { await w?.close(); });
 
 async function book(start: string, svc = S.usService, eq = S.us) {

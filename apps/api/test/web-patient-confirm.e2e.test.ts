@@ -25,13 +25,14 @@ for (const lang of ["en", "ar"]) {
   test(`registration asks for confirmation before reusing a record (${lang})`, async (ctx) => {
     if (!ok) return ctx.skip("browser tooling not available");
     const phone = lang === "en" ? "+201055557001" : "+201055557002";
-    const first = await w.app.registerPatient(who.reception(S.orgId), { fullName: "Salma Adel Nabil", dob: "1990-02-03", phone });
+    const first = await w.app.registerPatient(who.reception(S.orgId), { fullName: "Salma Adel Nabil", sex: "F" as const, dob: "1990-02-03", phone });
     const context = await browser.newContext(); const page = await context.newPage();
     try {
       await page.addInitScript((t: string) => { sessionStorage.setItem("rm_token", t); }, token);
       await page.goto(`${base}/app/`); if (lang === "ar") await page.click("#lang");
       await openTab(page, "patients");
       await page.fill("#ptform [name=fullName]", "Salma Adel Nabil"); await page.fill("#ptform [name=dob]", "1990-02-03"); await page.fill("#ptform [name=phone]", phone);
+      await page.selectOption("#ptform [name=sex]", "F");
       await page.click("#ptregister");
       await page.click("#ptmatches button.go");
       await page.waitForSelector("#confirmdialog[open]");

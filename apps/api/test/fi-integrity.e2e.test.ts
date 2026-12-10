@@ -2,7 +2,7 @@
 // daylight saving) and no row limit. Synthetic data.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
+import { buildSite, createWorld, fullFlow, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
 let w: World;
@@ -65,4 +65,19 @@ test("totals more than 5000 records in full", async () => {
   for (const id of ["FI.REV.BOOKED", "FI.CASH.COLLECTED"]) assert.deepEqual([metric(r, id).valueMinor, metric(r, id).completenessBps], [52_010_000, 10_000], id);
   const open = await view(s, "2027-01-01", "2027-01-10");
   assert.deepEqual([metric(open, "FI.AR.OUTSTANDING").valueMinor, metric(open, "FI.AR.OUTSTANDING").completenessBps], [52_010_000, 10_000]);
+});
+
+test("direct cost stays partial for a performed examination even when every consumable is priced: reading fees and equipment are not recorded", async () => {
+  const s = await site("cost");
+  const f = await fullFlow(w, s, { hh: "09", until: "acquired" });
+  const day = await w.db.system(async (c) => {
+    await c.query("insert into stock_items(org_id,sku,name,unit,tracks_lots,tracks_expiry,min_qty,max_qty,unit_cost_minor) values($1,'GEL','Gel','ml',false,false,0,100,50)", [s.orgId]);
+    const at = (await c.query("select created_at from exams where id=$1", [f.examId])).rows[0].created_at as Date;
+    await c.query("insert into stock_movements(org_id,lot_id,sku,location_ref,kind,qty,at,by_ref,procedure_ref,idempotency_key) values($1,'l1','GEL','room','CONSUME',-4,$2,'tech',$3,'cost-k1')", [s.orgId, at, f.examId]);
+    return at.toISOString().slice(0, 10);
+  });
+  const all = Object.values((await view(s, day, day)).sections).flat() as any[];
+  const cost = all.find((m) => m?.id === "FI.COST.DIRECT" || m?.id === "FI.MARGIN.GROSS");
+  assert.ok(cost, "a cost-based metric is shown");
+  assert.deepEqual([cost.nature, cost.completenessBps < 10_000], ["ESTIMATED", true]);
 });

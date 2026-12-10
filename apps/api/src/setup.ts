@@ -12,6 +12,7 @@ import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
 import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
+import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type PatientRecord } from "@kiorex/patient-identity";
 import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThrow } from "./patient-identity.ts";
 import type { Deps } from "./deps.ts";
 
@@ -280,6 +281,10 @@ export function setupApi(d: Deps) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(i.dob ?? "")) throw new DomainError("DOB_INVALID", "dob must be YYYY-MM-DD");
     if (i.sex !== undefined && i.sex !== "M" && i.sex !== "F") throw new DomainError("SEX_INVALID", "sex must be M or F");
     const nid = i.nationalId ? validateNationalIdOrThrow(i.nationalId) : null;
+    // Shared radiology registration policy (study identity): name, date of birth and sex. A valid national ID supplies sex; nothing else is filled in.
+    const sex = i.sex ?? nid?.sex;
+    const a = assessCompleteness({ nameEn: i.fullName, dob: i.dob, ...(sex === "M" ? { sex: "male" } : sex === "F" ? { sex: "female" } : {}) } as PatientRecord, DEFAULT_ONBOARDING_POLICIES.radiology, "standard");
+    if (a.blocking) throw Object.assign(new DomainError("PATIENT_INCOMPLETE", "name, date of birth and sex are needed to register a patient for imaging"), { missing: a.missingRequired });
     return db.tenant(p.orgId, async (c) => {
       const orgCode = await ident.orgCodeOf(c, p.orgId);
       const r = await ident.resolveExisting(c, p.orgId, orgCode, i, nid);

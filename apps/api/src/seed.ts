@@ -25,7 +25,7 @@ export async function seedDemo(app: App, o: { orgId: string; orgName?: string; o
   const admin2 = { ...admin, userId: "demo-admin-2" }; const until = `${Number(o.date.slice(0, 4)) + 3}-12-31`;
   for (const kind of ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION"]) { const cr = await app.addCredential(admin, { staffRef: rad.userId, kind, issuer: "Demo issuer (synthetic)", number: `DEMO-${kind}`, issuedOn: "2020-01-01", expiresOn: until }); await app.verifyCredential(admin2, cr.credentialId); }
   const patients: { key: string; name: string }[] = [];
-  for (const [i, [name, dob]] of NAMES.entries()) { const r = await app.registerPatient(recep, { fullName: name, dob, phone: `0100000${String(1000 + i)}` }); patients.push({ key: r.patientKey, name }); }
+  for (const [i, [name, dob]] of NAMES.entries()) { const r = await app.registerPatient(recep, { fullName: name, sex: "F" as const, dob, phone: `0100000${String(1000 + i)}` }); patients.push({ key: r.patientKey, name }); }
   const usSvc = onboarded.services.find((s) => s.endsWith("_us"))!, usEq = onboarded.equipment.find((s) => s.endsWith("_us"))!;
   const t = (hh: string, mm = "00") => { const s = new Date(`${o.date}T${hh}:${mm}:00.000Z`); return { start: s.toISOString(), end: new Date(s.getTime() + 30 * 60000).toISOString() }; };
   // 1) a fully released report (with an addendum started and left in draft): the reference example

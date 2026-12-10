@@ -74,7 +74,7 @@ export async function buildSite(w: World, o: { structure: "INDEPENDENT_ORGANIZAT
   await w.app.setConfig({ ...adm, role: "KIORLY_ADMIN" }, "flags", { enabled: ["radiology.enabled", "radiology.marketplace"], gateEvidence: { "radiology.enabled": "TEST-GATE-1", "radiology.marketplace": "TEST-GATE-2" } }, "enable for test");
   await w.app.setConfig(adm, "release_policy", { releaseRequiresPayment: false, peerReviewRequired: false }, "defaults");
   if (o.connected) for (const [level, lid] of [["organization", id], ["branch", s.branchId], ["department", s.deptId], ["service", s.ctService], ["service", s.usService]] as const) await w.app.setMarketplaceSwitch(adm, level, lid, true, "connect");
-  const pt = await w.app.registerPatient(who.reception(id), { fullName: "Synthetic Patient", dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` });
+  const pt = await w.app.registerPatient(who.reception(id), { fullName: "Synthetic Patient", sex: "F" as const, dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` });
   s.patientKey = pt.patientKey;
   // S12: signing and rule approval are decided by the credential register; the standard test signers hold verified, in-date credentials
   for (const u of ["rad-1", "rad-2", "rad-9", "checker-1", "checker-2", "checker-3"]) await credentialFor(w, id, u);

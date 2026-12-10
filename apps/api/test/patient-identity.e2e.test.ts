@@ -14,24 +14,24 @@ const audits = (orgId: string, action: string, entityId?: string) => w.db.system
 test("shared household phone: different people get two records and SHARED_PHONE_NEW_RECORD is audited; the old dob+phone stop still needs a justification", async () => {
   const r = who.reception(A.orgId);
   const mother = await w.app.registerPatient(r, { fullName: "Fatma Hassan Ibrahim", dob: "1985-02-02", phone: "01055550001", sex: "F" });
-  const child = await w.app.registerPatient(r, { fullName: "Youssef Karim Ibrahim", dob: "2016-04-04", phone: "+20 105 555 0001" });
+  const child = await w.app.registerPatient(r, { fullName: "Youssef Karim Ibrahim", sex: "F" as const, dob: "2016-04-04", phone: "+20 105 555 0001" });
   assert.notEqual(child.patientKey, mother.patientKey); assert.equal(child.reused, false);
   const rows = await audits(A.orgId, "SHARED_PHONE_NEW_RECORD");
   assert.deepEqual(rows.map((x) => x.entity_id), [child.patientKey]);
   assert.ok(!JSON.stringify(rows[0].detail).includes("0105555"), "no phone in the audit detail");
   // same phone AND same dob but a different name: stop, never attach
-  await rejectsCode(w.app.registerPatient(r, { fullName: "Nour Samy Fathy", dob: "2016-04-04", phone: "01055550001" }), "DUPLICATE_SUSPECTED");
+  await rejectsCode(w.app.registerPatient(r, { fullName: "Nour Samy Fathy", sex: "F" as const, dob: "2016-04-04", phone: "01055550001" }), "DUPLICATE_SUSPECTED");
 });
 
 test("same person (phone, full name incl. Arabic variants, dob) requires confirmPatientKey before reuse; name alone, phone alone or a different dob never attach", async () => {
   const r = who.reception(A.orgId);
-  const a = await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "1980-01-01", phone: "01055550002" });
-  await rejectsCode(w.app.registerPatient(r, { fullName: "احمد حسن علي", dob: "1980-01-01", phone: "+201055550002" }), "PATIENT_MATCH_CONFIRMATION_REQUIRED");
-  const b = await w.app.registerPatient(r, { fullName: "احمد حسن علي", dob: "1980-01-01", phone: "+201055550002", confirmPatientKey: a.patientKey });
+  const a = await w.app.registerPatient(r, { fullName: "أحمد حسن علي", sex: "F" as const, dob: "1980-01-01", phone: "01055550002" });
+  await rejectsCode(w.app.registerPatient(r, { fullName: "احمد حسن علي", sex: "F" as const, dob: "1980-01-01", phone: "+201055550002" }), "PATIENT_MATCH_CONFIRMATION_REQUIRED");
+  const b = await w.app.registerPatient(r, { fullName: "احمد حسن علي", sex: "F" as const, dob: "1980-01-01", phone: "+201055550002", confirmPatientKey: a.patientKey });
   assert.equal(b.patientKey, a.patientKey); assert.equal(b.reused, true); assert.equal(b.reusedBy, "PHONE_NAME_DOB");
-  assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "1980-01-01", phone: "01055550003" })).patientKey, a.patientKey, "same name other phone");
-  assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", dob: "2008-01-01", phone: "01055550002" })).patientKey, a.patientKey, "father and son: same name and phone, different dob");
-  assert.notEqual((await w.app.registerPatient(r, { fullName: "Mona Sayed Fathy", dob: "1980-01-01", phone: "01055550002" }).catch(() => ({ patientKey: "blocked" }))).patientKey, a.patientKey);
+  assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", sex: "F" as const, dob: "1980-01-01", phone: "01055550003" })).patientKey, a.patientKey, "same name other phone");
+  assert.notEqual((await w.app.registerPatient(r, { fullName: "أحمد حسن علي", sex: "F" as const, dob: "2008-01-01", phone: "01055550002" })).patientKey, a.patientKey, "father and son: same name and phone, different dob");
+  assert.notEqual((await w.app.registerPatient(r, { fullName: "Mona Sayed Fathy", sex: "F" as const, dob: "1980-01-01", phone: "01055550002" }).catch(() => ({ patientKey: "blocked" }))).patientKey, a.patientKey);
 });
 
 test("twins (same surname, phone and dob, different given names) are two records after an explicit, audited override", async () => {
@@ -46,25 +46,25 @@ test("twins (same surname, phone and dob, different given names) are two records
 
 test("national id: validated (400 NATIONAL_ID_INVALID), stored only as a blind index + last 4, reused unless sex or dob conflict", async () => {
   const r = who.reception(A.orgId);
-  for (const bad of ["12345", "2980101123456X", "99801011234567", "29813011234567", "29801010099567"]) await rejectsCode(w.app.registerPatient(r, { fullName: "Bad Nid", dob: "1990-01-01", phone: "01055550005", nationalId: bad }), "NATIONAL_ID_INVALID");
-  const a = await w.app.registerPatient(r, { fullName: "Salma Nid Holder", dob: "1985-03-02", phone: "01055550006", nationalId: "٢٨٥٠٣٠٢٠١٠٠١٢٣" });
+  for (const bad of ["12345", "2980101123456X", "99801011234567", "29813011234567", "29801010099567"]) await rejectsCode(w.app.registerPatient(r, { fullName: "Bad Nid", sex: "F" as const, dob: "1990-01-01", phone: "01055550005", nationalId: bad }), "NATIONAL_ID_INVALID");
+  const a = await w.app.registerPatient(r, { fullName: "Salma Nid Holder", sex: "F" as const, dob: "1985-03-02", phone: "01055550006", nationalId: "٢٨٥٠٣٠٢٠١٠٠١٢٣" });
   const row = await w.db.system(async (c) => (await c.query("select national_id_hash, national_id_last4, sex from patients where patient_key=$1", [a.patientKey])).rows[0]);
   assert.match(row.national_id_hash, /^[0-9a-f]{64}$/); assert.equal(row.national_id_last4, "0123"); assert.equal(row.sex, "F");
-  const again = await w.app.registerPatient(r, { fullName: "Salma N.", dob: "1985-03-02", phone: "01099990000", nationalId: "28503020100123" });
+  const again = await w.app.registerPatient(r, { fullName: "Salma N.", sex: "F" as const, dob: "1985-03-02", phone: "01099990000", nationalId: "28503020100123" });
   assert.equal(again.patientKey, a.patientKey); assert.equal(again.reusedBy, "NATIONAL_ID");
-  const diffDob = await w.app.registerPatient(r, { fullName: "Salma Nid Holder", dob: "1990-01-01", phone: "01099990001", nationalId: "28503020100123" });
+  const diffDob = await w.app.registerPatient(r, { fullName: "Salma Nid Holder", sex: "F" as const, dob: "1990-01-01", phone: "01099990001", nationalId: "28503020100123" });
   assert.notEqual(diffDob.patientKey, a.patientKey);
   // no key configured: refused, never silently dropped
   const noKey = (await import("../src/app.ts")).buildApp({ db: w.db, attestor: w.attestor, pacs: w.pacs as never, patients: w.patients, pay: w.pay, notify: w.notify, tokens: w.tokens, imageSecret: w.imageSecret, now: w.now });
-  await rejectsCode(noKey.registerPatient(r, { fullName: "No Key", dob: "1990-01-01", phone: "01055550007", nationalId: "28503020100123" }), "NATIONAL_ID_NOT_CONFIGURED");
+  await rejectsCode(noKey.registerPatient(r, { fullName: "No Key", sex: "F" as const, dob: "1990-01-01", phone: "01055550007", nationalId: "28503020100123" }), "NATIONAL_ID_NOT_CONFIGURED");
 });
 
 test("externalPatientKey equality reuses (idempotent), a different dob under the same key is a conflict", async () => {
   const r = who.reception(A.orgId); const key = `ext_${randomUUID().slice(0, 8)}`;
-  const a = await w.app.registerPatient(r, { fullName: "Ext Person One", dob: "1975-05-05", phone: "01055550008", externalPatientKey: key });
-  const b = await w.app.registerPatient(r, { fullName: "Whatever Else", dob: "1975-05-05", phone: "01077770000", externalPatientKey: key });
+  const a = await w.app.registerPatient(r, { fullName: "Ext Person One", sex: "F" as const, dob: "1975-05-05", phone: "01055550008", externalPatientKey: key });
+  const b = await w.app.registerPatient(r, { fullName: "Whatever Else", sex: "F" as const, dob: "1975-05-05", phone: "01077770000", externalPatientKey: key });
   assert.equal(b.patientKey, a.patientKey); assert.equal(b.reusedBy, "EXTERNAL_ID");
-  await rejectsCode(w.app.registerPatient(r, { fullName: "Ext Person One", dob: "1976-05-05", phone: "01055550008", externalPatientKey: key }), "EXTERNAL_KEY_CONFLICT");
+  await rejectsCode(w.app.registerPatient(r, { fullName: "Ext Person One", sex: "F" as const, dob: "1976-05-05", phone: "01055550008", externalPatientKey: key }), "EXTERNAL_KEY_CONFLICT");
 });
 
 test("match endpoint: ranked, masked, organisation isolated, 400 on an invalid id, explicit insufficient info, permission enforced", async () => {
@@ -104,7 +104,7 @@ test("a study can never be associated with a different patient: exam patient_key
   const ex = await w.db.system(async (c) => (await c.query("select e.patient_key ek, b.patient_key bk from exams e join bookings b on b.id=e.booking_id where e.id=$1", [f1.examId])).rows[0]);
   assert.equal(ex.ek, ex.bk);
   // 2. the database refuses an exam for another patient, and a re-pointed exam or booking
-  const other = await w.app.registerPatient(who.reception(S.orgId), { fullName: "Someone Else Entirely", dob: "1970-07-07", phone: "01055550099" });
+  const other = await w.app.registerPatient(who.reception(S.orgId), { fullName: "Someone Else Entirely", sex: "F" as const, dob: "1970-07-07", phone: "01055550099" });
   await rejectsCode(w.db.system((c) => c.query("update exams set patient_key=$2 where id=$1", [f1.examId, other.patientKey])), "EXAM_PATIENT_MISMATCH");
   await rejectsCode(w.db.system((c) => c.query("update bookings set patient_key=$2 where id=$1", [f1.bookingId, other.patientKey])), "EXAM_PATIENT_MISMATCH");
   await rejectsCode(w.db.system((c) => c.query("insert into exams(id,org_id,branch_id,department_id,booking_id,patient_key,modality,accession,state,state_version) select 'x'||gen_random_uuid(), org_id, branch_id, department_id, id, $2, modality, 'ACC-BAD-1', 'SCHEDULED', 0 from bookings where id=$1", [f1.bookingId, other.patientKey])), "EXAM_PATIENT_MISMATCH");
@@ -135,4 +135,13 @@ test("HTTP: POST /v1/patients/identity/match answers, an invalid National ID is 
     const bad = await call(tok, { nationalId: "12" }); assert.equal(bad.status, 400); assert.equal(bad.body.error, "NATIONAL_ID_INVALID");
     assert.equal((await call(null, { name: "x" })).status, 401);
   } finally { await new Promise((r) => srv.close(r)); }
+});
+
+test("registration policy: name, date of birth and sex are required, and a national ID supplies sex", async () => {
+  const r = who.reception(A.orgId);
+  const err = await rejectsCode(w.app.registerPatient(r, { fullName: "No Sex Stated", dob: "1990-01-01", phone: "01055559991" }), "PATIENT_INCOMPLETE");
+  assert.deepEqual((err as unknown as { missing: string[] }).missing, ["sex"]);
+  await rejectsCode(w.app.registerPatient(r, { fullName: "   ", dob: "1990-01-01", phone: "01055559992", sex: "M" }), "PATIENT_INCOMPLETE");
+  await rejectsCode(w.app.registerPatient(r, { fullName: "Impossible Date", dob: "1990-02-30", phone: "01055559993", sex: "M" }), "PATIENT_INCOMPLETE");
+  assert.ok((await w.app.registerPatient(r, { fullName: "Sex From Id", dob: "1990-01-01", phone: "01055559994", nationalId: "29001010100016" })).patientKey);
 });

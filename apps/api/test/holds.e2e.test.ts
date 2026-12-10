@@ -18,7 +18,7 @@ test("a hold blocks the slot for everyone else; the same patient's booking with 
   assert.equal(h.depositRequiredMinor, 10000); assert.equal(h.depositCharged, false); assert.equal(Date.parse(h.holdExpiresAt) - Date.parse(w.now()), 10 * 60_000);
   await rejectsCode(w.app.placeBookingHold(rec(), { serviceId: S.usService, equipmentId: S.us, start: t.start, end: t.end }), "SLOT_TAKEN");
   await assert.rejects(w.app.createBooking(rec(), { serviceId: S.usService, patientKey: S.patientKey, equipmentId: S.us, start: t.start, end: t.end }), (e: any) => ["SLOT_UNAVAILABLE", "SLOT_TAKEN"].includes(e.code) || e.code === "23P01");
-  const other = await w.app.registerPatient(rec(), { fullName: "Other Synthetic", dob: "1991-01-01", phone: `0101${Math.floor(Math.random() * 1e7)}` });
+  const other = await w.app.registerPatient(rec(), { fullName: "Other Synthetic", sex: "F" as const, dob: "1991-01-01", phone: `0101${Math.floor(Math.random() * 1e7)}` });
   await rejectsCode(w.app.createBooking(rec(), { serviceId: S.usService, patientKey: other.patientKey, equipmentId: S.us, start: t.start, end: t.end, holdId: h.holdId }), "HOLD_MISMATCH");
   const b = await w.app.createBooking(rec(), { serviceId: S.usService, patientKey: S.patientKey, equipmentId: S.us, start: t.start, end: t.end, holdId: h.holdId });
   assert.ok(b.bookingId);
