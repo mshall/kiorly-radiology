@@ -13,6 +13,8 @@ import type { Tx } from "./db.ts";
 import { flagOn } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
 
+import { alreadyCounted, briefingPeriod, briefingPreview, simulateFromRecords } from "./fi-planning.ts";
+
 export const FI_FLAG = "radiology.financial_intelligence";
 /** The product prices, charges and takes payment in one currency today: charges and stock costs carry no other. */
 const CURRENCY = "EGP";
@@ -164,6 +166,25 @@ export function fiApi(d: Deps) {
     return fiCommandCenter.buildCommandCenter(adapter(p, scope.branchRef), { orgRef: p.orgId, permissions: fiPermissions(p) }, scope, q.locale === "ar" ? "ar" : "en");
   }
 
+  /** The briefing as it would read, for the person asking. Nothing is sent from here. */
+  async function fiBriefingPreview(p: Principal, q: { cadence?: string; branch?: string; locale?: string } = {}) {
+    await gate(p, "fi.view");
+    const cadence = q.cadence === "weekly" ? "weekly" : "daily";
+    const today = localDate(d.now(), await db.tenant(p.orgId, (c) => zoneOf(c, p.orgId)));
+    return briefingPreview(await fiCommandCenterView(p, { ...briefingPeriod(cadence, today), branch: q.branch, locale: q.locale }) as never, cadence);
+  }
+
+  /** An estimate over the period's records. It changes nothing. */
+  async function fiSimulate(p: Principal, q: Query, body: { change?: unknown; assumptions?: unknown; variationBps?: unknown }) {
+    await gate(p, "fi.view");
+    const scope = await scopeOf(p, q);
+    const records = await adapter(p, scope.branchRef).facts(scope);
+    try { return simulateFromRecords(records, scope, body ?? {}); } catch (e) {
+      if (e instanceof RangeError) throw new DomainError("INVALID_INPUT", e.message);
+      throw e;
+    }
+  }
+
   /** Runs the rules and files one action per finding (idempotent), then records escalations. */
   async function file(orgId: string, scope: fiMetrics.FiScope) {
     const input = await db.tenant(orgId, (c) => detectorInput(c, scope), SNAPSHOT);
@@ -213,6 +234,11 @@ export function fiApi(d: Deps) {
     if (!command || typeof command.type !== "string" || !Number.isInteger(version)) throw new DomainError("INVALID_INPUT", "command and expectedVersion are required");
     if (command.type === "assign" && command.assigneeId !== p.userId
       && !(await db.tenant(p.orgId, (c) => c.query("select 1 from staff_links where org_id=$1 and id=$2 and status='ACTIVE'", [p.orgId, command.assigneeId]))).rows.length) throw new DomainError("INVALID_INPUT", "assignee is not active staff of this organisation");
+    // one recorded result counts once: a second verification over the same source records is refused
+    if (command.type === "verify") {
+      const all = await store.list(p.orgId), item = all.find((a) => a.id === id);
+      if (item && alreadyCounted(item, all)) throw new DomainError("DOUBLE_COUNT", "these source records already count toward another verified action");
+    }
     if (command.type === "complete") await assertSources(p.orgId, command.evidence);
     if (command.type === "measure") await assertSources(p.orgId, command.measurement?.sources);
     try {
@@ -224,5 +250,5 @@ export function fiApi(d: Deps) {
       throw new DomainError(code as never, e.message);
     }
   }
-  return { fiCommandCenter: fiCommandCenterView, fiRefresh, fiDailyTick, fiActions, fiActionEvents, fiActionCommand };
+  return { fiBriefingPreview, fiSimulate, fiCommandCenter: fiCommandCenterView, fiRefresh, fiDailyTick, fiActions, fiActionEvents, fiActionCommand };
 }

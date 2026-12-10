@@ -81,3 +81,17 @@ test("direct cost stays partial for a performed examination even when every cons
   assert.ok(cost, "a cost-based metric is shown");
   assert.deepEqual([cost.nature, cost.completenessBps < 10_000], ["ESTIMATED", true]);
 });
+
+test("simulates from the records, leaves unrecorded drivers to the person, and previews a briefing without sending it", async () => {
+  const s = await site("plan");
+  await sell(s, "p", 4, "2026-03-10T09:00:00Z");
+  const run = (assumptions: object) => w.app.fiSimulate(who.admin(s.orgId), { from: "2026-03-10", to: "2026-03-10" }, { change: { type: "PRICE", priceMinor: 12000 }, assumptions }) as Promise<any>;
+  // this site records no stock, so the cost per examination is unknown, not zero
+  assert.deepEqual((await run({})).missing, ["capacityUnits", "noShowBps", "variableCostPerUnitMinor", "fixedCostMinor"]);
+  const r = await run({ capacityUnits: 10, noShowBps: 0, fixedCostMinor: 5000, variableCostPerUnitMinor: 0 });
+  // by hand: 4 x 100.00 - 50.00 = 350.00 now; 4 x 120.00 - 50.00 = 430.00 at the new price
+  assert.deepEqual([r.status, r.baseline.marginMinor, r.scenario.marginMinor, r.deltaMarginMinor], ["OK", 35000, 43000, 8000]);
+  const b = await w.app.fiBriefingPreview(who.admin(s.orgId), { cadence: "weekly", locale: "ar" });
+  assert.deepEqual([b.delivery, b.cadence, b.dir], ["NOT_SENT", "weekly", "rtl"]);
+  await rejectsCode(run({ capacityUnits: -1 }), "INVALID_INPUT");
+});

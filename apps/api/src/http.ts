@@ -18,7 +18,7 @@ const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_F
   PEER_REVIEW_REQUIRED: 409, SELF_REVIEW_FORBIDDEN: 403, INVALID_TEMPLATE: 400, TEMPLATE_MODALITY_MISMATCH: 409, INVALID_EXPIRY: 400, NO_CHARGES: 409, AE_TITLE_REQUIRED: 409, INVALID_AE_TITLE: 400, MPPS_INVALID: 400, INVALID_ONBOARDING: 400, PDF_FONT_REQUIRED: 415, SEAL_BROKEN: 409, AUDIT_CHAIN_BROKEN: 409, NOT_A_CLINICIAN: 403, CREDENTIAL_NOT_VERIFIED: 403, LICENCE_EXPIRED: 403, SELF_APPROVAL_FORBIDDEN: 403, STATION_BUSY: 409, PROVIDER_ERROR: 502, PROVIDER_NOT_CONFIGURED: 503, UPLOAD_QUARANTINED: 422, UPLOAD_NOT_VERIFIED_CLEAN: 422, CONFLICT_RETRY: 409, REASON_REQUIRED: 400,
   BAD_REQUEST: 400, USE_KIORLY_PAY: 409, MARKETPLACE_PAYMENT_NOT_ENABLED: 409, PAY_NOT_CONFIGURED: 503, CHECKOUT_HOST_NOT_ALLOWED: 502, PAY_UNAVAILABLE: 503, ONLINE_PAY_NOT_CONFIGURED: 409, NOTHING_DUE: 409, BOOKING_CLOSED: 409, REFUND_EXCEEDS_PAID: 409, PAY_MERCHANT_SCOPE: 403, PAY_NO_ELIGIBLE_PROVIDER: 422, PAY_REFUND_EXCEEDS_CAPTURE: 409, PAY_NOT_REFUNDABLE: 409,
   DATE_INVALID: 400, DEV_ROLE_UNKNOWN: 400, PATIENT_LINKED_TO_OTHER_PASSPORT: 409, PATIENT_ALREADY_EXISTS: 409, DRAFT_REQUIRED: 400, PATIENT_KEY_REQUIRED: 400,
-  NATIONAL_ID_INVALID: 400, EVIDENCE_NOT_FOUND: 422, PATIENT_INCOMPLETE: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409, STUDY_NOT_ON_HOLD: 409, STUDY_REJECTED_FOR_EXAM: 409, 
+  NATIONAL_ID_INVALID: 400, DOUBLE_COUNT: 409, EVIDENCE_NOT_FOUND: 422, PATIENT_INCOMPLETE: 400, NATIONAL_ID_NOT_CONFIGURED: 503, IDENTITY_NOT_CONFIGURED: 503, EXTERNAL_KEY_CONFLICT: 409, EXAM_PATIENT_MISMATCH: 409, STUDY_ASSOCIATION_MISMATCH: 409, STUDY_ASSOCIATED_WITH_OTHER_EXAM: 409, STUDY_NOT_ON_HOLD: 409, STUDY_REJECTED_FOR_EXAM: 409, 
 };
 const status = (e: unknown) => (e instanceof DomainError ? (e.code === "INVALID_INPUT" ? 400 : STATUS[e.code] ?? 422) : e instanceof TypeError ? 400 : 500);
 
@@ -263,6 +263,8 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
   // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
   add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined, currency: query.get("currency") ?? undefined }));
+  add("GET", "/v1/fi/briefing", ({ p, query }) => app.fiBriefingPreview(p, { cadence: query.get("cadence") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined }));
+  add("POST", "/v1/fi/simulate", ({ p, query, body }) => app.fiSimulate(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined }, body as never));
   add("POST", "/v1/fi/refresh", ({ p, query }) => app.fiRefresh(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, currency: query.get("currency") ?? undefined }));
   add("GET", "/v1/fi/actions", ({ p }) => app.fiActions(p));
   add("GET", "/v1/fi/actions/:id/events", ({ p, params }) => app.fiActionEvents(p, params[0]!));
