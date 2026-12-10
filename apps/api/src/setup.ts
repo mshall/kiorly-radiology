@@ -262,7 +262,7 @@ export function setupApi(d: Deps) {
   type RegisterInput = {
     fullName: string;
     dob: string;
-    phone: string;
+    phone?: string;
     sex?: "M" | "F";
     nationalId?: string;
     externalPatientKey?: string;
@@ -311,12 +311,16 @@ export function setupApi(d: Deps) {
         return { patientKey: r.reuse.patient_key, duplicateCandidates: [] as string[], reused: true, reusedBy: r.reusedBy };
       }
       const dup = r.samePhone.filter((x) => (x.dob instanceof Date ? x.dob.toISOString().slice(0, 10) : String(x.dob).slice(0, 10)) === i.dob);
-      if (dup.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone exists"), { candidates: dup.map((x) => x.patient_key) });
+      // without a number on one side, the same name and date of birth is what staff have to rule out
+      const phone = i.phone?.trim() || null;
+      const sameName = (await c.query("select patient_key from patients where org_id=$1 and dob=$2 and lower(full_name)=lower($3) and ($4 or phone_hash is null) limit 10", [p.orgId, i.dob, i.fullName.trim(), !phone])).rows as { patient_key: string }[];
+      const suspects = [...new Set([...dup, ...sameName].map((x) => x.patient_key))];
+      if (suspects.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone or name exists"), { candidates: suspects });
       const key = i.externalPatientKey ?? ident.newPatientKey();
-      const phoneHash = sha(`${orgCode}:${canonicalPhoneDigits(i.phone)}`);
+      const phoneHash = phone ? sha(`${orgCode}:${canonicalPhoneDigits(phone)}`) : null;
       await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorex_passport_ref) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
         [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null]);
-      await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, dup.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
+      await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, suspects.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
       await ident.auditSharedPhone(c, p, key, r.samePhone, "booking_intake");
       // ADR-110 evaluate-only after local registration (flag OFF → no-op; never sends).
       try {
@@ -334,7 +338,7 @@ export function setupApi(d: Deps) {
       } catch {
         /* fail-open: registration must never block on acquisition evaluate */
       }
-      return { patientKey: key, duplicateCandidates: dup.map((x) => x.patient_key), reused: false, reusedBy: undefined };
+      return { patientKey: key, duplicateCandidates: suspects, reused: false, reusedBy: undefined };
     });
   }
 

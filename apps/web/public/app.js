@@ -182,7 +182,7 @@ Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
   ptLookup: "Look up", ptRegister: "Register new patient", ptMatches: "Possible existing patients", ptNone: "No existing patient matches.", ptUse: "Use this patient",
-  ptNeed: "Name, date of birth, sex and phone are needed to register.", ptRegistered: "Patient registered", ptFilled: "Details filled from the passport. Review them, then register.",
+  ptNeed: "Name, date of birth and sex are needed to register.", ptRegistered: "Patient registered", ptFilled: "Details filled from the passport. Review them, then register.",
   ppTitle: "Kiorex Passport", ppHint: "Ask the patient to show their Kiorex Passport code. The patient approves on their own phone; you only receive what they allow.",
   ppToken: "Code text", ppRead: "Read code", ppCamera: "Scan with camera", ppWaiting: "Waiting for the patient to approve on their phone...", ppGranted: "Shared by the patient", ppNotGranted: "Not shared",
   ppLink: "Link this patient", ppFill: "Fill the form from the passport", ppLinked: "Linked to this Kiorex patient", ppLinkedDone: "Patient linked", ppNever: "Matching never links or merges by itself: you choose.",
@@ -204,7 +204,7 @@ Object.assign(T.ar, {
   patients: "المرضى", ptTitle: "البحث عن مريض أو تسجيله", ptHint: "ابحث أولًا: الهاتف المشترك وحده لا يعني نفس الشخص. لا يتم أي دمج أو ربط تلقائيًا.",
   ptName: "الاسم الكامل", ptDob: "تاريخ الميلاد", ptSex: "النوع", ptSexNone: "غير محدد", ptF: "أنثى", ptM: "ذكر", ptPhone: "الهاتف", ptNid: "الرقم القومي",
   ptLookup: "بحث", ptRegister: "تسجيل مريض جديد", ptMatches: "مرضى محتملون موجودون", ptNone: "لا يوجد مريض مطابق.", ptUse: "استخدم هذا المريض",
-  ptNeed: "الاسم وتاريخ الميلاد والنوع والهاتف مطلوبة للتسجيل.", ptRegistered: "تم تسجيل المريض", ptFilled: "تمت تعبئة البيانات من الجواز. راجعها ثم سجّل.",
+  ptNeed: "الاسم وتاريخ الميلاد والنوع مطلوبة للتسجيل.", ptRegistered: "تم تسجيل المريض", ptFilled: "تمت تعبئة البيانات من الجواز. راجعها ثم سجّل.",
   ppTitle: "جواز كيوريكس", ppHint: "اطلب من المريض إظهار رمز جواز كيوريكس. يوافق المريض من هاتفه ولا تصلك إلا البيانات التي يسمح بها.",
   ppToken: "نص الرمز", ppRead: "قراءة الرمز", ppCamera: "مسح بالكاميرا", ppWaiting: "في انتظار موافقة المريض على هاتفه...", ppGranted: "ما شاركه المريض", ppNotGranted: "غير مشارَك",
   ppLink: "ربط هذا المريض", ppFill: "تعبئة النموذج من الجواز", ppLinked: "مرتبط بهذا المريض في كيوريكس", ppLinkedDone: "تم ربط المريض", ppNever: "المطابقة لا تربط ولا تدمج تلقائيًا: القرار لك.",
@@ -1226,7 +1226,7 @@ ptForm.addEventListener("submit", async (e) => {
 });
 $("#ptregister").addEventListener("click", async () => {
   const v = ptValues(); ptStatus.textContent = "";
-  if (!v.fullName || !v.dob || !v.phone || (!v.sex && !v.nationalId)) { ptStatus.textContent = tr("ptNeed"); return; }
+  if (!v.fullName || !v.dob || (!v.sex && !v.nationalId)) { ptStatus.textContent = tr("ptNeed"); return; }
   const draft = clean({ fullName: v.fullName, dob: v.dob, phone: v.phone, sex: v.sex, nationalId: v.nationalId });
   try {
     const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorexPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);

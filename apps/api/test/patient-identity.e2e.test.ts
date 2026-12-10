@@ -145,3 +145,13 @@ test("registration policy: name, date of birth and sex are required, and a natio
   await rejectsCode(w.app.registerPatient(r, { fullName: "Impossible Date", dob: "1990-02-30", phone: "01055559993", sex: "M" }), "PATIENT_INCOMPLETE");
   assert.ok((await w.app.registerPatient(r, { fullName: "Sex From Id", dob: "1990-01-01", phone: "01055559994", nationalId: "29001010100016" })).patientKey);
 });
+
+test("a phone number is not required, and the same name and date of birth is still caught", async () => {
+  const r = who.reception(A.orgId);
+  const first = await w.app.registerPatient(r, { fullName: "No Phone Person", dob: "1975-05-05", sex: "F" });
+  assert.ok(first.patientKey);
+  await rejectsCode(w.app.registerPatient(r, { fullName: "no phone person", dob: "1975-05-05", sex: "F" }), "DUPLICATE_SUSPECTED");
+  await rejectsCode(w.app.registerPatient(r, { fullName: "No Phone Person", dob: "1975-05-05", sex: "F", phone: "01055559995" }), "DUPLICATE_SUSPECTED");
+  assert.ok((await w.app.registerPatient(r, { fullName: "No Phone Person", dob: "1975-05-05", sex: "F", confirmNotDuplicate: "different person, ID checked (synthetic)" })).patientKey);
+  assert.equal((await w.db.tenant(A.orgId, (c) => c.query("select count(*)::int n from patients where full_name ilike 'no phone person' and phone_hash is null"))).rows[0].n, 2);
+});

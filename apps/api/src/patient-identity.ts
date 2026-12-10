@@ -70,7 +70,7 @@ export function sameFullName(a?: string | null, b?: string | null): boolean {
   return ta.length >= 2 && ta.length === tb.length && ta.every((x, i) => x === tb[i]);
 }
 
-export interface PatientRow { patient_key: string; full_name: string; dob: Date | string; sex: string | null; phone_hash: string; national_id_hash: string | null; national_id_last4: string | null }
+export interface PatientRow { patient_key: string; full_name: string; dob: Date | string; sex: string | null; phone_hash: string | null; national_id_hash: string | null; national_id_last4: string | null }
 const dobIso = (d: Date | string) => (d instanceof Date ? d.toISOString().slice(0, 10) : String(d).slice(0, 10));
 const sexOf = (s?: string | null): PatientRecord["sex"] => (s === "M" ? "male" : s === "F" ? "female" : undefined);
 
@@ -101,11 +101,11 @@ export function queryRecord(q: IdentityQuery, nid?: { nid: string } | null): Pat
 
 /** Only hashes are stored: an equal hash means an equal number / phone, a different one means a different one. */
 export function candidateRecord(r: PatientRow, probe: { phoneHashes: string[]; mobile?: string; nidHash?: string | null; nid?: string }): PatientRecord {
-  const phoneEqual = probe.phoneHashes.includes(r.phone_hash);
+  const phoneEqual = !!r.phone_hash && probe.phoneHashes.includes(r.phone_hash);
   return {
     id: r.patient_key,
     ...(r.full_name ? (hasArabicLetters(r.full_name) ? { nameAr: r.full_name } : { nameEn: r.full_name }) : {}),
-    ...(probe.mobile ? { mobileE164: phoneEqual ? probe.mobile : SENTINEL_MOBILE } : {}),
+    ...(probe.mobile && r.phone_hash ? { mobileE164: phoneEqual ? probe.mobile : SENTINEL_MOBILE } : {}),
     dob: dobIso(r.dob),
     ...(sexOf(r.sex) ? { sex: sexOf(r.sex) } : {}),
     ...(r.national_id_hash ? { nationalId: probe.nidHash && probe.nid && probe.nidHash === r.national_id_hash ? probe.nid : SENTINEL_NID, nationalIdCountry: "EG" } : {}),
@@ -128,7 +128,7 @@ export function identityApi(d: Deps) {
   const orgCodeOf = async (c: Tx, orgId: string) => (await c.query("select org_code from organizations where id=$1", [orgId])).rows[0].org_code as string;
 
   /** Applies the reuse rule inside the caller's transaction. Does not insert. */
-  async function resolveExisting(c: Tx, orgId: string, orgCode: string, i: { fullName: string; dob: string; phone: string; sex?: string; externalPatientKey?: string }, nid: ReturnType<typeof validateNationalIdOrThrow> | null): Promise<ResolveResult> {
+  async function resolveExisting(c: Tx, orgId: string, orgCode: string, i: { fullName: string; dob: string; phone?: string; sex?: string; externalPatientKey?: string }, nid: ReturnType<typeof validateNationalIdOrThrow> | null): Promise<ResolveResult> {
     if (i.externalPatientKey) {
       const byKey = (await c.query(`select ${COLS} from patients where org_id=$1 and patient_key=$2`, [orgId, i.externalPatientKey])).rows[0] as PatientRow | undefined;
       if (byKey) {

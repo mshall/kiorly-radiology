@@ -32,7 +32,7 @@ export function draftFromFields(f: PassportFields): PassportDraft | null {
   return { fullName, ...(nameAr ? { nameAr } : {}), ...(nameEn ? { nameEn } : {}), ...(f.phone ? { phone: f.phone } : {}), ...(f.dob ? { dob: f.dob } : {}), ...(sex === "FEMALE" || sex === "F" ? { sex: "F" as const } : sex === "MALE" || sex === "M" ? { sex: "M" as const } : {}), ...(f.nationalIdLast4 ? { nationalIdLast4: f.nationalIdLast4 } : {}) };
 }
 
-type RegisterCore = (p: Principal, i: { fullName: string; dob: string; phone: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string }, o: { passportRef?: string; noReuse?: boolean }) => Promise<{ patientKey: string }>;
+type RegisterCore = (p: Principal, i: { fullName: string; dob: string; phone?: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string }, o: { passportRef?: string; noReuse?: boolean }) => Promise<{ patientKey: string }>;
 type Matcher = (p: Principal, i: IdentityQuery & { workflow?: string }) => Promise<IdentityMatchResponse>;
 
 /** Provider-side Kiorex Passport scan for Radiology: redeem a scanned code, poll the patient's approval, then (staff decision) link an existing patient or create a new one. */
@@ -84,7 +84,7 @@ export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
   }
 
   /** Staff decision after reviewing the candidates: LINK a patient or CREATE a new one. Never automatic, never a merge. */
-  async function passportConfirm(p: Principal, i: { action: "LINK" | "CREATE"; kiorexPatientRef: string; patientKey?: string; draft?: { fullName: string; dob: string; phone: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string } }) {
+  async function passportConfirm(p: Principal, i: { action: "LINK" | "CREATE"; kiorexPatientRef: string; patientKey?: string; draft?: { fullName: string; dob: string; phone?: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string } }) {
     requirePermission(p, "radiology.register");
     if (!PASSPORT_REF_RE.test(String(i?.kiorexPatientRef ?? ""))) throw new DomainError("PASSPORT_REF_INVALID", "kiorexPatientRef is not valid");
     const taken = await db.tenant(p.orgId, async (c) => (await c.query("select patient_key from patients where org_id=$1 and kiorex_passport_ref=$2", [p.orgId, i.kiorexPatientRef])).rows[0]?.patient_key as string | undefined);
@@ -100,7 +100,7 @@ export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
       });
     }
     if (taken) throw new DomainError("PASSPORT_REF_ALREADY_LINKED", `this Kiorex patient is already registered here (${taken}): open the existing record`);
-    if (!i.draft?.fullName?.trim()) throw new DomainError("DRAFT_REQUIRED", "a name, date of birth and phone are required to create a patient");
+    if (!i.draft?.fullName?.trim()) throw new DomainError("DRAFT_REQUIRED", "a name and date of birth are required to create a patient");
     const r = await register(p, i.draft, { passportRef: i.kiorexPatientRef, noReuse: true });
     return { action: "CREATE" as const, patientKey: r.patientKey };
   }
