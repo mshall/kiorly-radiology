@@ -434,16 +434,21 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     const field = (key) => { const l = el("label", undefined, "inline"), i = el("input"); i.inputMode = "decimal"; i.dir = "ltr"; l.append(el("span", tr(key)), i); return { l, i }; };
     const price = field("plPrice"), cap = field("plCapacityDelta"), cost = field("plCostDelta"), capacity = field("plCapacity"), fixed = field("plFixed"), noShow = field("plNoShow");
     const show = () => { const p = type.value === "PRICE"; price.l.hidden = !p; cap.l.hidden = cost.l.hidden = p; }; type.addEventListener("change", show); show();
-    const go = el("button", tr("plRun")); go.type = "submit"; form.append(type, price.l, cap.l, cost.l, capacity.l, fixed.l, noShow.l, go);
+    const months = el("select"); months.setAttribute("aria-label", tr("plMonths"));
+    for (const v of ["", "3", "6", "12"]) { const o = el("option", v ? `${tr("plMonths")}: ${v}` : tr("plMonths")); o.value = v; months.append(o); }
+    const go = el("button", tr("plRun")); go.type = "submit"; form.append(type, price.l, cap.l, cost.l, capacity.l, fixed.l, noShow.l, months, go);
     form.addEventListener("submit", guard(async (ev) => {
       ev.preventDefault();
       const minor = (v) => Math.round(Number(v) * 100);
       const change = type.value === "PRICE" ? { type: type.value, priceMinor: minor(price.i.value) } : { type: type.value, capacityDeltaUnits: Math.round(Number(cap.i.value)), costDeltaMinor: minor(cost.i.value) };
       const assumptions = { ...(capacity.i.value ? { capacityUnits: Math.round(Number(capacity.i.value)) } : {}), ...(fixed.i.value ? { fixedCostMinor: minor(fixed.i.value) } : {}), ...(noShow.i.value ? { noShowBps: Math.round(Number(noShow.i.value) * 100) } : {}) };
       const from = $("#fifrom").value, to = $("#fito").value;
-      const r = await api("POST", `/v1/fi/simulate?from=${from}&to=${to}`, { change, assumptions });
+      const r = await api("POST", `/v1/fi/simulate?from=${from}&to=${to}`, { change, assumptions, ...(months.value ? { periods: Number(months.value) } : {}) });
+      const margin = (v) => (v === null ? "—" : money(v));
+      const ahead = r.projection ? [...r.projection.periods.map((p) => el("p", `${p.month} · ${p.demandUnits ?? "—"} · ${margin(p.baselineMarginMinor)} → ${margin(p.scenarioMarginMinor)}`)),
+        el("p", `${tr(`pls_${r.projection.seasonality}`)} ${r.projection.backtest ? `${tr("plBacktest")} ${Math.round(r.projection.backtest.meanAbsErrorBps / 100)}% (${r.projection.backtest.months})` : tr("plNoBacktest")}`, "hint")] : [];
       const notes = el("div", undefined, "hint"); notes.dir = "ltr"; notes.append(...[...r.assumptions, ...r.limitations].map((t) => el("p", t)));
-      result.replaceChildren(el("p", r.status === "OK" ? `${tr("plMargin")}: ${money(r.baseline.marginMinor)} → ${money(r.scenario.marginMinor)} (${money(r.deltaMarginMinor)})` : `${tr("plMissing")}: ${r.missing.join(", ")}`), notes);
+      result.replaceChildren(el("p", r.status === "OK" ? `${tr("plMargin")}: ${money(r.baseline.marginMinor)} → ${money(r.scenario.marginMinor)} (${money(r.deltaMarginMinor)})` : `${tr("plMissing")}: ${r.missing.join(", ")}`), ...ahead, notes);
     }));
     c.append(form, result); return c;
   }

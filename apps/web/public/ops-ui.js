@@ -40,8 +40,23 @@ export function initOps({ api, tr, errText, el, $, toast, getLang }) {
       row.append(el("strong", `${c.payer?.payerRef ?? c.payer ?? ""} · ${tr(`cs_${c.status}`)}`), el("span", ` · ${tr("clTotal")} ${money(c.totalMinor, c.currency)}${c.approvedMinor !== undefined ? ` · ${tr("clApproved")} ${money(c.approvedMinor, c.currency)}` : ""}${c.paidMinor !== undefined ? ` · ${tr("clPaid")} ${money(c.paidMinor, c.currency)}` : ""}`, "hint"));
       const act = (a) => btn(tr(`ca_${a}`), async () => { await api("POST", `/v1/insurance/claims/${encodeURIComponent(c.claimId)}/${a}`, {}); toast(tr("done")); await loadClaims(); }, a === "cancel" ? "btn ghost sm" : "btn sm");
       if (c.status === "DRAFT") row.append(act("submit"), act("cancel")); if (c.status === "SUBMITTED") row.append(act("review"));
+      if (c.status === "REJECTED" || c.status === "PARTIALLY_APPROVED") row.append(appealBox(c.claimId));
       return row;
     }));
+  }
+  // a disputed answer is recorded and followed up; it never changes an amount by itself
+  function appealBox(claimId) {
+    const box = el("div", "", "stack"), path = `/v1/insurance/claims/${encodeURIComponent(claimId)}/appeals`;
+    const show = async () => {
+      const { items } = await api("GET", path);
+      const open = items.find((a) => !a.outcome);
+      box.replaceChildren(...items.map((a) => el("p", `${a.reason} · ${tr(`ap_${a.outcome ?? "OPEN"}`)}`, "hint")));
+      if (open) { box.append(...["UPHELD", "OVERTURNED", "WITHDRAWN"].map((o) => btn(tr(`ap_${o}`), async () => { await api("POST", `/v1/insurance/appeals/${open.id}/decide`, { outcome: o }); toast(tr("done")); await loadClaims(); }, "btn ghost sm"))); return; }
+      const reason = el("input"); reason.setAttribute("aria-label", tr("apReason")); reason.placeholder = tr("apReason");
+      box.append(reason, btn(tr("apFile"), async () => { await api("POST", path, { reason: reason.value }); toast(tr("done")); await loadClaims(); }, "btn sm"));
+    };
+    box.append(btn(tr("wq_appealsOpen"), show, "btn ghost sm"));
+    return box;
   }
 
   // ---------------------------------------------------------------- S10 stock

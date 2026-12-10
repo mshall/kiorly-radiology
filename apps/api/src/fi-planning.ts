@@ -59,3 +59,48 @@ export function simulateFromRecords(
   const sources = Object.fromEntries(FIELDS.map((k) => [k, stated[k] !== undefined ? "ASSUMPTION" : fromRecords[k] !== undefined ? "RECORDS" : "UNKNOWN"]));
   return { ...fiTwin.simulate(baseline, change as unknown as fiTwin.Change, input.variationBps as number | undefined), baselineInputs: baseline, baselineSources: sources };
 }
+
+/** The twelve complete calendar months before the month of `to`, oldest first. */
+export function monthsBefore(to: string, n = 12): { month: string; from: string; to: string }[] {
+  const y = Number(to.slice(0, 4)), m = Number(to.slice(5, 7)) - 1;
+  return Array.from({ length: n }, (_, i) => {
+    const first = new Date(Date.UTC(y, m - n + i, 1)), last = new Date(Date.UTC(y, m - n + i + 1, 0));
+    return { month: first.toISOString().slice(0, 7), from: first.toISOString().slice(0, 10), to: last.toISOString().slice(0, 10) };
+  });
+}
+
+/** Units sold in a month, or null where the records for that month are not complete. */
+export const unitsOf = (r: { facts: readonly fiMetrics.FiFact[]; coverage: fiMetrics.Coverage }, currency: string): number | null =>
+  r.coverage.REVENUE_BOOKED?.status === "complete" ? r.facts.filter((f) => f.kind === "REVENUE_BOOKED" && f.currency === currency).length : null;
+
+/**
+ * The same change, month by month. Demand starts from the recent complete months and follows last year's shape only when all twelve
+ * months are on record; the backtest says how far "next month = this month" has been off in the past. Capacity and fixed cost are per month.
+ */
+export function projectMonths(history: readonly { month: string; units: number | null }[], simulation: { baselineInputs: fiTwin.Baseline }, change: unknown, periods: number) {
+  if (!Number.isSafeInteger(periods) || periods < 1 || periods > 12) throw new RangeError("periods must be 1 to 12");
+  const known = history.filter((h): h is { month: string; units: number } => h.units !== null);
+  const recent = known.slice(-3);
+  const level = recent.length ? recent.reduce((a, h) => a + h.units, 0) / recent.length : null;
+  const average = known.reduce((a, h) => a + h.units, 0) / (known.length || 1);
+  const seasonal = known.length === 12 && average > 0;
+  const errors = history.slice(1).flatMap((h, i) => { const prev = history[i]!.units; return prev !== null && h.units ? [Math.abs(prev - h.units) / h.units] : []; });
+  const last = history[history.length - 1]!.month, y = Number(last.slice(0, 4)), m = Number(last.slice(5, 7)) - 1;
+  const rows = Array.from({ length: periods }, (_, i) => {
+    // the month after the last complete one is the month the question is asked in
+    const first = new Date(Date.UTC(y, m + 1 + i, 1)), month = first.toISOString().slice(0, 7);
+    const factor = seasonal ? known.find((h) => h.month.slice(5) === month.slice(5))!.units / average : 1;
+    const demandUnits = level === null ? null : Math.round(level * factor);
+    const c = change as { demandUnits?: number };
+    const r = fiTwin.simulate(
+      { ...simulation.baselineInputs, demandUnits, periodDays: new Date(Date.UTC(y, m + 2 + i, 0)).getUTCDate() },
+      (typeof c.demandUnits === "number" ? { ...c, demandUnits: Math.round(c.demandUnits * factor) } : c) as fiTwin.Change,
+    );
+    return { month, demandUnits, baselineMarginMinor: r.baseline?.marginMinor ?? null, scenarioMarginMinor: r.scenario?.marginMinor ?? null };
+  });
+  return {
+    periods: rows,
+    seasonality: seasonal ? ("LAST_YEAR" as const) : ("NOT_ENOUGH_HISTORY" as const),
+    backtest: errors.length >= 3 ? { months: errors.length, meanAbsErrorBps: Math.round((errors.reduce((a, e) => a + e, 0) / errors.length) * 10_000) } : null,
+  };
+}

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { workQueues } from "./insurance-queues.ts";
+import { APPEALABLE, workQueues } from "./insurance-queues.ts";
 import { insuranceCore } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { VERTICAL_AGGREGATES, emitOutboxEvent } from "@kiorly/vertical-framework";
@@ -180,8 +180,41 @@ export function insuranceApi(d: Deps) {
       const claims = (await c.query("select data, updated_at from insurance_claims where org_id=$1 order by updated_at desc limit 2000", [p.orgId])).rows;
       const preauths = (await c.query("select data from insurance_preauths where org_id=$1 limit 2000", [p.orgId])).rows.map((r) => r.data as Preauth);
       return workQueues(claims.map((r) => { const x = r.data as Claim; return { claimId: x.claimId, payerRef: x.payer.payerRef, currency: x.currency, status: x.status, totalMinor: x.totalMinor, approvedMinor: x.approvedMinor, paidMinor: x.paidMinor, since: [...x.history].reverse().find((h) => h.status === x.status)?.at ?? new Date(r.updated_at).toISOString() }; }),
-        preauths.map((x) => ({ id: x.preauthId, payerRef: x.payer.payerRef, status: x.status, since: x.history[0]?.at ?? d.now() })), d.now().slice(0, 10));
+        preauths.map((x) => ({ id: x.preauthId, payerRef: x.payer.payerRef, status: x.status, since: x.history[0]?.at ?? d.now() })), d.now().slice(0, 10),
+        (await c.query("select claim_id, filed_at from claim_appeals where org_id=$1 and outcome is null", [p.orgId])).rows.flatMap((a) => { const x = claims.map((r) => r.data as Claim).find((k) => k.claimId === a.claim_id); return x ? [{ id: x.claimId, payerRef: x.payer.payerRef, status: x.status, since: new Date(a.filed_at as string).toISOString() }] : []; }));
     });
   }
-  return { insuranceQueues, upsertPayer, setPriceList, listPayers, insuranceQuote, checkEligibility, createPreauth, movePreauthorisation, createClaim, claimAction, listClaims };
+
+  async function claimAppeals(p: Principal, claimId: string) {
+    requirePermission(p, "radiology.finance.view");
+    return db.tenant(p.orgId, async (c) => ({ items: (await c.query("select id, reason, filed_at, outcome, outcome_note, decided_at from claim_appeals where org_id=$1 and claim_id=$2 order by filed_at desc", [p.orgId, claimId])).rows }));
+  }
+  // records that the payer's answer is disputed; no amount changes: what the payer then decides is recorded on the claim as usual
+  async function fileAppeal(p: Principal, claimId: string, i: { reason?: unknown }) {
+    requirePermission(p, "radiology.register");
+    const reason = typeof i.reason === "string" ? i.reason.trim() : "";
+    if (reason.length < 5 || reason.length > 500) throw new DomainError("INVALID_INPUT", "reason is required");
+    return db.tenant(p.orgId, async (c) => {
+      await gate(c, p.orgId);
+      const row = (await c.query("select data from insurance_claims where org_id=$1 and id=$2 for update", [p.orgId, claimId])).rows[0]; if (!row) throw new DomainError("NOT_FOUND", "claim");
+      if (!APPEALABLE.includes((row.data as Claim).status)) throw new DomainError("INVALID_TRANSITION", "only a rejected or partly approved claim can be appealed");
+      if ((await c.query("select 1 from claim_appeals where org_id=$1 and claim_id=$2 and outcome is null", [p.orgId, claimId])).rows.length) throw new DomainError("INVALID_TRANSITION", "an appeal for this claim is already open");
+      const id = `apl_${randomUUID().slice(0, 12)}`;
+      await c.query("insert into claim_appeals(org_id,id,claim_id,reason,filed_by) values($1,$2,$3,$4,$5)", [p.orgId, id, claimId, reason, p.userId]);
+      await audit(c, p.orgId, p.userId, "CLAIM_APPEAL_FILED", "claim", claimId, { appealId: id });
+      return { id };
+    });
+  }
+  async function decideAppeal(p: Principal, id: string, i: { outcome?: unknown; note?: unknown }) {
+    requirePermission(p, "radiology.register");
+    if (!["UPHELD", "OVERTURNED", "WITHDRAWN"].includes(i.outcome as string)) throw new DomainError("INVALID_INPUT", "outcome is UPHELD, OVERTURNED or WITHDRAWN");
+    return db.tenant(p.orgId, async (c) => {
+      await gate(c, p.orgId);
+      const row = (await c.query("update claim_appeals set outcome=$3, outcome_note=$4, decided_by=$5, decided_at=now() where org_id=$1 and id=$2 and outcome is null returning claim_id", [p.orgId, id, i.outcome, typeof i.note === "string" ? i.note.slice(0, 500) : null, p.userId])).rows[0];
+      if (!row) throw new DomainError("INVALID_TRANSITION", "this appeal is not open");
+      await audit(c, p.orgId, p.userId, "CLAIM_APPEAL_DECIDED", "claim", row.claim_id as string, { appealId: id, outcome: i.outcome as string });
+      return { id, outcome: i.outcome };
+    });
+  }
+  return { claimAppeals, fileAppeal, decideAppeal, insuranceQueues, upsertPayer, setPriceList, listPayers, insuranceQuote, checkEligibility, createPreauth, movePreauthorisation, createClaim, claimAction, listClaims };
 }

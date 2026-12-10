@@ -245,6 +245,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/insurance/queues", ({ p }) => app.insuranceQueues(p));
   add("GET", "/v1/insurance/claims", ({ p, query }) => app.listClaims(p, { status: query.get("status") ?? undefined }));
   add("POST", "/v1/insurance/claims", ({ p, body }) => app.createClaim(p, body ?? {}));
+  add("GET", "/v1/insurance/claims/:id/appeals", ({ p, params }) => app.claimAppeals(p, params[0]!));
+  add("POST", "/v1/insurance/claims/:id/appeals", ({ p, params, body }) => app.fileAppeal(p, params[0]!, body ?? {}));
+  add("POST", "/v1/insurance/appeals/:id/decide", ({ p, params, body }) => app.decideAppeal(p, params[0]!, body ?? {}));
   add("POST", "/v1/insurance/claims/:id/:action", ({ p, params, body }) => app.claimAction(p, params[0]!, params[1]!, body ?? {}));
   // S19 data protection (requests, export, erasure plan, legal holds, retention review)
   add("GET", "/v1/data-requests", ({ p }) => app.listDataRequests(p));

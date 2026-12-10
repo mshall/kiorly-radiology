@@ -14,7 +14,7 @@ import type { Tx } from "./db.ts";
 import { flagOn } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
 
-import { alreadyCounted, briefingPeriod, briefingPreview, simulateFromRecords } from "./fi-planning.ts";
+import { alreadyCounted, briefingPeriod, briefingPreview, monthsBefore, projectMonths, simulateFromRecords, unitsOf } from "./fi-planning.ts";
 
 export const FI_FLAG = "radiology.financial_intelligence";
 /** The product prices, charges and takes payment in one currency today: charges and stock costs carry no other. */
@@ -188,11 +188,19 @@ export function fiApi(d: Deps) {
   }
 
   /** An estimate over the period's records. It changes nothing. */
-  async function fiSimulate(p: Principal, q: Query, body: { change?: unknown; assumptions?: unknown; variationBps?: unknown }) {
+  async function fiSimulate(p: Principal, q: Query, body: { change?: unknown; assumptions?: unknown; variationBps?: unknown; periods?: number }) {
     await gate(p, "fi.view");
     const scope = await scopeOf(p, q);
-    const records = await adapter(p, scope.branchRef).facts(scope);
-    try { return simulateFromRecords(records, scope, body ?? {}); } catch (e) {
+    const source = adapter(p, scope.branchRef);
+    const records = await source.facts(scope);
+    const input = body ?? {};
+    try {
+      const result = simulateFromRecords(records, scope, input);
+      if (input.periods === undefined) return result;
+      const history = [];
+      for (const m of monthsBefore(scope.to)) history.push({ month: m.month, units: unitsOf(await source.facts({ ...scope, from: m.from, to: m.to }), scope.currency) });
+      return { ...result, projection: projectMonths(history, result, input.change, input.periods as number) };
+    } catch (e) {
       if (e instanceof RangeError) throw new DomainError("INVALID_INPUT", e.message);
       throw e;
     }
