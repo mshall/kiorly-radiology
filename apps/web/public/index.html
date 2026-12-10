@@ -150,6 +150,11 @@
       <label><span data-i="ptSex">Sex</span> <select name="sex"><option value="" data-i="ptSexNone">Not stated</option><option value="F" data-i="ptF">Female</option><option value="M" data-i="ptM">Male</option></select></label>
       <label><span data-i="ptPhone">Phone</span> <input name="phone" type="tel" inputmode="tel" dir="ltr" autocomplete="off"></label>
       <label><span data-i="ptNid">National ID</span> <input name="nationalId" inputmode="numeric" dir="ltr" autocomplete="off"></label>
+      <label><span data-i="regType">Registration type</span> <select name="regMode"><option value="" data-i="regRoutine">Routine</option><option value="E_AUTHORIZED_REPRESENTATIVE" data-i="regDependent">Dependent (with guardian)</option><option value="F_INTERNATIONAL" data-i="regIntl">International patient</option></select></label>
+      <label data-reg="E_AUTHORIZED_REPRESENTATIVE" hidden><span data-i="regGuardian">Guardian name</span> <input name="guardianName" autocomplete="off"></label>
+      <label data-reg="E_AUTHORIZED_REPRESENTATIVE" hidden><span data-i="regRelation">Relationship</span> <select name="guardianRelation"><option value="PARENT" data-i="rel_PARENT">Parent</option><option value="LEGAL_GUARDIAN" data-i="rel_LEGAL_GUARDIAN">Legal guardian</option><option value="CAREGIVER" data-i="rel_CAREGIVER">Caregiver</option></select></label>
+      <label data-reg="F_INTERNATIONAL" hidden><span data-i="regPassport">Passport number (only the last 4 are kept)</span> <input name="docNumber" dir="ltr" autocomplete="off"></label>
+      <label data-reg="F_INTERNATIONAL" hidden><span data-i="regCountry">Issuing country code</span> <input name="docCountry" dir="ltr" maxlength="3" autocomplete="off"></label>
       <div class="row"><button type="submit" data-i="ptLookup">Look up</button> <button type="button" id="ptregister" data-i="ptRegister">Register new patient</button></div>
       <p id="ptstatus" role="status"></p>
     </form>

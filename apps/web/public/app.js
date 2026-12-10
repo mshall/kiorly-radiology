@@ -182,6 +182,7 @@ Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
   ptLookup: "Look up", ptRegister: "Register new patient", ptMatches: "Possible existing patients", ptNone: "No existing patient matches.", ptUse: "Use this patient",
+  regType: "Registration type", regRoutine: "Routine", regDependent: "Dependent (with guardian)", regIntl: "International patient", regGuardian: "Guardian name", regRelation: "Relationship", rel_PARENT: "Parent", rel_LEGAL_GUARDIAN: "Legal guardian", rel_CAREGIVER: "Caregiver", regPassport: "Passport number (only the last 4 are kept)", regCountry: "Issuing country code", e_REGISTRATION_INCOMPLETE: "This registration type is missing details.",
   ptNeed: "Name, date of birth and sex are needed to register.", ptRegistered: "Patient registered", ptFilled: "Details filled from the passport. Review them, then register.",
   ppTitle: "Kiorex Passport", ppHint: "Ask the patient to show their Kiorex Passport code. The patient approves on their own phone; you only receive what they allow.",
   ppToken: "Code text", ppRead: "Read code", ppCamera: "Scan with camera", ppWaiting: "Waiting for the patient to approve on their phone...", ppGranted: "Shared by the patient", ppNotGranted: "Not shared",
@@ -204,6 +205,7 @@ Object.assign(T.ar, {
   patients: "المرضى", ptTitle: "البحث عن مريض أو تسجيله", ptHint: "ابحث أولًا: الهاتف المشترك وحده لا يعني نفس الشخص. لا يتم أي دمج أو ربط تلقائيًا.",
   ptName: "الاسم الكامل", ptDob: "تاريخ الميلاد", ptSex: "النوع", ptSexNone: "غير محدد", ptF: "أنثى", ptM: "ذكر", ptPhone: "الهاتف", ptNid: "الرقم القومي",
   ptLookup: "بحث", ptRegister: "تسجيل مريض جديد", ptMatches: "مرضى محتملون موجودون", ptNone: "لا يوجد مريض مطابق.", ptUse: "استخدم هذا المريض",
+  regType: "نوع التسجيل", regRoutine: "عادي", regDependent: "تابع (مع ولي أمر)", regIntl: "مريض أجنبي", regGuardian: "اسم ولي الأمر", regRelation: "صلة القرابة", rel_PARENT: "والد/والدة", rel_LEGAL_GUARDIAN: "ولي أمر قانوني", rel_CAREGIVER: "مقدم رعاية", regPassport: "رقم جواز السفر (تُحفظ آخر 4 أرقام فقط)", regCountry: "رمز بلد الإصدار", e_REGISTRATION_INCOMPLETE: "بيانات هذا النوع من التسجيل غير مكتملة.",
   ptNeed: "الاسم وتاريخ الميلاد والنوع مطلوبة للتسجيل.", ptRegistered: "تم تسجيل المريض", ptFilled: "تمت تعبئة البيانات من الجواز. راجعها ثم سجّل.",
   ppTitle: "جواز كيوريكس", ppHint: "اطلب من المريض إظهار رمز جواز كيوريكس. يوافق المريض من هاتفه ولا تصلك إلا البيانات التي يسمح بها.",
   ppToken: "نص الرمز", ppRead: "قراءة الرمز", ppCamera: "مسح بالكاميرا", ppWaiting: "في انتظار موافقة المريض على هاتفه...", ppGranted: "ما شاركه المريض", ppNotGranted: "غير مشارَك",
@@ -1219,6 +1221,7 @@ function candidateRow(c, actionKey, onAction, linked) {
 const showMatches = (ul, cands, actionKey, onAction, linkedKey) => { ul.replaceChildren(); if (!cands.length) ul.append(el("li", tr("ptNone"))); for (const c of cands.slice(0, 5)) ul.append(candidateRow(c, actionKey, onAction, linkedKey === c.patientKey)); };
 const usePatient = (c) => { document.querySelector("#reception [name=patientKey]").value = c.patientKey; document.querySelector("[data-tab=reception]").click(); };
 
+ptForm.elements.regMode.addEventListener("change", () => { for (const l of ptForm.querySelectorAll("[data-reg]")) l.hidden = l.dataset.reg !== ptForm.elements.regMode.value; });
 ptForm.addEventListener("submit", async (e) => {
   e.preventDefault(); ptStatus.textContent = "";
   const v = ptValues(); const body = clean({ name: v.fullName, dob: v.dob, sex: v.sex, phone: v.phone, nationalId: v.nationalId });
@@ -1227,7 +1230,8 @@ ptForm.addEventListener("submit", async (e) => {
 $("#ptregister").addEventListener("click", async () => {
   const v = ptValues(); ptStatus.textContent = "";
   if (!v.fullName || !v.dob || (!v.sex && !v.nationalId)) { ptStatus.textContent = tr("ptNeed"); return; }
-  const draft = clean({ fullName: v.fullName, dob: v.dob, phone: v.phone, sex: v.sex, nationalId: v.nationalId });
+  const registration = !v.regMode ? undefined : v.regMode === "F_INTERNATIONAL" ? { mode: v.regMode, travelDocument: { number: v.docNumber, issuingCountry: v.docCountry } } : { mode: v.regMode, representative: { name: v.guardianName, relationship: v.guardianRelation } };
+  const draft = clean({ fullName: v.fullName, dob: v.dob, phone: v.phone, sex: v.sex, nationalId: v.nationalId, registration });
   try {
     const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorexPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);
     passportRef = null; ptStatus.textContent = `${tr("ptRegistered")}: ${r.patientKey}`; show(r);

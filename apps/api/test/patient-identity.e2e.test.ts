@@ -155,3 +155,13 @@ test("a phone number is not required, and the same name and date of birth is sti
   assert.ok((await w.app.registerPatient(r, { fullName: "No Phone Person", dob: "1975-05-05", sex: "F", confirmNotDuplicate: "different person, ID checked (synthetic)" })).patientKey);
   assert.equal((await w.db.tenant(A.orgId, (c) => c.query("select count(*)::int n from patients where full_name ilike 'no phone person' and phone_hash is null"))).rows[0].n, 2);
 });
+
+test("a dependent needs a guardian; a travel document number is never stored", async () => {
+  const r = who.reception(A.orgId);
+  const child = { fullName: "Synthetic Child Ward", dob: "2020-03-03", sex: "F" as const };
+  await rejectsCode(w.app.registerPatient(r, { ...child, registration: { mode: "E_AUTHORIZED_REPRESENTATIVE" } }), "REGISTRATION_INCOMPLETE");
+  const done = await w.app.registerPatient(r, { fullName: "Synthetic Visitor Abroad", dob: "1975-07-07", sex: "M", registration: { mode: "F_INTERNATIONAL", travelDocument: { number: "Q9988776", issuingCountry: "it" } } });
+  const row = await w.db.system(async (c) => (await c.query("select registration from patients where patient_key=$1", [done.patientKey])).rows[0]);
+  assert.equal((row!.registration as { travelDocument: { numberLast4: string } }).travelDocument.numberLast4, "8776");
+  assert.ok(!JSON.stringify(row).includes("Q9988776"));
+});

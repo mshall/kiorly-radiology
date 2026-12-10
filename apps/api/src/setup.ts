@@ -1,3 +1,4 @@
+import { assessRegistration, type RegistrationInput } from "./registration.ts";
 import { checkPrepConfig } from "./prep.ts";
 import { parseCostInputs } from "./cost-inputs.ts";
 import { parseThresholds } from "./fi-settings.ts";
@@ -270,6 +271,7 @@ export function setupApi(d: Deps) {
     dob: string;
     phone?: string;
     sex?: "M" | "F";
+    registration?: RegistrationInput;
     nationalId?: string;
     externalPatientKey?: string;
     confirmNotDuplicate?: string;
@@ -286,6 +288,8 @@ export function setupApi(d: Deps) {
     requirePermission(p, "radiology.register");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(i.dob ?? "")) throw new DomainError("DOB_INVALID", "dob must be YYYY-MM-DD");
     if (i.sex !== undefined && i.sex !== "M" && i.sex !== "F") throw new DomainError("SEX_INVALID", "sex must be M or F");
+    const mode = i.registration ? assessRegistration("radiology", { name: i.fullName, dob: i.dob, sex: i.sex }, i.registration) : null;
+    if (mode && !mode.ok) throw new DomainError("REGISTRATION_INCOMPLETE", `missing for this registration: ${mode.missing.join(", ")}`);
     const nid = i.nationalId ? validateNationalIdOrThrow(i.nationalId) : null;
     // Shared radiology registration policy (study identity): name, date of birth and sex. A valid national ID supplies sex; nothing else is filled in.
     const sex = i.sex ?? nid?.sex;
@@ -324,8 +328,8 @@ export function setupApi(d: Deps) {
       if (suspects.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone or name exists"), { candidates: suspects });
       const key = i.externalPatientKey ?? ident.newPatientKey();
       const phoneHash = phone ? sha(`${orgCode}:${canonicalPhoneDigits(phone)}`) : null;
-      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorex_passport_ref) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
-        [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null]);
+      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorex_passport_ref,registration) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+        [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null, mode?.ok ? JSON.stringify(mode.registration) : null]);
       await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, suspects.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
       await ident.auditSharedPhone(c, p, key, r.samePhone, "booking_intake");
       // ADR-110 evaluate-only after local registration (flag OFF → no-op; never sends).
