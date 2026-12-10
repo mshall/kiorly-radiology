@@ -1,0 +1,13 @@
+/* Paper surfaces for the plain-HTML Kiorly apps (kiorly-ui.css variable names). Link LAST, after the app's own stylesheet.
+   Colours only. Contrast is checked by paper.node.test.cjs. */
+:root, :root[data-theme="light"] {
+  --bg: #e7e5e0; --surface: #f8f7f4; --surface-2: #efede8; --surface-3: #e4e2dc;
+  --line: #d6d3cc; --line-strong: #b9b5ab;
+  --text: #141416; --muted: #45433d; --subtle: #4f4c45;
+}
+:root[data-theme="dark"] {
+  --bg: #2a2a2a; --surface: #363636; --surface-2: #404040; --surface-3: #4a4a4a;
+  --line: #545454; --line-strong: #6b6b6b;
+  --text: #f4f3f0; --muted: #d6d5d1; --subtle: #cac9c5;
+  --accent: #a5a0f5; --accent-hover: #c7d2fe; --accent-fg: #141416; --accent-text: #c7d2fe;
+}
