@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { workQueues } from "./insurance-queues.ts";
 import { insuranceCore } from "@kiorex/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { VERTICAL_AGGREGATES, emitOutboxEvent } from "@kiorly/vertical-framework";
@@ -171,5 +172,16 @@ export function insuranceApi(d: Deps) {
       return { claims, denials: insuranceCore.denialSummary(claims.filter((x) => x.currency === currency), currency) };
     });
   }
-  return { upsertPayer, setPriceList, listPayers, insuranceQuote, checkEligibility, createPreauth, movePreauthorisation, createClaim, claimAction, listClaims };
+  /** What the claims desk has to act on, oldest first. */
+  async function insuranceQueues(p: Principal) {
+    requirePermission(p, "radiology.finance.view");
+    return db.tenant(p.orgId, async (c) => {
+      // ponytail: newest 2000 of each; page when an organisation outgrows it
+      const claims = (await c.query("select data, updated_at from insurance_claims where org_id=$1 order by updated_at desc limit 2000", [p.orgId])).rows;
+      const preauths = (await c.query("select data from insurance_preauths where org_id=$1 limit 2000", [p.orgId])).rows.map((r) => r.data as Preauth);
+      return workQueues(claims.map((r) => { const x = r.data as Claim; return { claimId: x.claimId, payerRef: x.payer.payerRef, currency: x.currency, status: x.status, totalMinor: x.totalMinor, approvedMinor: x.approvedMinor, paidMinor: x.paidMinor, since: [...x.history].reverse().find((h) => h.status === x.status)?.at ?? new Date(r.updated_at).toISOString() }; }),
+        preauths.map((x) => ({ id: x.preauthId, payerRef: x.payer.payerRef, status: x.status, since: x.history[0]?.at ?? d.now() })), d.now().slice(0, 10));
+    });
+  }
+  return { insuranceQueues, upsertPayer, setPriceList, listPayers, insuranceQuote, checkEligibility, createPreauth, movePreauthorisation, createClaim, claimAction, listClaims };
 }

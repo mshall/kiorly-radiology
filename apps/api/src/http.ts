@@ -242,6 +242,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/insurance/eligibility", ({ p, body }) => app.checkEligibility(p, body ?? {}));
   add("POST", "/v1/insurance/preauths", ({ p, body }) => app.createPreauth(p, body ?? {}));
   add("POST", "/v1/insurance/preauths/:id/move", ({ p, params, body }) => app.movePreauthorisation(p, params[0]!, body ?? {}));
+  add("GET", "/v1/insurance/queues", ({ p }) => app.insuranceQueues(p));
   add("GET", "/v1/insurance/claims", ({ p, query }) => app.listClaims(p, { status: query.get("status") ?? undefined }));
   add("POST", "/v1/insurance/claims", ({ p, body }) => app.createClaim(p, body ?? {}));
   add("POST", "/v1/insurance/claims/:id/:action", ({ p, params, body }) => app.claimAction(p, params[0]!, params[1]!, body ?? {}));

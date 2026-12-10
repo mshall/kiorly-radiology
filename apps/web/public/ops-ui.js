@@ -32,7 +32,10 @@ export function initOps({ api, tr, errText, el, $, toast, getLang }) {
     const box = $("#oplclaims"); if (!box) return;
     let r; try { r = await api("GET", "/v1/insurance/claims"); } catch (e) { box.replaceChildren(el("p", errText(e), "hint")); return; }
     if (!r.claims.length) return empty(box, "clNone");
-    box.replaceChildren(...r.claims.map((c) => {
+    // what needs action first: one line per work queue that has something in it
+    const q = await api("GET", "/v1/insurance/queues").catch(() => null);
+    const lines = (q?.summary ?? []).filter((s) => s.count).map((s) => el("p", `${tr(`wq_${s.name}`)}: ${s.count}${Object.entries(s.openMinor).map(([cur, v]) => ` · ${money(v, cur)}`).join("")}`, "hint"));
+    box.replaceChildren(...lines, ...r.claims.map((c) => {
       const row = el("div", "", "item");
       row.append(el("strong", `${c.payer?.payerRef ?? c.payer ?? ""} · ${tr(`cs_${c.status}`)}`), el("span", ` · ${tr("clTotal")} ${money(c.totalMinor, c.currency)}${c.approvedMinor !== undefined ? ` · ${tr("clApproved")} ${money(c.approvedMinor, c.currency)}` : ""}${c.paidMinor !== undefined ? ` · ${tr("clPaid")} ${money(c.paidMinor, c.currency)}` : ""}`, "hint"));
       const act = (a) => btn(tr(`ca_${a}`), async () => { await api("POST", `/v1/insurance/claims/${encodeURIComponent(c.claimId)}/${a}`, {}); toast(tr("done")); await loadClaims(); }, a === "cancel" ? "btn ghost sm" : "btn sm");
