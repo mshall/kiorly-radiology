@@ -85,7 +85,7 @@ async function radiologySite(label: string, connected: boolean) {
     const cr = await must(R(adm, "POST", "/v1/credentials", { staffRef: "rad-1", kind, issuer: "Synthetic issuer", number: `E2E-${kind}`, issuedOn: "2024-01-01", expiresOn: "2030-01-01" }), "credential");
     await must(R({ ...adm, userId: "admin-2" }, "POST", `/v1/credentials/${cr.credentialId}/verify`, {}), "verify credential");
   }
-  s.patientKey = (await must(R(who.reception(id), "POST", "/v1/patients", { fullName: "Synthetic Patient", dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` }), "patient")).patientKey;
+  s.patientKey = (await must(R(who.reception(id), "POST", "/v1/patients", { fullName: "Synthetic Patient", sex: "F", dob: "1990-01-01", phone: `0100${Math.floor(Math.random() * 1e7)}` }), "patient")).patientKey;
   return s;
 }
 const announce = (type: string, ref: string, data: Record<string, unknown>) => ({ eventId: randomUUID(), type, aggregateType: type.startsWith("Patient") ? "PatientConsent" : "RadiologyReferral", aggregateId: ref, occurredAt: new Date().toISOString(), data });
