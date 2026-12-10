@@ -130,6 +130,13 @@ export function fiApi(d: Deps) {
     return { facts: out, coverage };
   }
 
+  function claimRow(id: string, data: { status: string; totalMinor: number; approvedMinor?: number; paidMinor?: number; history?: { status: string; at: string }[] }): NonNullable<fiDetectors.DetectorInput["claims"]>[number] {
+    const sent = data.history?.find((h) => h.status === "SUBMITTED")?.at;
+    const state = data.status === "PAID" || data.status === "REJECTED" || data.status === "DRAFT" ? data.status : "SUBMITTED";
+    return { ref: { sourceType: "insurance_claim", sourceId: id }, amountMinor: Math.max(0, Number(data.approvedMinor ?? data.totalMinor) - Number(data.paidMinor ?? 0)), state,
+      ...(state === "SUBMITTED" && sent ? { expectedPaymentBy: new Date(Date.parse(sent) + 30 * 86_400_000).toISOString().slice(0, 10) } : {}) };
+  }
+
   async function detectorInput(c: Tx, s: fiMetrics.FiScope): Promise<fiDetectors.DetectorInput> {
     const tz = await zoneOf(c, s.orgRef), [a, b] = period(s.from, s.to, tz), br = s.branchRef ?? null;
     const day = (v: unknown) => localDate(new Date(v as string).toISOString(), tz);
@@ -145,7 +152,10 @@ export function fiApi(d: Deps) {
     const machines: Row[] = cap > 0 ? await rows(`select q.id, q.branch_id, coalesce(sum(extract(epoch from (upper(t.during)-lower(t.during)))/60),0)::bigint minutes from equipment q
         left join equipment_slots t on t.equipment_id=q.id and t.active and t.booking_id not like 'downtime:%' and t.booking_id not like 'hold:%' and lower(t.during) >= $1 and lower(t.during) < $2
         where q.status<>'RETIRED' and ($3::text is null or q.branch_id=$3) group by q.id, q.branch_id`, [a, b, br]) : [];
+    // a claim waiting on the payer is late 30 days after it was sent (the same default as the work queues); a draft has no recorded deadline
+    const claims = br ? null : await rows("select id, data from insurance_claims where org_id=$1 and status <> 'CANCELLED'", [s.orgRef]);
     return {
+      ...(claims ? { claims: claims.filter((r) => (r.data as { currency?: string }).currency === s.currency).map((r) => claimRow(r.id as string, r.data as Parameters<typeof claimRow>[1])) } : {}),
       performedServices: exams.map((e) => ({ ref: { sourceType: "exam", sourceId: e.id }, branchRef: e.branch_id, serviceCode: e.service_id, performedOn: day(e.created_at),
         ...(e.charge_id && e.status !== "VOIDED" ? { invoiceRef: e.charge_id, expectedPriceMinor: Number(e.amount_minor) } : {}), ...(e.status === "VOIDED" ? { nonBillableReason: e.void_reason ?? "voided" } : {}) })),
       refunds: refunds.map((r) => ({ ref: { sourceType: "ledger_entry", sourceId: String(r.id) }, branchRef: r.branch_id, paymentId: r.payment_id, amountMinor: Number(r.amount_minor), paymentAmountMinor: Number(r.paid_minor) })),
