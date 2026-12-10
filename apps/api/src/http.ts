@@ -259,6 +259,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/analytics/kpis", ({ p, query }) => app.analyticsKpis(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }));
   add("GET", "/v1/analytics/kpis.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="kpis.csv"' }, Buffer.from(await app.analyticsCsv(p, { from: query.get("from") ?? "", to: query.get("to") ?? "", by: query.get("by") ?? undefined }))));
   add("GET", "/v1/analytics/turnaround", ({ p, query }) => app.turnaround(p, { from: query.get("from") ?? "", to: query.get("to") ?? "" }));
+  add("GET", "/v1/finance/profitability", ({ p, query }) => app.financeProfitability(p, { by: query.get("by") ?? undefined, from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence", ({ p, query }) => app.financeIntelligence(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));

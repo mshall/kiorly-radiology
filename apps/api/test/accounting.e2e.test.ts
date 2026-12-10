@@ -8,6 +8,12 @@ let w: World, S: Site;
 before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false }); });
 after(async () => { await w.close(); });
 
+test("profitability groups charges and refuses an unknown grouping", async () => {
+  const admin = who.admin(S.orgId);
+  for (const by of ["examination", "branch", "payer"]) assert.ok(Array.isArray((await w.app.financeProfitability(admin, { by })).rows));
+  await assert.rejects(w.app.financeProfitability(admin, { by: "colour" }), /examination, branch or payer/);
+});
+
 test("the journal is off without a cut-over date; then it follows the ledger, and a refund needs a second person", async () => {
   const admin = who.admin(S.orgId), desk = who.reception(S.orgId);
   const patient = await w.app.registerPatient(desk, { fullName: "Journal Test Person", dob: "1980-01-01", sex: "F" });

@@ -111,6 +111,28 @@ export function financeIntelligenceApi(d: Deps) {
       return { from: r.from, to: r.to, generatedAt: d.now(), currency: CURRENCY, insurerChargeLines: s.insurerCharges, metrics: metrics(s, await utilisation(c, p.orgId, r), r), drilldowns: DRILLDOWNS };
     });
   }
+  /**
+   * Booked revenue less consumables by examination, branch or payer (V4.3 64). A group with an unpriced consumable, or an organisation
+   * that records no stock, shows revenue and no margin. Not profit: staff, equipment, reading fees and overhead are not recorded.
+   */
+  async function financeProfitability(p: Principal, q: { by?: string; from?: string; to?: string } = {}) {
+    requirePermission(p, "radiology.finance.view"); const r = range(q), by = q.by ?? "examination";
+    if (by !== "examination" && by !== "branch" && by !== "payer") throw new DomainError("INVALID_INPUT", "by is examination, branch or payer");
+    return db.tenant(p.orgId, async (c) => {
+      const s = await sources(c, p.orgId, r);
+      const charges = (await c.query(`select x.exam_id, x.code, x.description, x.payer, x.amount_minor, b.branch_id, br.name branch_name from charge_items x
+          join bookings b on b.id=x.booking_id left join branches br on br.id=b.branch_id where x.status<>'VOIDED' and x.created_at between $1 and $2 limit ${MAX_ROWS + 1}`, [r.a, r.b])).rows as Row[];
+      const rows = new Map<string, { key: string; name: string; examinations: number; revenueMinor: number; knownCostMinor: number; unpriced: number }>();
+      for (const x of charges) {
+        const [key, name] = by === "examination" ? [x.code, x.description] : by === "branch" ? [x.branch_id, x.branch_name ?? x.branch_id] : [x.payer, x.payer];
+        const row = rows.get(key) ?? rows.set(key, { key, name, examinations: 0, revenueMinor: 0, knownCostMinor: 0, unpriced: 0 }).get(key)!;
+        row.examinations += 1; row.revenueMinor += Number(x.amount_minor);
+        for (const u of s.used.filter((m) => m.exam_id === x.exam_id)) if (u.amount_minor === null) row.unpriced += 1; else row.knownCostMinor += u.amount_minor;
+      }
+      return { by, from: r.from, to: r.to, currency: CURRENCY, basis: "charges not voided, less consumables recorded against the examination", truncated: charges.length > MAX_ROWS,
+        rows: [...rows.values()].map(({ knownCostMinor, unpriced, ...x }) => { const known = s.tracksStock && !unpriced; return { ...x, consumableCostMinor: known ? knownCostMinor : null, marginMinor: known ? x.revenueMinor - knownCostMinor : null }; }).sort((a, b) => b.revenueMinor - a.revenueMinor) };
+    });
+  }
   async function financeDrilldown(p: Principal, id: string, q: { from?: string; to?: string } = {}) {
     requirePermission(p, "radiology.finance.view"); const r = range(q);
     if (!(DRILLDOWNS as readonly string[]).includes(id)) throw new DomainError("NOT_FOUND", "metric");
@@ -160,5 +182,5 @@ export function financeIntelligenceApi(d: Deps) {
     });
     return layout;
   }
-  return { financeIntelligence, financeDrilldown, commandCenter, saveCommandCenterLayout };
+  return { financeProfitability, financeIntelligence, financeDrilldown, commandCenter, saveCommandCenterLayout };
 }
