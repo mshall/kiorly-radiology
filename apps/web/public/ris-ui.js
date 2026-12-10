@@ -144,7 +144,9 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       if (x.payUrl && ["REQUIRES_METHOD", "REQUIRES_ACTION"].includes(x.status)) { const inp = el("input"); inp.readOnly = true; inp.value = x.payUrl; inp.dir = "ltr"; inp.setAttribute("aria-label", tr("kpLink")); li.append(inp); }
       for (const f of x.refunds ?? []) li.append(el("p", `${tr("kpRefundAsked")}: ${money(f.amountMinor)} · ${tr("kps_" + (f.status === "SUCCEEDED" ? "REFUNDED" : f.status === "FAILED" ? "FAILED" : "PROCESSING"))}`, "hint"));
       const refundable = x.capturedMinor - x.refundedMinor - (x.refunds ?? []).filter((f) => f.status === "REQUESTED").reduce((a, f) => a + f.amountMinor, 0);
-      if (refundable > 0 && can("radiology.finance.view")) li.append(btn("kpRefund", guard(async () => { const why = await ask({ title: "cfKpRefund", body: "cfKpRefundBody", confirmKey: "kpRefund", reason: true }); if (!why) return; await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments/${encodeURIComponent(x.intentId)}/refunds`, { amountMinor: refundable, reason: why }); toast(tr("kpRefundAsked")); await onlinePay(box, r); }), "danger"));
+      if (refundable > 0 && can("radiology.finance.view")) li.append(btn("kpRefund", guard(async () => { const why = await ask({ title: "cfKpRefund", body: "cfKpRefundBody", confirmKey: "kpRefund", reason: true }); if (!why) return; try { await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments/${encodeURIComponent(x.intentId)}/refunds`, { amountMinor: refundable, reason: why }); }
+        catch (e) { if (e?.data?.code !== "REFUND_NEEDS_APPROVAL") throw e; await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/refund-requests`, { amountMinor: refundable, reason: why }); toast(tr("rrSent")); return; }
+        toast(tr("kpRefundAsked")); await onlinePay(box, r); }), "danger"));
       box.append(li);
     }
     if (["REQUESTED", "CONFIRMED", "CHECKED_IN"].includes(r.state)) { const row = el("div", undefined, "row"); for (const [k, purpose] of [["kpDeposit", "DEPOSIT"], ["kpFull", "FULL"]]) row.append(btn(k, guard(async () => { await api("POST", `/v1/bookings/${encodeURIComponent(r.id)}/online-payments`, { purpose }); await onlinePay(box, r); }), purpose === "FULL" ? "primary" : "ghost")); box.append(row); }
@@ -364,9 +366,22 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   $("#critrefresh").addEventListener("click", critical);
 
   // ---------------- Billing ----------------
+  // refunds waiting for a second person (from the accounting cut-over); after approval the refund is made from the booking
+  async function refundRequests() {
+    let box = $("#rrbox"); if (!box) { box = el("div", undefined, "stack"); box.id = "rrbox"; $("#billstatus").before(box); }
+    box.replaceChildren(); if (!can("radiology.finance.view")) return;
+    let rows; try { rows = await api("GET", "/v1/refund-requests"); } catch { return; }
+    if (!rows.length) return;
+    box.append(el("h3", tr("rrTitle")), ...rows.map((r) => {
+      const row = el("div", undefined, "row item"); row.append(el("span", `${money(r.amountMinor)} · ${r.reason}`, "grow"));
+      row.append(r.approved ? el("span", tr("rrApproved"), "tag ok") : r.mine ? el("span", tr("rrWaiting"), "tag warn") : btn("rrApprove", guard(async () => { await api("POST", `/v1/refund-requests/${encodeURIComponent(r.id)}/approve`, {}); await refundRequests(); }), "primary"));
+      return row;
+    }));
+  }
   async function billing() {
     const out = $("#billout"), status = $("#billstatus"); out.replaceChildren(); status.textContent = "";
     if (!(await loadMe())) { status.textContent = tr("needSignin"); return; }
+    await refundRequests();
     let rows; try { rows = await api("GET", `/v1/billing/charges${$("#billfilter").value ? `?status=${$("#billfilter").value}` : ""}`); } catch (e) { status.textContent = errText(e); return; }
     if (!rows.length) { showEmpty(out, "emptyBilling", "emptyBillingHint"); return; }
     const t = el("table", undefined, "grid"), thead = el("thead"), hr = el("tr"); for (const k of ["date", "service", "amount", "stateCol", "actions"]) { const th = el("th", tr(k)); th.scope = "col"; hr.append(th); } thead.append(hr); t.append(thead);

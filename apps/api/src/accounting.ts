@@ -58,6 +58,13 @@ export function accountingApi(d: Deps) {
     });
   }
 
+  /** Requests not yet used by a refund. */
+  async function openRefundRequests(p: Principal) {
+    requirePermission(p, "radiology.finance.view");
+    return db.tenant(p.orgId, async (c) => (await c.query("select id, booking_id, amount_minor, reason, requested_by, approved_by from refund_request where org_id=$1 and used_key is null order by created_at limit 200", [p.orgId])).rows
+      .map((r) => ({ id: r.id as string, bookingId: r.booking_id as string, amountMinor: Number(r.amount_minor), reason: r.reason as string, mine: r.requested_by === p.userId, approved: !!r.approved_by })));
+  }
+
   /** A booking is delivered when its first report is released. Off until a cut-over date exists. */
   async function journal(p: Principal, q: { month?: string }) {
     requirePermission(p, "radiology.finance.view");
@@ -112,5 +119,5 @@ export function accountingApi(d: Deps) {
     });
   }
 
-  return { requestRefund, approveRefund, accountingJournal: journal };
+  return { requestRefund, approveRefund, openRefundRequests, accountingJournal: journal };
 }

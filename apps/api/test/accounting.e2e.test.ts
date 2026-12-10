@@ -28,6 +28,7 @@ test("the journal is off without a cut-over date; then it follows the ledger, an
   await assert.rejects(w.app.refund(admin, booking, 50000, "journal-refund"), /different person/);
   const asked = await w.app.requestRefund(admin, booking, { amountMinor: 50000, reason: "cancelled by patient" });
   await assert.rejects(w.app.approveRefund(admin, asked.id), /cannot approve/);
+  assert.deepEqual((await w.app.openRefundRequests(admin)).map((r) => [r.id, r.mine, r.approved]), [[asked.id, true, false]]);
   await w.app.approveRefund({ ...admin, userId: "second-person" }, asked.id);
   await w.app.refund(admin, booking, 50000, "journal-refund");
   const after_ = await w.app.accountingJournal(admin, { month }) as { netDebitByAccountMinor: Record<string, Record<string, number>>; exceptions: unknown[] };

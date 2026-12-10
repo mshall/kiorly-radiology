@@ -263,6 +263,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
   add("GET", "/v1/accounting/journal", ({ p, query }) => app.accountingJournal(p, { month: query.get("month") ?? undefined }));
   add("POST", "/v1/bookings/:id/refund-requests", ({ p, params, body }) => app.requestRefund(p, params[0]!, body));
+  add("GET", "/v1/refund-requests", ({ p }) => app.openRefundRequests(p));
   add("POST", "/v1/refund-requests/:id/approve", ({ p, params }) => app.approveRefund(p, params[0]!));
   add("PUT", "/v1/command-center/layout", ({ p, body }) => app.saveCommandCenterLayout(p, body));
   // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
