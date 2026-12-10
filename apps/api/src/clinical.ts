@@ -1,4 +1,5 @@
 import { protocolBlocker } from "./protocols.ts";
+import { useRefundApproval } from "./accounting.ts";
 import { featureOn, flagOn, requireFeature } from "./pacs-integration.ts";
 import { credentialStanding } from "./credentials.ts";
 import { consumeHold, sweepHolds } from "./holds.ts";
@@ -712,6 +713,7 @@ export function clinicalApi(d: Deps) {
       // a retry with the same key is a replay: answered with the recorded state before the amount check (the check would wrongly refuse it once the first refund exhausted the payment)
       if ((pay.applied_keys as string[]).includes(`refund:${key}`)) return { state: pay.state as string, replayed: true };
       if (!Number.isInteger(amountMinor) || amountMinor <= 0 || already + amountMinor > paid) throw new DomainError("REFUND_EXCEEDS_PAID", "refund exceeds the amount paid");
+      await useRefundApproval(c, p.orgId, bookingId, amountMinor, `refund:${pay.id}:${key}:`, d.now()); // before any money moves
       if (pay.charge_ref) await d.pay.refund({ idempotencyKey: `refund:${key}`, chargeId: pay.charge_ref, amountMinor });
       const full = already + amountMinor === paid;
       const r = await transitionRow(c, "payments", paymentMachine, pay.id, full ? "refund_full" : "refund_part", { key: `refund:${key}`, actor: p.userId, at: d.now() });

@@ -1,4 +1,5 @@
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
+import { useRefundApproval } from "./accounting.ts";
 import { DomainError as VfError, cancelOpenIntents, payClientOf, payKey, paymentsWithRefunds, recordRefundRequest, refundCheck, requestRefund, startPaymentLink, merchantFor, postLedger, receivePayCallback, recordIntent, FINAL_INTENT } from "@kiorly/vertical-framework";
 import type { CallbackVerifier, OnlinePayOrgConfig, OperatingModel, PayClientPort } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
@@ -77,6 +78,8 @@ export function onlinePaymentsApi(d: PayDeps) {
     if (reason.length < 3) throw new DomainError("REASON_REQUIRED", "a refund needs a reason");
     // no flag check: with radiology.kiorly_pay off, payments already made stay serviceable (contracts 1.50.0), so their refunds still go through Kiorly Pay
     const chk = await db.tenant(p.orgId, (c) => refundCheck(c, { orgId: p.orgId, intentId, subjectType: "radiology_booking", subjectId: bookingId, amountMinor: amount, reason, lock: true })).catch(conv);
+    // keyed by intent, so a retry of the same refund reuses its approval
+    await db.tenant(p.orgId, (c) => useRefundApproval(c, p.orgId, bookingId, amount, `online-refund:${intentId}:${chk.n}`, d.now()));
     const rf = await requestRefund(client(), { orgId: p.orgId, intentId, amountMinor: amount, label: "booking refund", idempotencyKey: payKey("rad", "refund", intentId, chk.n) }).catch(conv);
     return db.tenant(p.orgId, async (c) => {
       const out = await recordRefundRequest(c, { orgId: p.orgId, refundId: rf.refundId, intentId, amountMinor: amount, reason: chk.reason, now: d.now() });

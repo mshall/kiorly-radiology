@@ -1,0 +1,35 @@
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { buildSite, createWorld, who } from "./helpers.ts";
+import type { Site, World } from "./helpers.ts";
+
+let w: World, S: Site;
+before(async () => { w = await createWorld(); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false }); });
+after(async () => { await w.close(); });
+
+test("the journal is off without a cut-over date; then it follows the ledger, and a refund needs a second person", async () => {
+  const admin = who.admin(S.orgId), desk = who.reception(S.orgId);
+  const patient = await w.app.registerPatient(desk, { fullName: "Journal Test Person", dob: "1980-01-01", sex: "F" });
+  const booking = await w.db.tenant(S.orgId, async (c) => {
+    const id = `bk_${randomUUID().slice(0, 8)}`;
+    await c.query("insert into payments(id,org_id,booking_id,state,state_version,amount_minor) values($1,$2,$3,'UNPAID',0,50000)", [randomUUID(), S.orgId, id]);
+    return id;
+  });
+  assert.ok(patient.patientKey);
+  await w.app.pay(desk, booking, "CASH", "journal-pay-1");
+  const month = new Date().toISOString().slice(0, 7);
+  assert.equal((await w.app.accountingJournal(admin, { month })).status, "NOT_ENABLED");
+  await w.db.system((c) => c.query(`insert into accounting_cutover(org_id, starts_on, set_by) values ('${S.orgId}', '${month}-01', 'test')`));
+  const j = await w.app.accountingJournal(admin, { month });
+  assert.equal(j.status, "ENABLED");
+  const net = (j as { netDebitByAccountMinor: Record<string, Record<string, number>> }).netDebitByAccountMinor.EGP!;
+  assert.deepEqual([net.CASH, net.CUSTOMER_DEPOSITS, net.REVENUE], [50000, -50000, undefined]);
+  await assert.rejects(w.app.refund(admin, booking, 50000, "journal-refund"), /different person/);
+  const asked = await w.app.requestRefund(admin, booking, { amountMinor: 50000, reason: "cancelled by patient" });
+  await assert.rejects(w.app.approveRefund(admin, asked.id), /cannot approve/);
+  await w.app.approveRefund({ ...admin, userId: "second-person" }, asked.id);
+  await w.app.refund(admin, booking, 50000, "journal-refund");
+  const after_ = await w.app.accountingJournal(admin, { month }) as { netDebitByAccountMinor: Record<string, Record<string, number>>; exceptions: unknown[] };
+  assert.deepEqual([after_.netDebitByAccountMinor.EGP!.CASH, after_.exceptions.length], [0, 0]);
+});

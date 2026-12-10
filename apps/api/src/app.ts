@@ -1,4 +1,5 @@
 import { onlinePaymentsApi } from "./online-payments.ts";
+import { accountingApi } from "./accounting.ts";
 import { subscriptionApi } from "./subscription.ts";
 import { referenceApi } from "./reference-sync.ts";
 import { selfSignupApi } from "./self-signup.ts";
@@ -92,7 +93,7 @@ export function buildApp(d0: Deps) {
     bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never, recordSurveyResponse: (o, s, r) => engagement!.recordSurveyResponse(o, s, r), recordProviderRating: (o, r) => engagement!.recordProviderRating(o, r) });
   return { ...vertical, ...setup, ...clinical, bookingEvent, ...online, payCallback, ...subscription, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...reviewsApi(d), ...terminologyApi(d), ...referenceApi(d), ...selfSignupApi(d, (p, i) => ris!.onboardOrganization(p, i as never)), features: async (p: import("./auth.ts").Principal) => { needPerm(p, "radiology.view"); return { flags: await d.db.tenant(p.orgId, (c) => effectiveFlags(c, p.orgId)) }; }, ...reconciliationApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
-    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...financeIntelligenceApi(d), ...fiApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
+    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...financeIntelligenceApi(d), ...accountingApi(d), ...fiApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
     ...kiorexConnectApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }
