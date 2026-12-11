@@ -14,14 +14,14 @@
   --kc-edge: rgba(20,20,22,0.56);
   --kc-glow: 0%;
   --kc-shadow: 0 0 0 1px rgba(20,20,22,.05), inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,34,20,.35), 0 2px 4px rgba(40,34,20,.04);
-  --kc-primary: #3730a3;
+  --kc-primary: #362FA2;
   --kc-on-primary: #ffffff;
   --kc-danger: #b91c1c;
   --kc-warning: #92400e;
   --kc-success: #166534;
-  --kc-accent: #3730a3;
-  --kc-accent-text: #3730a3;
-  --kc-chip: #3730a3;
+  --kc-accent: #362FA2;
+  --kc-accent-text: #362FA2;
+  --kc-chip: #362FA2;
   --kc-on-chip: #ffffff;
 }
 :root[data-theme="dark"], .dark, [data-theme="dark"] {
@@ -47,9 +47,9 @@
   --kc-on-chip: #141416;
 }
 [data-kc-brand="kiorex"], [data-theme="light"] [data-kc-brand="kiorex"] {
-  --kc-accent: #3730a3;
-  --kc-accent-text: #3730a3;
-  --kc-chip: #3730a3;
+  --kc-accent: #362FA2;
+  --kc-accent-text: #362FA2;
+  --kc-chip: #362FA2;
   --kc-on-chip: #ffffff;
 }
 [data-kc-brand="clinic"], [data-theme="light"] [data-kc-brand="clinic"] {
