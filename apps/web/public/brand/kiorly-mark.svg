@@ -1,5 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="206 206 688 468" role="img" aria-label="Kiorly mark">
-  <polyline points="373,237 505,440 373,643" fill="none" stroke="#3730A3" stroke-width="38"/>
-  <polyline points="720,237 588,440 720,643" fill="none" stroke="#818CF8" stroke-width="38"/>
-  <path d="M222 440 H510 L525 428 L540 466 L557 392 L574 460 L588 441 H877" fill="none" stroke="#E8735E" stroke-width="11" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="329.1" y="213.8" width="20.88" height="127.6" rx="10.44" fill="#6D28D9"/>
+  <rect x="329.1" y="538.6" width="20.88" height="127.6" rx="10.44" fill="#6D28D9"/>
+  <rect x="375.5" y="254.4" width="20.88" height="116" rx="10.44" fill="#6D28D9"/>
+  <rect x="375.5" y="509.6" width="20.88" height="116" rx="10.44" fill="#6D28D9"/>
+  <rect x="421.9" y="295" width="20.88" height="101.5" rx="10.44" fill="#6D28D9"/>
+  <rect x="421.9" y="483.5" width="20.88" height="101.5" rx="10.44" fill="#6D28D9"/>
+  <rect x="468.3" y="335.6" width="20.88" height="78.3" rx="10.44" fill="#6D28D9"/>
+  <rect x="468.3" y="466.1" width="20.88" height="78.3" rx="10.44" fill="#6D28D9"/>
+  <path d="M253.7 440 L485.7 440 L508.9 416.8 L535 358.8 L561.1 521.2 L587.2 393.6 L607.5 440 L845.3 440" fill="none" stroke="#E8735E" stroke-width="15.08" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="609.82" y="335.6" width="20.88" height="78.3" rx="10.44" fill="#A855F7"/>
+  <rect x="609.82" y="466.1" width="20.88" height="78.3" rx="10.44" fill="#A855F7"/>
+  <rect x="656.22" y="295" width="20.88" height="101.5" rx="10.44" fill="#A855F7"/>
+  <rect x="656.22" y="483.5" width="20.88" height="101.5" rx="10.44" fill="#A855F7"/>
+  <rect x="702.62" y="254.4" width="20.88" height="116" rx="10.44" fill="#A855F7"/>
+  <rect x="702.62" y="509.6" width="20.88" height="116" rx="10.44" fill="#A855F7"/>
+  <rect x="749.02" y="213.8" width="20.88" height="127.6" rx="10.44" fill="#A855F7"/>
+  <rect x="749.02" y="538.6" width="20.88" height="127.6" rx="10.44" fill="#A855F7"/>
 </svg>
