@@ -74,7 +74,8 @@ test("direct cost stays partial for a performed examination even when every cons
     await c.query("insert into stock_items(org_id,sku,name,unit,tracks_lots,tracks_expiry,min_qty,max_qty,unit_cost_minor) values($1,'GEL','Gel','ml',false,false,0,100,50)", [s.orgId]);
     const at = (await c.query("select created_at from exams where id=$1", [f.examId])).rows[0].created_at as Date;
     await c.query("insert into stock_movements(org_id,lot_id,sku,location_ref,kind,qty,at,by_ref,procedure_ref,idempotency_key) values($1,'l1','GEL','room','CONSUME',-4,$2,'tech',$3,'cost-k1')", [s.orgId, at, f.examId]);
-    return at.toISOString().slice(0, 10);
+    // the finance view counts the organisation's own local day, so take the exam's day in that zone (not UTC: they differ for two hours a day)
+    return (await c.query("select (e.created_at at time zone o.timezone)::date::text d from exams e join organizations o on o.id=e.org_id where e.id=$1", [f.examId])).rows[0].d as string;
   });
   const all = Object.values((await view(s, day, day)).sections).flat() as any[];
   const cost = all.find((m) => m?.id === "FI.COST.DIRECT" || m?.id === "FI.MARGIN.GROSS");
