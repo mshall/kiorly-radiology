@@ -7,9 +7,10 @@ import type { App } from "./app.ts";
 import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
 import { requestStats } from "@kiorex/engines";
+import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
 
 const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
-  UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
+  WORKSPACE_STALE: 409, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
@@ -32,6 +33,12 @@ export class RateLimiter {
 
 type Handler = (ctx: { p: Principal; body: any; raw: string; params: string[]; query: URLSearchParams; headers: IncomingMessage["headers"] }) => Promise<unknown>;
 interface Route { method: string; path: string; re: RegExp; auth: boolean; h: Handler }
+
+/** The Passport subject of a staff session lives on its staff link; a session without one (dev sign-in) is not gated. */
+async function staffWorkspaceStale(app: App, p: Principal, contextId: string | string[] | undefined): Promise<boolean> {
+  const sub = await app.passportSubOf(p.orgId, p.userId);
+  return !!sub && workspaceStale({ sub, localOrgId: p.orgId, contextId });
+}
 
 export function buildServer(app: App, tokens: TokenService, opts: { staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const stats = opts.stats ?? new requestStats.ApiStats(); const AVAILABILITY = { name: "api-availability", target: 0.999 };
@@ -490,6 +497,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
       const raw = Buffer.concat(chunks).toString();
       const body = chunks.length ? JSON.parse(raw) : {};
       const p = route.auth ? tokens.verify(req.headers.authorization?.replace(/^Bearer /, "")) : (undefined as unknown as Principal);
+      if (p?.role === "STAFF" && workspaceGateOn() && await staffWorkspaceStale(app, p, req.headers[WORKSPACE_HEADER])) throw new DomainError("WORKSPACE_STALE", "This workspace changed. Open it again from the workspace switcher.");
       const out = await route.h({ p, body, raw, params: route.re.exec(url.pathname)!.slice(1), query: url.searchParams, headers: req.headers });
       if (out instanceof RawResponse) { res.writeHead(out.status, { "cache-control": "no-store", ...out.headers }); return void res.end(out.body); }
       bump("2xx"); send(res, 200, out);
