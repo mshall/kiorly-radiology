@@ -2,7 +2,7 @@ import type { Attestor, PacsAdapter, PatientPort, PayPort, NotificationPort } fr
 import type { SecretStore, PacsPolicy, PacsLogger, DriveEndpoints } from "@kiorly/radiology-adapters";
 import type { Db, Tx } from "./db.ts";
 import type { TokenService, Principal } from "./auth.ts";
-import type { KiorexPassportClient, PassportConn } from "./kiorex-passport.client.ts";
+import type { MarketplacePassportClient, PassportConn } from "./kiorex-passport.client.ts";
 
 /** Google Drive runtime. `mode: "mock"` talks to the in-process mock server (test mode); `real` needs the founder-provided OAuth client (secret references, never values). */
 export interface DriveRuntime {
@@ -41,7 +41,7 @@ export interface Deps {
   /** S17: the TrueType font for shaped PDFs (RM_PDF_FONT_PATH, parsed by the engine). Absent = Latin-only PDF plus the printable HTML. */
   pdfFont?: import("@kiorex/engines").pdfDocument.Font;
   /** Kiorex Passport scan (provider side). Absent = the in-process mock (KIOREX_PASSPORT_MODE=mock is the default). `conn` returns the registered RADIOLOGY partner credentials for real mode. */
-  passport?: { client: KiorexPassportClient; conn: () => PassportConn | null };
+  passport?: { client: MarketplacePassportClient; conn: () => PassportConn | null };
   /** Secret store for PACS credentials and Drive tokens. Absent = the PACS and Drive integrations answer SECRETS_NOT_CONFIGURED (fail closed). */
   secrets?: SecretStore;
   pacsPolicy?: PacsPolicy; pacsLogger?: PacsLogger;

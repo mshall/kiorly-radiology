@@ -81,13 +81,13 @@ export const unseal = (enc: string): string | undefined => {
   return tag === p[3] ? s : undefined;
 };
 const isEnrolment = (code: unknown): code is string => typeof code === "string" && !!enrolmentIdOf(code);
-const kiorexHost = () => (process.env.KIOREX_BASE_URL ?? process.env.KIOREX_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+const marketplaceHost = () => (process.env.KIOREX_BASE_URL ?? process.env.KIOREX_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
 const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhost:${process.env.PORT ?? "3300"}`).replace(/\/+$/, "");
 const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorex-connect-status:${orgId}`).digest("base64url");
 const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
 const newSecret = () => randomBytes(32).toString("base64url");
 
-export function kiorexConnectApi(d: Deps) {
+export function marketplaceConnectApi(d: Deps) {
   const { db } = d;
 
   async function loadDoc(orgId: string): Promise<Doc> {
@@ -201,7 +201,7 @@ export function kiorexConnectApi(d: Deps) {
       },
     });
     const ts = Math.floor(Date.now() / 1000);
-    const host = kiorexHost();
+    const host = marketplaceHost();
     const headers = signIntakeRequest({ secret: code ?? intakeKey!, body, timestamp: ts, enrolmentCode: code });
     let res: Response;
     try {

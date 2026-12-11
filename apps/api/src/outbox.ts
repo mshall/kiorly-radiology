@@ -8,7 +8,7 @@ import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Db, Tx } from "./db.ts";
-import { KIOREX_ROUTED, RADIOLOGY_AGGREGATES, contractPort } from "./wire.ts";
+import { MARKETPLACE_ROUTED, RADIOLOGY_AGGREGATES, contractPort } from "./wire.ts";
 
 /**
  * Transactional outbox: the event row commits with the business change. Queued for Kiorex (PENDING) only when the organisation is connected AND the Kiorex
@@ -18,7 +18,7 @@ import { KIOREX_ROUTED, RADIOLOGY_AGGREGATES, contractPort } from "./wire.ts";
 export async function emit(c: Tx, orgId: string, name: RadiologyEventName, payload: Record<string, string | number | boolean>, idempotencyKey: string, at: string): Promise<void> {
   const ev = buildEvent(name, { organizationId: orgId, ...payload }, { eventId: randomUUID(), occurredAt: at, tenantId: orgId, idempotencyKey });
   // shared KVF emit (S24 merge): strict contract check in test suites, PENDING only when connected and routed; a release for a patient with no Kiorex link stays local
-  await emitOutboxEvent(c, ev as never, { aggregates: RADIOLOGY_AGGREGATES, contract: contractPort, routed: KIOREX_ROUTED, strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key",
+  await emitOutboxEvent(c, ev as never, { aggregates: RADIOLOGY_AGGREGATES, contract: contractPort, routed: MARKETPLACE_ROUTED, strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key",
     keepLocal: (e) => e.name === "RadiologyReportReleased" && typeof payload.patientRef !== "string",
     strictFill: (e, data) => { if (e.name === "RadiologyReportReleased" && data.patientRef === undefined) data.patientRef = "LOCAL_ONLY_NO_KIOREX_LINK"; } });
 }

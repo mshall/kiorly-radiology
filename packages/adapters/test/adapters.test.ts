@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { Server } from "node:http";
-import { OrthancAdapter, KiorexPayAdapter, InMemoryInventory } from "../src/index.ts";
+import { OrthancAdapter, MarketplacePayAdapter, InMemoryInventory } from "../src/index.ts";
 import { ingestInstance, integrity, reconcileStudy } from "@kiorly/radiology-domain";
 
 /** In-process fake that mimics the documented Orthanc REST shapes. It proves the adapter's request/response handling, NOT interoperability with a real Orthanc. */
@@ -68,12 +68,12 @@ test("pay: idempotency header, live keys refused, outage mapped", async () => {
     if (String(u).includes("boom")) return new Response("{}", { status: 502 });
     return new Response(JSON.stringify({ id: "x_" + calls.length }), { status: 200 });
   }) as unknown as typeof fetch;
-  const p = new KiorexPayAdapter({ baseUrl: "https://pay.test", apiKey: "test_key_1", fetch: fake });
+  const p = new MarketplacePayAdapter({ baseUrl: "https://pay.test", apiKey: "test_key_1", fetch: fake });
   const c = await p.createCharge({ idempotencyKey: "k1", organizationId: "o", bookingId: "b", amountMinor: 5000, currency: "EGP" });
   assert.equal(c.chargeId, "x_1"); assert.equal(calls[0]!.key, "k1"); assert.equal(calls[0]!.body.amountMinor, 5000);
   const r = await p.refund({ idempotencyKey: "k2", chargeId: c.chargeId, amountMinor: 1000 });
   assert.equal(r.refundId, "x_2"); assert.equal(calls[1]!.path, "/v1/charges/x_1/refunds");
-  assert.throws(() => new KiorexPayAdapter({ baseUrl: "https://pay.test", apiKey: "sk_live_abc" }), /live keys/);
+  assert.throws(() => new MarketplacePayAdapter({ baseUrl: "https://pay.test", apiKey: "sk_live_abc" }), /live keys/);
   await assert.rejects(p.refund({ idempotencyKey: "k3", chargeId: "boom", amountMinor: 1 }), (e: any) => e.code === "PAY_UNAVAILABLE");
 });
 

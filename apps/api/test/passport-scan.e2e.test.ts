@@ -6,7 +6,7 @@ import type { Server } from "node:http";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
-import { MockKiorexPassportClient, PassportClientError, RealKiorexPassportClient, parseMockToken, passportMode, signKiorlyRequest } from "../src/kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, PassportClientError, RealMarketplacePassportClient, parseMockToken, passportMode, signKiorlyRequest } from "../src/kiorex-passport.client.ts";
 import { draftFromFields } from "../src/passport-scan.ts";
 
 /** Provider-side Kiorex Passport scan (mock mode) for Radiology. Synthetic people only. */
@@ -110,10 +110,10 @@ test("HTTP routes: redeem, poll and confirm over the real server", async () => {
 test("mock client: modes, token shape, single use, per-organisation pseudonym", async () => {
   assert.equal(passportMode({}), "mock"); assert.equal(passportMode({ KIOREX_PASSPORT_MODE: "real" }), "real");
   assert.deepEqual(parseMockToken("kxhp1.mock.approve.p1_ab"), { scenario: "approve", nonce: "p1_ab" }); assert.equal(parseMockToken("kxhp1.x"), null);
-  const c = new MockKiorexPassportClient();
+  const c = new MockMarketplacePassportClient();
   assert.equal((await c.redeem("o1", null, { token: "kxhp1.mock.granted.p3_x" })).kind, "GRANTED");
   await assert.rejects(c.redeem("o1", null, { token: "kxhp1.mock.granted.p3_x" }), (e: PassportClientError) => e.code === "PASSPORT_TOKEN_REPLAYED");
-  assert.notEqual(MockKiorexPassportClient.refOf("o1", "p1"), MockKiorexPassportClient.refOf("o2", "p1"));
+  assert.notEqual(MockMarketplacePassportClient.refOf("o1", "p1"), MockMarketplacePassportClient.refOf("o2", "p1"));
   assert.deepEqual(draftFromFields({ name: { en: "Only English" } }), { fullName: "Only English", nameEn: "Only English" }); assert.equal(draftFromFields({ dob: "1990-01-01" }), null);
 });
 
@@ -124,8 +124,8 @@ test("real client: partner request signature matches the contracts scheme, the s
   assert.equal(h["X-Kiorly-Signature"], createHmac("sha256", conn.clientSecret).update(canonical).digest("base64url")); assert.equal(Object.keys(h).some((k) => /secret/i.test(k)), false);
   let seen: { url?: string; init?: RequestInit } = {};
   const fake = (status: number, body: unknown) => (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response(JSON.stringify(body), { status }); }) as unknown as typeof fetch;
-  const r = await new RealKiorexPassportClient(fake(202, { status: "PENDING_PATIENT_APPROVAL", approvalId: "ap1", pollAfterSeconds: 3 })).redeem("o", conn, { token: "kxhp1.a.b" });
+  const r = await new RealMarketplacePassportClient(fake(202, { status: "PENDING_PATIENT_APPROVAL", approvalId: "ap1", pollAfterSeconds: 3 })).redeem("o", conn, { token: "kxhp1.a.b" });
   assert.equal(r.kind, "PENDING"); assert.equal(seen.url, "http://kiorex.test/api/v1/partner/passport/redeem"); assert.equal(JSON.parse(String(seen.init!.body)).providerProduct, "RADIOLOGY");
-  await assert.rejects(new RealKiorexPassportClient(fake(410, { code: "PASSPORT_TOKEN_EXPIRED" })).redeem("o", conn, { token: "t" }), (e: PassportClientError) => e.status === 410 && e.code === "PASSPORT_TOKEN_EXPIRED");
-  await assert.rejects(new RealKiorexPassportClient(fake(200, {})).redeem("o", null, { token: "t" }), (e: PassportClientError) => e.code === "PASSPORT_NOT_CONNECTED");
+  await assert.rejects(new RealMarketplacePassportClient(fake(410, { code: "PASSPORT_TOKEN_EXPIRED" })).redeem("o", conn, { token: "t" }), (e: PassportClientError) => e.status === 410 && e.code === "PASSPORT_TOKEN_EXPIRED");
+  await assert.rejects(new RealMarketplacePassportClient(fake(200, {})).redeem("o", null, { token: "t" }), (e: PassportClientError) => e.code === "PASSPORT_NOT_CONNECTED");
 });

@@ -3,8 +3,8 @@ import { audit } from "./db.ts";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
-import { MockKiorexPassportClient, PASSPORT_REQUEST_FIELDS, PassportClientError } from "./kiorex-passport.client.ts";
-import type { KiorexPassportClient, PassportFields, PassportResult } from "./kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, PASSPORT_REQUEST_FIELDS, PassportClientError } from "./kiorex-passport.client.ts";
+import type { MarketplacePassportClient, PassportFields, PassportResult } from "./kiorex-passport.client.ts";
 import type { IdentityMatchResponse, IdentityQuery } from "./patient-identity.ts";
 
 export const PASSPORT_REF_RE = /^kxpr_[A-Za-z0-9_-]{8,64}$/;
@@ -38,7 +38,7 @@ type Matcher = (p: Principal, i: IdentityQuery & { workflow?: string }) => Promi
 /** Provider-side Kiorex Passport scan for Radiology: redeem a scanned code, poll the patient's approval, then (staff decision) link an existing patient or create a new one. */
 export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
   const { db } = d;
-  const fallback: KiorexPassportClient = new MockKiorexPassportClient();
+  const fallback: MarketplacePassportClient = new MockMarketplacePassportClient();
   const client = () => d.passport?.client ?? fallback;
   const conn = () => d.passport?.conn() ?? null;
   const rec = (p: Principal, action: string, entityId: string, detail: Record<string, unknown>) => db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, action, "patient", entityId, detail));

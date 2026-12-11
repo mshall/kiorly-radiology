@@ -30,7 +30,7 @@ export class PassportClientError extends Error {
 
 export interface PassportConn { baseUrl: string; clientKey: string; clientSecret: string }
 export interface RedeemInput { token: string; requestedFields?: string[]; providerName?: string }
-export interface KiorexPassportClient {
+export interface MarketplacePassportClient {
   redeem(orgId: string, conn: PassportConn | null, i: RedeemInput): Promise<PassportResult>;
   approval(orgId: string, conn: PassportConn | null, approvalId: string): Promise<PassportResult>;
 }
@@ -62,7 +62,7 @@ export const parseMockToken = (token: string): { scenario: string; nonce: string
 
 interface MockApproval { orgId: string; scenario: string; person: (typeof MOCK_PEOPLE)[number]; requested: string[]; polls: number; delivered: boolean }
 
-export class MockKiorexPassportClient implements KiorexPassportClient {
+export class MockMarketplacePassportClient implements MarketplacePassportClient {
   private readonly used = new Set<string>();
   private readonly approvals = new Map<string, MockApproval>();
   private seq = 0;
@@ -76,7 +76,7 @@ export class MockKiorexPassportClient implements KiorexPassportClient {
     const grantedFields = want.filter((f) => allow.includes(f));
     const fields: PassportFields = {};
     for (const f of grantedFields) { if (f === "name") fields.name = { ...person.name }; else if (f === "dob") fields.dob = person.dob; else if (f === "sex") fields.sex = person.sex; else if (f === "phone") fields.phone = person.phone; else if (f === "nationalIdLast4") fields.nationalIdLast4 = person.nationalIdLast4; }
-    return { kind: "GRANTED", kiorexPatientRef: MockKiorexPassportClient.refOf(orgId, person.key), subjectKind: "SELF", contactIsGuardian: false, grantedFields, notGrantedFields: want.filter((f) => !allow.includes(f)), fields };
+    return { kind: "GRANTED", kiorexPatientRef: MockMarketplacePassportClient.refOf(orgId, person.key), subjectKind: "SELF", contactIsGuardian: false, grantedFields, notGrantedFields: want.filter((f) => !allow.includes(f)), fields };
   }
 
   async redeem(orgId: string, _conn: PassportConn | null, i: RedeemInput): Promise<PassportResult> {
@@ -123,7 +123,7 @@ ${createHash("sha256").update(body, "utf8").digest("hex")}`;
   return { "X-Kiorly-Client-Key": conn.clientKey, "X-Kiorly-Timestamp": timestamp, "X-Kiorly-Nonce": nonce, "X-Kiorly-Signature": createHmac("sha256", conn.clientSecret).update(canonical).digest("base64url") };
 }
 
-export class RealKiorexPassportClient implements KiorexPassportClient {
+export class RealMarketplacePassportClient implements MarketplacePassportClient {
   private readonly doFetch: typeof fetch;
   constructor(doFetch: typeof fetch = fetch) { this.doFetch = doFetch; }
 

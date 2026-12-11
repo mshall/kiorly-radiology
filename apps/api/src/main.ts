@@ -17,7 +17,7 @@ import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import { identityFeatureEnabled } from "./patient-identity.ts";
 import { noPacs, noPay, manualIdentity, webhookNotifier, unconfiguredNotifier } from "./production-adapters.ts";
-import { MockKiorexPassportClient, RealKiorexPassportClient, passportMode } from "./kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, RealMarketplacePassportClient, passportMode } from "./kiorex-passport.client.ts";
 import { signedWebhookSender } from "@kiorly/vertical-framework";
 import { dispatchOutbox } from "./outbox.ts";
 import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
@@ -105,9 +105,9 @@ buildServer(app, tokens, { staff: staffSignIn(db, tokens, env), metricsToken: en
 /** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {
   // production never runs the mock: without partner credentials the real client answers 503 PASSPORT_NOT_CONNECTED (fail closed)
-  if (passportMode(e) !== "real" && !production) return { client: new MockKiorexPassportClient(), conn: () => null };
+  if (passportMode(e) !== "real" && !production) return { client: new MockMarketplacePassportClient(), conn: () => null };
   const baseUrl = e.KIOREX_BASE_URL, clientKey = e.KIOREX_PARTNER_CLIENT_KEY, clientSecret = e.KIOREX_PARTNER_CLIENT_SECRET;
-  return { client: new RealKiorexPassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
+  return { client: new RealMarketplacePassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
 }
 // ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); RM_COMMS_PURGE=off stops it.
 if (env.RM_COMMS_PURGE !== "off") setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();
