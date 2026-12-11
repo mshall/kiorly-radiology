@@ -51,7 +51,7 @@ type Doc = {
 const DEV_KEK = "dev-kek-change-me-dev-kek-change-me!";
 export const connectKek = (env: Record<string, string | undefined> = process.env): string => {
   const k = env.INTEGRATION_KEK;
-  if (env.RM_MODE === "production") { if (!k || k.length < 32 || k === DEV_KEK) throw new DomainError("SECRETS_NOT_CONFIGURED", "Kiorex Connect needs INTEGRATION_KEK (32+ characters) in production"); return k; }
+  if (env.RM_MODE === "production") { if (!k || k.length < 32 || k === DEV_KEK) throw new DomainError("SECRETS_NOT_CONFIGURED", "Kiorly Connect needs INTEGRATION_KEK (32+ characters) in production"); return k; }
   return k ?? DEV_KEK;
 };
 const kek = () => connectKek();
@@ -173,7 +173,7 @@ export function marketplaceConnectApi(d: Deps) {
     const code = o.enrolmentCode?.trim();
     const intakeKey = doc0.intakeKeyEnc ? unseal(doc0.intakeKeyEnc) : undefined;
     if (code && !isEnrolment(code)) throw new DomainError("INVALID_INPUT", "Enrolment code is not valid");
-    if (!code && !intakeKey) throw new DomainError("CONFLICT", "Enter the enrolment code Kiorex gave you");
+    if (!code && !intakeKey) throw new DomainError("CONFLICT", "Enter the enrolment code Kiorly gave you");
     const org = (await db.system((c) => c.query("select name, country from organizations where id=$1", [p.orgId]))).rows[0];
     const clientKey = newClientKey();
     const clientSecret = newSecret();
@@ -207,12 +207,12 @@ export function marketplaceConnectApi(d: Deps) {
     try {
       res = await fetch(`${host}/api/v1${INTAKE_PATH}`, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
     } catch {
-      throw new DomainError("PROVIDER_ERROR", "Kiorex could not be reached");
+      throw new DomainError("PROVIDER_ERROR", "Kiorly could not be reached");
     }
     if (!res.ok) {
       throw new DomainError(
         res.status === 401 ? "INVALID_SIGNATURE" : "CONFLICT",
-        res.status === 401 ? "Kiorex rejected the enrolment code" : "Kiorex rejected the connection request",
+        res.status === 401 ? "Kiorly rejected the enrolment code" : "Kiorly rejected the connection request",
       );
     }
     const sent = (await res.json()) as { id: string; intakeKey?: string };

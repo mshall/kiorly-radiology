@@ -112,7 +112,7 @@ test("registry stores a copy: later mutation of the input cannot change the regi
   assert.equal(reg.get(m.id)!.status, "BUILD");
 });
 
-test("four operating combinations: Kiorex outage never removes internal capabilities", () => {
+test("four operating combinations: Kiorly outage never removes internal capabilities", () => {
   const m = buildRef();
   for (const structure of ["INDEPENDENT_ORGANIZATION", "INTEGRATED_DEPARTMENT"] as const) {
     const up = resolveOperatingMode(m, ctx(m, { structure, kiorex: "CONNECTED" }));

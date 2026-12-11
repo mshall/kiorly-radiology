@@ -4,7 +4,7 @@
  * `marketplaceFacing` capabilities only operate when the vertical is Kiorex connected (see operating-mode.ts).
  */
 export const CAPABILITY_CATALOGUE = {
-  "patient-management": { owner: "Patient registry per product + Kiorex Passport shared identity", marketplaceFacing: false },
+  "patient-management": { owner: "Patient registry per product + Kiorly Passport shared identity", marketplaceFacing: false },
   "staff-management": { owner: "Product staff/RBAC", marketplaceFacing: false },
   "organization-management": { owner: "Product tenant/organisation", marketplaceFacing: false },
   "branch-management": { owner: "Product branches", marketplaceFacing: false },
@@ -18,18 +18,18 @@ export const CAPABILITY_CATALOGUE = {
   "inventory-management": { owner: "Inventory engine (Pharmacy/Lab FEFO lots)", marketplaceFacing: false },
   "equipment-management": { owner: "Equipment registry (Lab analyzers, Quality module pattern)", marketplaceFacing: false },
   "billing": { owner: "Product invoices", marketplaceFacing: false },
-  "payments": { owner: "Kiorly Pay (@kiorex/pay-contract, Kiorex Pay)", marketplaceFacing: false },
+  "payments": { owner: "Kiorly Pay (@kiorex/pay-contract, Kiorly Pay)", marketplaceFacing: false },
   "insurance": { owner: "Insurance engine (not built; Phase 1)", marketplaceFacing: false },
   "accounting": { owner: "Export only (no tax-authority reporting, ADR-011)", marketplaceFacing: false },
   "notifications": { owner: "Notification and communication engine (KX-24, mocked providers)", marketplaceFacing: false },
-  "marketplace-publishing": { owner: "Kiorex marketplace integration via HMAC REST + outbox", marketplaceFacing: true },
+  "marketplace-publishing": { owner: "Kiorly marketplace integration via HMAC REST + outbox", marketplaceFacing: true },
   "secure-documents": { owner: "Document storage and retention (KX-25)", marketplaceFacing: false },
   "audit-logging": { owner: "Product audit log", marketplaceFacing: false },
   "reporting": { owner: "Analytics module per product", marketplaceFacing: false },
   "ai-integration": { owner: "Per-product AI gateway (KX-11); clinical AI stays disabled", marketplaceFacing: false },
   "subscription-management": { owner: "Subscription/entitlement kernel (kernel-adapter)", marketplaceFacing: false },
   "consent": { owner: "Consent engine (PatientConsent, record share consent)", marketplaceFacing: false },
-  "patient-results-access": { owner: "Kiorex vault / patient portal", marketplaceFacing: true },
+  "patient-results-access": { owner: "Kiorly vault / patient portal", marketplaceFacing: true },
   // KVF 1.2 (ADR dental golden path): reusable primitives that a second vertical needed; the owner is the KVF module plus the
   // engine that already does the I/O. The vertical keeps its own chart schema, plan rules and work-order types.
   "specialty-charting": { owner: "KVF charting.ts (versioned, sealed site-keyed chart snapshots and comparison); each vertical owns its chart schema", marketplaceFacing: false },

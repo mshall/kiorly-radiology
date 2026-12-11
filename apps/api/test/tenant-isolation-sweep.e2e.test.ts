@@ -26,7 +26,7 @@ const NO_ORG_ID: Record<string, string> = {
   schema_migrations: "migration bookkeeping, no tenant data",
   referrals: "cross-tenant by design (issuer and claimant); RLS on issuer_org_id / claimed_org_id",
   inbox: "idempotency keys only (source, key), no payload",
-  reference_rad_procedures: "E20: the platform's LOINC/RSNA Radiology Playbook from the Kiorex reference feed, the same for every centre; no tenant data; written only by the sync",
+  reference_rad_procedures: "E20: the platform's LOINC/RSNA Radiology Playbook from the Kiorly reference feed, the same for every centre; no tenant data; written only by the sync",
   reference_catalogue_state: "E20: sync state of that platform list (sequence, attribution, last status); no tenant data",
   plan_prices: "E33: the platform's plan price list (edition, market, interval), the same for every centre; no tenant data; written only by a Kiorly administrator",
 };

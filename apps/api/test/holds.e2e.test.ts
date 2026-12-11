@@ -23,7 +23,7 @@ test("a hold blocks the slot for everyone else; the same patient's booking with 
   const b = await w.app.createBooking(rec(), { serviceId: S.usService, patientKey: S.patientKey, equipmentId: S.us, start: t.start, end: t.end, holdId: h.holdId });
   assert.ok(b.bookingId);
   const got = await w.app.getBookingHold(rec(), h.holdId); assert.equal(got.state, "CONFIRMED"); assert.equal(got.bookingRef, b.bookingId);
-  const held = await outbox("VerticalBookingHeld"); assert.equal(held.length, 1); assert.equal(held[0].p.depositRequiredMinor, 10000); assert.equal(held[0].status, "SENT", "local only: no Kiorex receiver yet");
+  const held = await outbox("VerticalBookingHeld"); assert.equal(held.length, 1); assert.equal(held[0].p.depositRequiredMinor, 10000); assert.equal(held[0].status, "SENT", "local only: no Kiorly receiver yet");
   assert.deepEqual((await outbox("VerticalBookingHoldResolved")).map((r: any) => r.p.outcome), ["CONFIRMED"]);
   await rejectsCode(w.app.releaseBookingHold(rec(), h.holdId), "INVALID_TRANSITION");
 });

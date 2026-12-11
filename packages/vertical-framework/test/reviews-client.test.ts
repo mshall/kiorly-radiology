@@ -17,7 +17,7 @@ test("list: signed GET with the organisation, page and unreplied; reply: signed 
   const r = await c.replyToReview("org_a", "rv_1", "  Sorry for the wait; we added a second scanner slot.  "); assert.equal(r.reply.at, "2027-01-13T09:00:00Z");
   assert.equal(seen[1]!.method, "PUT"); assert.deepEqual(JSON.parse(seen[1]!.body!), { text: "Sorry for the wait; we added a second scanner slot." });
 });
-test("errors keep Kiorex's codes and never echo text; bounds, unreachable and unconfigured", async () => {
+test("errors keep Kiorly's codes and never echo text; bounds, unreachable and unconfigured", async () => {
   answer = { status: 422, body: { code: "REPLY_NEEDS_REPHRASE", categories: ["insult"], message: "contains: the offending words" } };
   await assert.rejects(c.replyToReview("org_a", "rv_1", "rude words"), (e: any) => e.code === "REPLY_NEEDS_REPHRASE" && e.details.categories[0] === "insult" && !/offending|rude/.test(e.message));
   answer = { status: 404, body: { code: "REVIEW_NOT_FOUND" } }; await assert.rejects(c.replyToReview("org_a", "rv_x", "thanks"), (e: any) => e.code === "REVIEW_NOT_FOUND");

@@ -67,7 +67,7 @@ const archiveDelete = async (studyUid: string) => {
   try { for (const u of [ARCHIVE, MODALITY]) { const r = (await (await fetch(`${u}/tools/lookup`, { method: "POST", headers: { authorization: AUTH }, body: studyUid })).json()) as { Path: string }[]; for (const x of r) await fetch(`${u}${x.Path}`, { method: "DELETE", headers: { authorization: AUTH } }); } } catch { /* cleanup only */ }
 };
 
-t("modality C-STORE -> background index -> report -> release -> patient and Kiorex read-through; every view audited once; objects are encrypted in the bucket", async () => {
+t("modality C-STORE -> background index -> report -> release -> patient and Kiorly read-through; every view audited once; objects are encrypted in the bucket", async () => {
   await enable(A); await connect(A);
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp-managed-1' where org_id=$1 and patient_key=$2", [A.orgId, A.patientKey]));
   const f = await fullFlow(w, A, { hh: "09", until: "acquired" }); const studyUid = newUid();

@@ -42,7 +42,7 @@ test("checklist and tour: the owner path for an administrator, focus into the po
   const { context, page, problems } = await open(w.tokens.sign(adm, 3600));
   await page.click("#helpbtn"); await page.waitForSelector("#kuitour:not([hidden]) .kui-tour-list li");
   assert.equal(await page.inputValue("#kuitour select"), "owner");
-  assert.equal(await page.locator("#kuitour .kui-tour-list li").count(), 5, "owner checklist: staff, PACS, catalogue, plan, Kiorex");
+  assert.equal(await page.locator("#kuitour .kui-tour-list li").count(), 5, "owner checklist: staff, PACS, catalogue, plan, Kiorly");
   await page.click("#kuitour .btn.primary"); await page.waitForSelector(".kui-tour-pop:not([hidden])");
   assert.equal(await page.evaluate(() => document.activeElement?.closest(".kui-tour-pop") !== null), true, "focus moves into the popover");
   assert.match(await page.textContent(".kui-tour-pop h3"), /Today at a glance/);

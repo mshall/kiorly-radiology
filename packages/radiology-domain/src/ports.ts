@@ -7,13 +7,13 @@
 export interface PortSpec { name: string; version: string; existingImplementation: string; status: "EXISTS_REUSE" | "EXISTS_EXTEND" | "NOT_BUILT_DEFINE_PORT" }
 
 export const SHARED_ENGINE_PORTS: PortSpec[] = [
-  { name: "PatientEngine", version: "1.0.0", existingImplementation: "Per-product patient registries + Kiorex Passport shared identity; integrated departments use the host organisation registry", status: "EXISTS_EXTEND" },
-  { name: "IdentityAuthorizationEngine", version: "1.0.0", existingImplementation: "Kiorex Passport (OIDC), per-product RBAC, scope-of-practice (ADR-029)", status: "EXISTS_REUSE" },
+  { name: "PatientEngine", version: "1.0.0", existingImplementation: "Per-product patient registries + Kiorly Passport shared identity; integrated departments use the host organisation registry", status: "EXISTS_EXTEND" },
+  { name: "IdentityAuthorizationEngine", version: "1.0.0", existingImplementation: "Kiorly Passport (OIDC), per-product RBAC, scope-of-practice (ADR-029)", status: "EXISTS_REUSE" },
   { name: "OrganizationEngine", version: "1.0.0", existingImplementation: "Tenant/organisation/branch per product; Organization.edition pattern (ADR-031)", status: "EXISTS_EXTEND" },
   { name: "ReferralEngine", version: "1.0.0", existingImplementation: "eRx snapshot/revocation/prescriber gate pattern (Clinic) reused; radiology referral in this package follows it", status: "EXISTS_EXTEND" },
-  { name: "BookingEngine", version: "1.0.0", existingImplementation: "Clinic appointments + resource availability; Kiorex holds with Idempotency-Key", status: "EXISTS_EXTEND" },
+  { name: "BookingEngine", version: "1.0.0", existingImplementation: "Clinic appointments + resource availability; Kiorly holds with Idempotency-Key", status: "EXISTS_EXTEND" },
   { name: "WorkflowEngine", version: "1.0.0", existingImplementation: "Typed state machines per domain (this package's state-machine.ts), no generic BPM engine", status: "EXISTS_REUSE" },
-  { name: "PayEngine", version: "1.0.0", existingImplementation: "@kiorex/pay-contract + Kiorex Pay (ledger, PSP adapters, settlement)", status: "EXISTS_REUSE" },
+  { name: "PayEngine", version: "1.0.0", existingImplementation: "@kiorex/pay-contract + Kiorly Pay (ledger, PSP adapters, settlement)", status: "EXISTS_REUSE" },
   { name: "InventoryEngine", version: "1.0.0", existingImplementation: "Pharmacy/Lab inventory (lots, FEFO, POs, stock counts)", status: "EXISTS_EXTEND" },
   { name: "EquipmentEngine", version: "1.0.0", existingImplementation: "Lab analyzers + quality/maintenance module pattern", status: "EXISTS_EXTEND" },
   { name: "InsuranceEngine", version: "1.0.0", existingImplementation: "None; define port, build in Phase 1", status: "NOT_BUILT_DEFINE_PORT" },

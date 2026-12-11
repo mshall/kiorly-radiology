@@ -22,12 +22,12 @@ groups:
         expr: rm_outbox_dead > 0
         for: 10m
         labels: { severity: ticket }
-        annotations: { summary: "Events to Kiorex are dead-lettered", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
+        annotations: { summary: "Events to Kiorly are dead-lettered", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
       - alert: OutboxBacklog
         expr: rm_outbox_pending > 200
         for: 15m
         labels: { severity: ticket }
-        annotations: { summary: "Outbox backlog is growing: Kiorex may be unreachable", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
+        annotations: { summary: "Outbox backlog is growing: Kiorly may be unreachable", runbook: "_docs/radiology/RAD_RUNBOOKS.md#kiorex-unreachable" }
       - alert: PatientNotificationsDeadLettered
         expr: rm_notifications_dead > 0
         for: 10m

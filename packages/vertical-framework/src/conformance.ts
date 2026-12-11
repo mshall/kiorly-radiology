@@ -32,15 +32,15 @@ export function runConformance(m: VerticalManifest): ConformanceResult {
       };
       const r = resolveOperatingMode(m, base);
       const tag = `${structure}/${kiorex}`;
-      check(r.hardKiorexDependency === false, `${tag}: hard Kiorex dependency`);
+      check(r.hardKiorexDependency === false, `${tag}: hard Kiorly dependency`);
       if (m.status === "SCAFFOLD") { check(!r.verticalAvailable, `${tag}: scaffold became available`); continue; }
       check(r.verticalAvailable, `${tag}: not available with everything granted: ${r.unavailableReasons.join(",")}`);
       const nonMarket = m.capabilities.filter((c) => !CAPABILITY_CATALOGUE[c].marketplaceFacing);
       check(nonMarket.every((c) => r.effectiveCapabilities.includes(c)), `${tag}: a non-marketplace capability is missing`);
       if (kiorex === "DISCONNECTED") check(!r.marketplaceActive, `${tag}: marketplace active while disconnected`);
       const down = resolveOperatingMode(m, { ...base, kiorexReachable: false });
-      check(nonMarket.every((c) => down.effectiveCapabilities.includes(c)), `${tag}: Kiorex outage removed a non-marketplace capability`);
-      check(!down.marketplaceActive, `${tag}: marketplace accepting bookings while Kiorex unreachable`);
+      check(nonMarket.every((c) => down.effectiveCapabilities.includes(c)), `${tag}: Kiorly outage removed a non-marketplace capability`);
+      check(!down.marketplaceActive, `${tag}: marketplace accepting bookings while Kiorly unreachable`);
       const off = resolveOperatingMode(m, { ...base, enabledFlags: [] });
       if (enabledFlagKey(m) !== null) check(!off.verticalAvailable, `${tag}: available with every flag off`);
       else check(nonMarket.every((c) => off.effectiveCapabilities.includes(c)), `${tag}: base product lost an internal capability with flags off`);

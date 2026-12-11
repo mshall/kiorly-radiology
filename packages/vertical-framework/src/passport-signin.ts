@@ -47,9 +47,9 @@ export function passportSignIn(cfg: PassportSignInConfig | null, o: { fetch?: ty
     const c = need();
     if (disc && now() - disc.at < 300_000) return disc.doc;
     const res = await f(`${c.issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(5000) }).catch(() => null);
-    if (!res || !res.ok) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorex Passport could not be reached");
+    if (!res || !res.ok) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorly Passport could not be reached");
     const doc = (await res.json()) as Discovery;
-    if (!doc.authorization_endpoint || !doc.token_endpoint) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorex Passport discovery is incomplete");
+    if (!doc.authorization_endpoint || !doc.token_endpoint) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorly Passport discovery is incomplete");
     disc = { at: now(), doc }; return doc;
   }
   async function jwks(force = false): Promise<Map<string, JsonWebKey>> {
@@ -102,7 +102,7 @@ export function passportSignIn(cfg: PassportSignInConfig | null, o: { fetch?: ty
     const d = await discovery();
     const body = new URLSearchParams({ grant_type: "authorization_code", code: i.code, redirect_uri: i.redirectUri, client_id: c.clientId, code_verifier: i.codeVerifier });
     const res = await f(d.token_endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body, signal: AbortSignal.timeout(8000) }).catch(() => null);
-    if (!res) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorex Passport could not be reached");
+    if (!res) throw new DomainError("PASSPORT_UNAVAILABLE", "Kiorly Passport could not be reached");
     const tok = (await res.json().catch(() => ({}))) as { id_token?: string; error?: string };
     if (!res.ok || !tok.id_token) throw fail(tok.error ?? `token endpoint answered ${res.status}`);
     return verifyIdToken(tok.id_token, i.nonce);

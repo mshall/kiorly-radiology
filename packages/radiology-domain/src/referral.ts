@@ -108,7 +108,7 @@ export function receiveExternalPaperReferral(doc: ReferralDocument, actor: strin
  * The centre holds an announcement, not the issuer's attestation, so the record is MANUALLY_CONFIRMED with the method recorded, never DIGITAL_ATTESTED.
  */
 export function acceptAnnouncedReferral(doc: ReferralDocument, actor: string, method: string, now: string): ReferralRecord {
-  if (doc.source !== "KIORLY_CLINIC" && doc.source !== "KIOREX_DIGITAL") throw new DomainError("NOT_ANNOUNCED", "only Clinic or Kiorex announcements are accepted this way");
+  if (doc.source !== "KIORLY_CLINIC" && doc.source !== "KIOREX_DIGITAL") throw new DomainError("NOT_ANNOUNCED", "only Clinic or Kiorly announcements are accepted this way");
   const confirmed = confirmExternalManually(receiveExternalPaperReferral({ ...doc, source: "EXTERNAL_PAPER" }, actor, now), actor, method, now);
   return { ...confirmed, document: { ...confirmed.document, source: doc.source }, audit: confirmed.audit.map((a) => (a.action === "RECEIVED_UNVERIFIED_EXTERNAL" ? { ...a, action: "RECEIVED_ANNOUNCEMENT" } : a)) };
 }

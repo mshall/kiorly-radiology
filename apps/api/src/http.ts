@@ -323,7 +323,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/admin/onboard", ({ p, body }) => app.onboardOrganization(p, body));
   add("GET", "/v1/me", ({ p }) => app.whoami(p));
   add("GET", "/v1/mobile/bootstrap", ({ p }) => app.mobileBootstrap(p));
-  if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorex Passport OIDC
+  if (opts.devLogin) { // development and simulated mode only (main.ts); production signs in through Kiorly Passport OIDC
     add("GET", "/v1/auth/dev-orgs", async () => ({ orgs: await app.mobileDevOrgs() }), false);
     add("POST", "/v1/auth/dev-login", ({ body }) => app.mobileDevLogin(String(body?.orgSlug ?? ""), String(body?.role ?? "")), false);
   }
@@ -443,7 +443,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
       if (!code) { console.error(e); return json(500, { code: "INTERNAL", message: "unexpected error" }); }
       return json(PARTNER_STATUS[code] ?? 409, { code, message: (e as Error).message }); }
   };
-  add("GET", "/partner/v1/handshake", partner(({ auth, query }) => app.partnerHandshake(auth, query.get("orgRef"))), false); // OB-29: Kiorex's live Passport ping
+  add("GET", "/partner/v1/handshake", partner(({ auth, query }) => app.partnerHandshake(auth, query.get("orgRef"))), false); // OB-29: Kiorly's live Passport ping
   add("GET", "/partner/v1/facilities", partner(({ auth }) => app.partnerListFacilities(auth)), false);
   add("GET", "/partner/v1/facilities/:id/services", partner(({ auth, params }) => app.partnerListServices(auth, params[0]!)), false);
   add("GET", "/partner/v1/facilities/:id/slots", partner(({ auth, params, query }) => app.partnerListSlots(auth, params[0]!, { serviceId: query.get("serviceId"), from: query.get("from"), to: query.get("to") })), false);

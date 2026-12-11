@@ -390,7 +390,7 @@ test("radiology manifest passes the framework conformance suite across all four 
   assert.equal(new VerticalRegistry().register(radiologyManifest), undefined);
 });
 
-test("the four combinations run through one engine definition: Kiorex disconnected keeps every internal capability", () => {
+test("the four combinations run through one engine definition: Kiorly disconnected keeps every internal capability", () => {
   const m = radiologyManifest;
   const base = (structure: OperatingContext["structure"], kiorex: OperatingContext["kiorex"]): OperatingContext => ({
     structure, kiorex, country: "EG", grantedEntitlements: m.entitlements.map((e) => e.key), enabledFlags: m.featureFlags.map((f) => f.key),

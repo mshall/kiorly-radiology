@@ -21,19 +21,19 @@ const CODES: Record<number, string> = { 401: "KIOREX_UNAUTHENTICATED", 403: "FOR
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export function reviewsClient(cfg: ReviewsClientConfig | null) {
-  const need = () => { if (!cfg?.baseUrl) throw new DomainError("NOT_CONFIGURED", "replies to Kiorex reviews are not configured (KIOREX_API_URL)"); return cfg; };
+  const need = () => { if (!cfg?.baseUrl) throw new DomainError("NOT_CONFIGURED", "replies to Kiorly reviews are not configured (KIOREX_API_URL)"); return cfg; };
   async function call<T>(method: "GET" | "PUT", pathAndQuery: string, orgRef: string, body?: unknown): Promise<T> {
     const c = need(); const raw = body === undefined ? undefined : JSON.stringify(body);
     const path = pathAndQuery.split("?")[0]!;
     const headers = { "content-type": "application/json", accept: "application/json", ...c.sign({ method, path, ...(raw ? { body: raw } : {}) }), "X-Kiorly-Org-Ref": orgRef };
     let res: Response;
     try { res = await (c.fetch ?? fetch)(`${c.baseUrl}${pathAndQuery}`, { method, headers, ...(raw ? { body: raw } : {}), signal: AbortSignal.timeout(c.timeoutMs ?? 10_000) }); }
-    catch { throw new DomainError("KIOREX_UNAVAILABLE", "Kiorex could not be reached"); }
+    catch { throw new DomainError("KIOREX_UNAVAILABLE", "Kiorly could not be reached"); }
     const json = await res.json().catch(() => ({})) as Record<string, unknown>;
     if (res.ok) return json as T;
     const code = typeof json.code === "string" && /^[A-Z0-9_]{1,60}$/.test(json.code) ? json.code : CODES[res.status] ?? "KIOREX_UNAVAILABLE";
     const cats = Array.isArray(json.categories) ? (json.categories as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 10) : undefined;
-    throw new DomainError(code, `Kiorex answered ${res.status} (${code})`, cats ? { categories: cats } : undefined);
+    throw new DomainError(code, `Kiorly answered ${res.status} (${code})`, cats ? { categories: cats } : undefined);
   }
   /** One page (20, newest first) of this organisation's reviews; `unreplied` lists only those without a reply. */
   async function listReviews(orgRef: string, q: { page?: number; unreplied?: boolean } = {}): Promise<ReviewPage> {

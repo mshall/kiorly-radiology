@@ -128,12 +128,12 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
   constructor(doFetch: typeof fetch = fetch) { this.doFetch = doFetch; }
 
   private async call(conn: PassportConn | null, method: "GET" | "POST", path: string, body?: unknown): Promise<{ status: number; json: Record<string, unknown> }> {
-    if (!conn) throw new PassportClientError(503, "PASSPORT_NOT_CONNECTED", "This radiology deployment has no Kiorex partner credentials");
+    if (!conn) throw new PassportClientError(503, "PASSPORT_NOT_CONNECTED", "This radiology deployment has no Kiorly partner credentials");
     const raw = body === undefined ? "" : JSON.stringify(body);
     const headers = signKiorlyRequest(conn, method, path, raw);
     let res: Response;
     try { res = await this.doFetch(`${conn.baseUrl.replace(/\/+$/, "")}${path}`, { method, headers: { ...headers, ...(raw ? { "content-type": "application/json" } : {}) }, body: raw || undefined, signal: AbortSignal.timeout(8000) }); }
-    catch { throw new PassportClientError(503, "PASSPORT_UNREACHABLE", "Kiorex could not be reached"); }
+    catch { throw new PassportClientError(503, "PASSPORT_UNREACHABLE", "Kiorly could not be reached"); }
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
     if (res.status >= 400) throw new PassportClientError(res.status, typeof json.code === "string" ? json.code : `KIOREX_${res.status}`);
     return { status: res.status, json };

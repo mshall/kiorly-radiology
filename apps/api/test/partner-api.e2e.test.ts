@@ -117,7 +117,7 @@ test("cancel is refused once the examination has started", async () => {
   assert.equal((await call(base, "GET", "/partner/v1/bookings/kx_ib_5", token())).body.status, "IN_PROGRESS");
 });
 
-test("1.36.0 relay: Kiorex relays a referral into the centre's inbox with radiology.partner.inbox; duplicates are ignored; unknown or disconnected organisations are 404; then the referral can be booked", async () => {
+test("1.36.0 relay: Kiorly relays a referral into the centre's inbox with radiology.partner.inbox; duplicates are ignored; unknown or disconnected organisations are 404; then the referral can be booked", async () => {
   const ev = { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: "rr-relay", occurredAt: "2027-01-10T08:00:00.000Z",
     data: { referralId: "rr-relay", clinicId: "clinic-x", patientRef: "clinic-pt", version: 1, modality: "US", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: digest, trustLevel: "PLATFORM_ATTESTED", consentToken: "ct-rr-relay" } };
   assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.read" }), { organizationId: S.orgId, source: "kiorex", event: ev })).body.code, "FORBIDDEN_SCOPE");
@@ -185,7 +185,7 @@ test("S01 holds through the partner API: the app holds a free slot (not offered 
   assert.equal((await call(base, "POST", "/partner/v1/holds", token({ scope: "radiology.partner.read" }), { facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at })).body.code, "FORBIDDEN_SCOPE");
 });
 
-test("OB-29 handshake: Kiorex's Passport client-credentials ping is accepted with a valid token only; it reveals no centre data, and says only whether a centre is reachable", async () => {
+test("OB-29 handshake: Kiorly's Passport client-credentials ping is accepted with a valid token only; it reveals no centre data, and says only whether a centre is reachable", async () => {
   // fails closed with no Passport trust; a bad signature, another audience or a missing scope is refused
   assert.equal((await call(bareBase, "GET", "/partner/v1/handshake", token())).status, 503);
   assert.equal((await call(base, "GET", "/partner/v1/handshake")).status, 401);

@@ -133,9 +133,9 @@ try {
   check("report signed and released over HTTP", rel.state === "RELEASED");
   const got = await waitFor(() => kxReceived.some((e) => e.type === "RadiologyReportReleased"));
   const relEv = kxReceived.find((e) => e.type === "RadiologyReportReleased");
-  check("RadiologyReportReleased reached the Kiorex receiver, signed and contract-valid", got && !!relEv?.sigOk && !!relEv?.contractOk);
-  check("the event carries the patient's Kiorex reference and the seal hash, never the local key or report text", relEv?.env.data.patientRef === "kxp_e2e_1" && /^[a-f0-9]{64}$/.test(relEv?.env.data.contentHash ?? "") && !relEv?.raw.includes(S.patientKey) && !/synthetic\)|Synthetic Patient/.test(relEv?.raw ?? ""));
-  check("only report events went to Kiorex (no local events leaked)", kxReceived.every((e) => ["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"].includes(e.type)));
+  check("RadiologyReportReleased reached the Kiorly receiver, signed and contract-valid", got && !!relEv?.sigOk && !!relEv?.contractOk);
+  check("the event carries the patient's Kiorly reference and the seal hash, never the local key or report text", relEv?.env.data.patientRef === "kxp_e2e_1" && /^[a-f0-9]{64}$/.test(relEv?.env.data.contentHash ?? "") && !relEv?.raw.includes(S.patientKey) && !/synthetic\)|Synthetic Patient/.test(relEv?.raw ?? ""));
+  check("only report events went to Kiorly (no local events leaked)", kxReceived.every((e) => ["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"].includes(e.type)));
   const pt = who.patient(S.orgId, S.patientKey);
   const mine = await R(pt, "GET", "/v1/me/reports/list");
   check("patient read-through: the patient sees their released report", mine.status === 200 && JSON.stringify(mine.body).includes(reportId));
@@ -182,15 +182,15 @@ try {
   const acc5 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-5", patientKey: S.patientKey, consentToken: "ct-cr-e2e-5-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 5");
   const f5 = await examToSigned(S, acc5.referralId); const rep5 = await f5.rest();
   const rel5 = await R(f5.rad, "POST", `/v1/reports/${rep5}/release`, {});
-  check("Kiorex offline: clinical work and release continue", rel5.status === 200);
+  check("Kiorly offline: clinical work and release continue", rel5.status === 200);
   await sleep(1500); const pend = (await R({ ...who.admin(S.orgId), permissions: ["radiology.inbox.replay"] }, "GET", "/v1/outbound/events?status=PENDING")).body;
-  check("Kiorex offline: the release waits in the outbox with a retry scheduled", Array.isArray(pend) && pend.some((r: any) => r.type === "RadiologyReportReleased" && r.attempts >= 1), JSON.stringify(pend).slice(0, 160));
+  check("Kiorly offline: the release waits in the outbox with a retry scheduled", Array.isArray(pend) && pend.some((r: any) => r.type === "RadiologyReportReleased" && r.attempts >= 1), JSON.stringify(pend).slice(0, 160));
   kxDown = false;
   const mineRel = () => kxReceived.filter((e) => e.type === "RadiologyReportReleased" && e.env.data.reportId === rep5);
   const back = await waitFor(() => mineRel().length >= 1, 40_000); await sleep(2000);
   const after = (await R({ ...who.admin(S.orgId), permissions: ["radiology.inbox.replay"] }, "GET", "/v1/outbound/events")).body;
   const ids = kxReceived.map((e) => e.env.eventId);
-  check("Kiorex back: the queued release is delivered exactly once (backoff), and no event id is ever delivered twice", back && mineRel().length === 1 && new Set(ids).size === ids.length, JSON.stringify({ got: kxReceived.slice(before).map((e) => [e.type, e.sigOk, e.contractOk]), rows: (after as any[]).slice(0, 3).map((r) => [r.type, r.status, r.attempts, r.last_error]) }));
+  check("Kiorly back: the queued release is delivered exactly once (backoff), and no event id is ever delivered twice", back && mineRel().length === 1 && new Set(ids).size === ids.length, JSON.stringify({ got: kxReceived.slice(before).map((e) => [e.type, e.sigOk, e.contractOk]), rows: (after as any[]).slice(0, 3).map((r) => [r.type, r.status, r.attempts, r.last_error]) }));
 
   // ================= Standalone mode: a disconnected centre with Kiorex unreachable =================
   kxDown = true; const D = await radiologySite("e2esa", false); const beforeSa = kxReceived.length;
@@ -198,7 +198,7 @@ try {
   await must(R(who.reception(D.orgId), "POST", `/v1/referrals/pp-${RUN}/confirm`, { method: "PHONED_REFERRER" }), "confirm paper");
   const fd = await examToSigned(D, `pp-${RUN}`); const repd = await fd.rest(); const reld = await R(fd.rad, "POST", `/v1/reports/${repd}/release`, {});
   const queuedSa = (await R({ ...who.admin(D.orgId), permissions: ["radiology.inbox.replay"] }, "GET", "/v1/outbound/events?status=PENDING")).body;
-  check("standalone (disconnected, Kiorex down): the full flow completes and nothing is queued for Kiorex", reld.status === 200 && Array.isArray(queuedSa) && queuedSa.length === 0 && kxReceived.length === beforeSa, paper.trust);
+  check("standalone (disconnected, Kiorly down): the full flow completes and nothing is queued for Kiorly", reld.status === 200 && Array.isArray(queuedSa) && queuedSa.length === 0 && kxReceived.length === beforeSa, paper.trust);
   kxDown = false;
   await pdb.end();
 
