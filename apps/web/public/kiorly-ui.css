@@ -307,6 +307,7 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 :root[lang="ar"] .kui-lockup .lk-c.lk-ar { display: block; }
 :root[lang="ar"][data-theme="dark"] .kui-lockup .lk-c.lk-ar { display: none; }
 :root[lang="ar"][data-theme="dark"] .kui-lockup .lk-i.lk-ar { display: block; }
+:root[lang="ar"][data-theme="dark"] .kui-lockup .lk-en { display: none; }
 .kui-prod { margin-inline-start: .6rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .kui-pane-lockup .kui-prod { color: #e6eaff; font-size: 1.05rem; }
 .top .brand.kui-lockup img { block-size: 40px; }
