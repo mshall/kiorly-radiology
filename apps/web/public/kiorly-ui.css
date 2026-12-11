@@ -18,7 +18,7 @@
   --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f3f4f6; --surface-3: #e9ebef; --overlay: rgba(17, 24, 39, .45);
   --line: #e4e6eb; --line-strong: #d1d5db;
   --text: #111827; --muted: #4b5563; --subtle: #6b7280;
-  --accent: #3730a3; --accent-hover: #2e2a87; --accent-fg: #ffffff; --accent-soft: #eef0fd; --accent-line: #c7cbf7; --accent-text: #3730a3;
+  --accent: #362FA2; --accent-hover: #2e2a87; --accent-fg: #ffffff; --accent-soft: #eef0fd; --accent-line: #c7cbf7; --accent-text: #362FA2;
   --ocean: #0369a1; --ocean-soft: #e8f4fb; --coral: #e8735e; --coral-text: #9a3d2f;
   --ok: #047857; --ok-bg: #ecfdf5; --ok-line: #a7f3d0;
   --warn: #92400e; --warn-bg: #fffbeb; --warn-line: #fde68a;
@@ -314,7 +314,7 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 .kui-login-main { display: flex; flex-direction: column; align-items: center; justify-content: center; inline-size: 100%; min-block-size: 100vh; padding: 1.5rem 1rem; }
 @media (min-width: 1024px) {
   .kui-login { display: grid; grid-template-columns: minmax(400px, 5fr) minmax(0, 6fr); align-items: stretch; background: radial-gradient(900px 520px at 100% 0%, color-mix(in srgb, var(--accent) 7%, transparent), transparent 70%), var(--bg); }
-  .kui-pane { --pane-pad: clamp(32px, 5vw, 112px); display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; color: #fff; background: #3730a3;
+  .kui-pane { --pane-pad: clamp(32px, 5vw, 112px); display: flex; flex-direction: column; justify-content: center; position: relative; overflow: hidden; color: #fff; background: #362FA2;
     padding: clamp(100px, 12vh, 150px) var(--pane-pad) clamp(72px, 10vh, 120px); min-block-size: 100vh; }
   :root[data-theme="dark"] .kui-pane { background: #1b1a4e; }
   .kui-pane::before { content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none;
