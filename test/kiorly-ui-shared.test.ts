@@ -20,12 +20,12 @@ test("light theme by default: the pages start light, theme.js applies dark only 
   for (const u of [rad]) assert.doesNotMatch(readFileSync(u("app.css"), "utf8") + readFileSync(u("kiorly-ui.css"), "utf8"), /prefers-color-scheme/);
 });
 
-test("the dark theme is the Kiorly navy (Unified Brand Identity V1.0), light indigo is #3730A3, and the retired #362FA2 is gone", () => {
+test("the dark theme is the Kiorly navy (Unified Brand Identity V1.0), light indigo is #3730A3, and the retired #362FA2 is gone", () => { // brand-allow: legacy-record
   const css = readFileSync(rad("kiorly-ui.css"), "utf8");
   const dark = /:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
   for (const [k, v] of [["--bg", "#101322"], ["--surface", "#191D30"], ["--surface-2", "#22273D"], ["--line", "#30364D"], ["--text", "#F1F5F9"]]) assert.match(dark, new RegExp(`${k}: ${v}`, "i"), `${k} is the navy ${v}`);
   assert.match(css, /--accent: #3730A3/); assert.match(css, /--accent: #4F46E5/);
-  for (const f of ["kiorly-ui.css", "kiorly-cards.css", "kiorly-brand.css", "app.css", "index.html"]) assert.doesNotMatch(readFileSync(rad(f), "utf8"), /362fa2/i, `${f} has no retired colour`);
+  for (const f of ["kiorly-ui.css", "kiorly-cards.css", "kiorly-brand.css", "app.css", "index.html"]) assert.doesNotMatch(readFileSync(rad(f), "utf8"), /362fa2/i, `${f} has no retired colour`); // brand-allow: legacy-record
   assert.match(readFileSync(rad("index.html"), "utf8"), /<html[^>]*data-kiorly-product="radiology"/);
 });
 

@@ -30,7 +30,7 @@ export function checkBrand(c: BrandCheck): string[] {
     const html = readFileSync(join(c.webDir, page), "utf8");
     for (const m of html.matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*>/g)) if (!m[0].includes(`href="brand/${c.product}/`)) out.push(`${page}: favicon must be brand/${c.product}/...`);
     for (const m of html.matchAll(/<img[^>]+src="([^"]+)"/g)) if (/logo|mark|lockup/i.test(m[1]!) && !m[1]!.startsWith("brand/")) out.push(`${page}: ${m[1]} is not an official brand file`);
-    if (/#362fa2/i.test(html)) out.push(`${page}: #362FA2 is a retired colour (Kiorly indigo is #3730A3)`);
+    if (/#362fa2/i.test(html)) out.push(`${page}: #362FA2 is a retired colour (Kiorly indigo is #3730A3)`); // brand-allow: legacy-record (this guard exists to catch the retired colour)
     // a hand-drawn Kiorly/Kiorex mark: the chevron polylines or the pulse path of the official geometry, pasted inline
     if (/points="373,237|points="720,237|M222 440 H510/.test(html)) out.push(`${page}: the mark is drawn inline; use brand/ files`);
   }
