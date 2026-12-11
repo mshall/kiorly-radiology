@@ -4,11 +4,10 @@ import { join, relative } from "node:path";
 
 /**
  * Kiorly brand guard for the staff web apps (founder, 4 Dec 2026: Radiology and Dental must follow the Kiorly look and use the official marks only).
- * The official files live ONCE, in the KVF web/brand folder (Kiorly marks from _brand gen-assets.cjs, product lockups from _brand
- * scripts/gen-kiorly-verticals.cjs, each listed with its sha256 in BRAND-CHECKSUMS.json). A product's CI calls `checkBrand` on its own web folder:
+ * The official files live ONCE, in the KVF web/brand folder (the Kiorly Unified Brand Identity V1.0 logos from _brand/kiorly-brand, generated per product accent from the founder SVGs, each listed with its sha256 in BRAND-CHECKSUMS.json). A product's CI calls `checkBrand` on its own web folder:
  *  - every brand file still matches its recorded checksum (an edited or redrawn mark fails);
  *  - the pages use only brand/ files for logos and favicons (no other svg/png logo file, no inline drawn mark, no logo.svg);
- *  - the product's own lockup is used in the sign-in screen and the app header, and the favicon is the product's.
+ *  - the product's own logo (kiorly-<product>-logo.svg and -logo-dark.svg) is used in the sign-in screen and the app header, and the favicon is the product's.
  * Returns the problems; empty = compliant.
  */
 export interface BrandCheck { brandDir: string; webDir: string; product: "radiology" | "dental"; pages?: string[] }
@@ -31,13 +30,14 @@ export function checkBrand(c: BrandCheck): string[] {
     const html = readFileSync(join(c.webDir, page), "utf8");
     for (const m of html.matchAll(/<link[^>]+rel="(?:icon|apple-touch-icon)"[^>]*>/g)) if (!m[0].includes(`href="brand/${c.product}/`)) out.push(`${page}: favicon must be brand/${c.product}/...`);
     for (const m of html.matchAll(/<img[^>]+src="([^"]+)"/g)) if (/logo|mark|lockup/i.test(m[1]!) && !m[1]!.startsWith("brand/")) out.push(`${page}: ${m[1]} is not an official brand file`);
+    if (/#362fa2/i.test(html)) out.push(`${page}: #362FA2 is a retired colour (Kiorly indigo is #3730A3)`);
     // a hand-drawn Kiorly/Kiorex mark: the chevron polylines or the pulse path of the official geometry, pasted inline
     if (/points="373,237|points="720,237|M222 440 H510/.test(html)) out.push(`${page}: the mark is drawn inline; use brand/ files`);
   }
   const index = join(c.webDir, "index.html");
   if (existsSync(index)) {
     const html = readFileSync(index, "utf8");
-    for (const v of [`brand/${c.product}-lockup.svg`, `brand/${c.product}-lockup-inverse.svg`, `brand/${c.product}-lockup-ar.svg`]) if (!html.includes(v)) out.push(`index.html: ${v} is not used (sign-in and header show the product lockup)`);
+    for (const v of [`brand/kiorly-${c.product}-logo.svg`, `brand/kiorly-${c.product}-logo-dark.svg`]) if (!html.includes(v)) out.push(`index.html: ${v} is not used (sign-in and header show the product lockup)`);
   }
   return out;
 }

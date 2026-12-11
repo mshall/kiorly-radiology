@@ -54,7 +54,7 @@ export function screeningProgrammeApi(d: Deps) {
       const pt = (await c.query("select full_name from patients where patient_key=$1", [f.patient_key])).rows[0]?.full_name ?? "";
       const t = L[lang]; const due = day(f.due_on)!;
       const html = `<!doctype html><html lang="${lang}" dir="${lang === "ar" ? "rtl" : "ltr"}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title}</title>
-<style>body{font:16px/1.6 system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;color:#1b1f3b;background:#fff;margin:0;padding:32px}main{max-width:680px;margin:auto}h1{color:#362FA2;font-size:1.4rem}@media print{body{padding:0}}</style></head>
+<style>body{font:16px/1.6 system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;color:#1b1f3b;background:#fff;margin:0;padding:32px}main{max-width:680px;margin:auto}h1{color:#3730A3;font-size:1.4rem}@media print{body{padding:0}}</style></head>
 <body><main><h1>${esc(org)} · ${t.title}</h1><p>${t.date}: ${esc(d.now().slice(0, 10))}</p><p>${t.dear} ${esc(pt)},</p><p>${esc(t.body.replace("{org}", org).replace("{date}", due))}</p><p>${t.call}</p></main></body></html>`;
       await audit(c, p.orgId, p.userId, "RECALL_LETTER_PRINTED", "followup", followupId, { lang });
       return { contentType: "text/html; charset=utf-8", body: Buffer.from(html) };

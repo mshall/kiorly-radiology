@@ -1,0 +1,482 @@
+/* GENERATED from tokens.json by scripts/build-tokens.cjs — do not edit. */
+:root {
+  color-scheme: light;
+  --kx-indigo-50: #F1F1F9;
+  --kx-indigo-100: #DCDBEF;
+  --kx-indigo-200: #C7C5E5;
+  --kx-indigo-300: #B1AEDB;
+  --kx-indigo-400: #9B97D1;
+  --kx-indigo-500: #8480C6;
+  --kx-indigo-600: #6C67BC;
+  --kx-indigo-700: #544EB0;
+  --kx-indigo-800: #3730A3;
+  --kx-indigo-900: #221E62;
+  --kx-indigo-950: #11102E;
+  --kx-ocean-50: #EDF5F8;
+  --kx-ocean-100: #CFE2ED;
+  --kx-ocean-200: #B0D0E2;
+  --kx-ocean-300: #91BDD6;
+  --kx-ocean-400: #70AACA;
+  --kx-ocean-500: #4F96BD;
+  --kx-ocean-600: #2C81B0;
+  --kx-ocean-700: #0369A1;
+  --kx-ocean-800: #064974;
+  --kx-ocean-900: #092F4F;
+  --kx-ocean-950: #0B172E;
+  --kx-coral-50: #FDF5F4;
+  --kx-coral-100: #F9DED8;
+  --kx-coral-200: #F6C5BD;
+  --kx-coral-300: #F1ACA0;
+  --kx-coral-400: #ED9281;
+  --kx-coral-500: #E8735E;
+  --kx-coral-600: #B75C50;
+  --kx-coral-700: #8F4944;
+  --kx-coral-800: #6B383A;
+  --kx-coral-900: #48282F;
+  --kx-coral-950: #261826;
+  --kx-neutral-50: #F8FAFC;
+  --kx-neutral-100: #F1F4F9;
+  --kx-neutral-200: #E2E8F0;
+  --kx-neutral-300: #CBD5E1;
+  --kx-neutral-400: #94A3B8;
+  --kx-neutral-500: #64748B;
+  --kx-neutral-600: #475569;
+  --kx-neutral-700: #3A4160;
+  --kx-neutral-800: #22273D;
+  --kx-neutral-900: #191D30;
+  --kx-neutral-950: #101322;
+  --kx-rose-50: #FCF0F5;
+  --kx-rose-100: #F7D1E2;
+  --kx-rose-200: #F2B2CF;
+  --kx-rose-300: #ED93BB;
+  --kx-rose-400: #E772A6;
+  --kx-rose-500: #E24F90;
+  --kx-rose-600: #DB2777;
+  --kx-rose-700: #A3205F;
+  --kx-rose-800: #761A4C;
+  --kx-rose-900: #4C143A;
+  --kx-rose-950: #250F29;
+  --kx-font: "Jost", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --kx-font-ar: "IBM Plex Sans Arabic", "Jost", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --kx-font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --kx-text-xs: 0.75rem;
+  --kx-leading-xs: 1rem;
+  --kx-tracking-xs: 0.01em;
+  --kx-text-sm: 0.875rem;
+  --kx-leading-sm: 1.25rem;
+  --kx-tracking-sm: 0em;
+  --kx-text-base: 1rem;
+  --kx-leading-base: 1.5rem;
+  --kx-tracking-base: 0em;
+  --kx-text-lg: 1.125rem;
+  --kx-leading-lg: 1.75rem;
+  --kx-tracking-lg: -0.005em;
+  --kx-text-xl: 1.25rem;
+  --kx-leading-xl: 1.75rem;
+  --kx-tracking-xl: -0.01em;
+  --kx-text-2xl: 1.5rem;
+  --kx-leading-2xl: 2rem;
+  --kx-tracking-2xl: -0.015em;
+  --kx-text-3xl: 1.875rem;
+  --kx-leading-3xl: 2.375rem;
+  --kx-tracking-3xl: -0.02em;
+  --kx-text-4xl: 2.25rem;
+  --kx-leading-4xl: 2.75rem;
+  --kx-tracking-4xl: -0.025em;
+  --kx-text-5xl: 3rem;
+  --kx-leading-5xl: 3.25rem;
+  --kx-tracking-5xl: -0.03em;
+  --kx-text-6xl: 3.75rem;
+  --kx-leading-6xl: 4rem;
+  --kx-tracking-6xl: -0.035em;
+  --kx-space-0: 0rem;
+  --kx-space-1: 0.25rem;
+  --kx-space-2: 0.5rem;
+  --kx-space-3: 0.75rem;
+  --kx-space-4: 1rem;
+  --kx-space-5: 1.25rem;
+  --kx-space-6: 1.5rem;
+  --kx-space-8: 2rem;
+  --kx-space-10: 2.5rem;
+  --kx-space-12: 3rem;
+  --kx-space-16: 4rem;
+  --kx-space-20: 5rem;
+  --kx-space-24: 6rem;
+  --kx-space-0_5: 0.125rem;
+  --kx-space-1_5: 0.375rem;
+  --kx-radius-xs: 4px;
+  --kx-radius-sm: 8px;
+  --kx-radius-md: 12px;
+  --kx-radius-lg: 16px;
+  --kx-radius-xl: 24px;
+  --kx-radius-2xl: 32px;
+  --kx-radius-full: 9999px;
+  --kx-blur-sm: 6px;
+  --kx-blur-md: 12px;
+  --kx-blur-lg: 24px;
+  --kx-dur-instant: 80ms;
+  --kx-dur-fast: 150ms;
+  --kx-dur-base: 200ms;
+  --kx-dur-slow: 250ms;
+  --kx-dur-slower: 400ms;
+  --kx-dur-pulse: 1400ms;
+  --kx-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --kx-ease-decelerate: cubic-bezier(0, 0, 0, 1);
+  --kx-ease-accelerate: cubic-bezier(0.3, 0, 1, 1);
+  --kx-ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --kx-focus-width: 2px;
+  --kx-focus-offset: 2px;
+  --kx-touch-min: 44px;
+  --kx-touch-nurse: 56px;
+  --kx-gradient: linear-gradient(135deg, #3730A3 0%, #0369A1 100%);
+  --kx-nurse-rose: #DB2777;
+  --kx-brand-indigo: #3730A3;
+  --kx-brand-indigo-lift: #6366F1;
+  --kx-brand-ocean: #0369A1;
+  --kx-brand-ocean-lift: #38BDF8;
+  --kx-brand-wordmark-dark: #F8FAFC;
+  --kx-brand-coral: #E8735E;
+  --kx-brand-ground: #F8FAFC;
+  --kx-brand-dark-surface: #191D30;
+  --kx-brand-ink: #111827;
+  --kx-brand-coral-text: #8F4944;
+  --kx-ink: var(--kx-primary);
+  --kx-ink-2: var(--kx-secondary);
+  --kx-pulse: var(--kx-accent);
+  --kx-ground: var(--kx-bg);
+  --kx-text-muted-legacy: var(--kx-text-muted);
+  --kx-radius: var(--kx-radius-md);
+  --kiorly-bg: var(--kx-bg);
+  --kiorly-bg-subtle: var(--kx-bg-subtle);
+  --kiorly-surface: var(--kx-surface);
+  --kiorly-surface-raised: var(--kx-surface-raised);
+  --kiorly-surface-sunken: var(--kx-surface-sunken);
+  --kiorly-border: var(--kx-border);
+  --kiorly-border-strong: var(--kx-border-strong);
+  --kiorly-hairline: var(--kx-hairline);
+  --kiorly-text: var(--kx-text);
+  --kiorly-text-muted: var(--kx-text-muted);
+  --kiorly-text-subtle: var(--kx-text-subtle);
+  --kiorly-text-inverse: var(--kx-text-inverse);
+  --kiorly-primary: var(--kx-primary);
+  --kiorly-primary-hover: var(--kx-primary-hover);
+  --kiorly-primary-soft: var(--kx-primary-soft);
+  --kiorly-on-primary: var(--kx-on-primary);
+  --kiorly-primary-brand: var(--kx-primary-brand);
+  --kiorly-secondary: var(--kx-secondary);
+  --kiorly-secondary-soft: var(--kx-secondary-soft);
+  --kiorly-on-secondary: var(--kx-on-secondary);
+  --kiorly-accent: var(--kx-accent);
+  --kiorly-accent-soft: var(--kx-accent-soft);
+  --kiorly-link: var(--kx-link);
+  --kiorly-input: var(--kx-input);
+  --kiorly-focus: var(--kx-focus);
+  --kiorly-overlay: var(--kx-overlay);
+  --kiorly-success: var(--kx-success);
+  --kiorly-success-soft: var(--kx-success-soft);
+  --kiorly-warning: var(--kx-warning);
+  --kiorly-warning-soft: var(--kx-warning-soft);
+  --kiorly-danger: var(--kx-danger);
+  --kiorly-danger-soft: var(--kx-danger-soft);
+  --kiorly-info: var(--kx-info);
+  --kiorly-info-soft: var(--kx-info-soft);
+  --kiorly-shadow-0: var(--kx-shadow-0);
+  --kiorly-shadow-1: var(--kx-shadow-1);
+  --kiorly-shadow-2: var(--kx-shadow-2);
+  --kiorly-shadow-3: var(--kx-shadow-3);
+  --kiorly-shadow-4: var(--kx-shadow-4);
+  --kiorly-brand-indigo: var(--kx-brand-indigo);
+  --kiorly-brand-ocean: var(--kx-brand-ocean);
+  --kiorly-brand-coral: var(--kx-brand-coral);
+  --kiorly-primary-action: var(--kx-primary);
+  --kiorly-background: var(--kx-bg);
+  --kiorly-surface-secondary: var(--kx-bg-subtle);
+  --kiorly-text-muted: var(--kx-text-muted);
+  --kiorly-danger: var(--kx-danger);
+  --kx-bg: #F8FAFC;
+  --kx-bg-subtle: #F1F4F9;
+  --kx-surface: #FFFFFF;
+  --kx-surface-raised: #FFFFFF;
+  --kx-surface-sunken: #F1F4F9;
+  --kx-border: #E2E8F0;
+  --kx-border-strong: #CBD5E1;
+  --kx-hairline: rgba(17,24,39,0.08);
+  --kx-text: #111827;
+  --kx-text-muted: #64748B;
+  --kx-text-subtle: #64748B;
+  --kx-text-inverse: #FFFFFF;
+  --kx-primary: #3730A3;
+  --kx-primary-hover: #2E2785;
+  --kx-primary-soft: #ECEBF8;
+  --kx-on-primary: #FFFFFF;
+  --kx-primary-brand: #3730A3;
+  --kx-secondary: #0369A1;
+  --kx-secondary-soft: #E0F2FE;
+  --kx-on-secondary: #FFFFFF;
+  --kx-accent: #E8735E;
+  --kx-accent-soft: #FDEDE9;
+  --kx-link: #0369A1;
+  --kx-input: #7C8AA5;
+  --kx-focus: #3730A3;
+  --kx-overlay: rgba(16,19,34,0.48);
+  --kx-product-core: #0369A1;
+  --kx-product-core-text: #0369A1;
+  --kx-product-business: #0369A1;
+  --kx-product-business-text: #0369A1;
+  --kx-product-clinic: #0D9488;
+  --kx-product-clinic-text: #0B7F75;
+  --kx-product-pharmacy: #15803D;
+  --kx-product-pharmacy-text: #15803D;
+  --kx-product-laboratory: #7C3AED;
+  --kx-product-laboratory-text: #7C3AED;
+  --kx-product-radiology: #0369A1;
+  --kx-product-radiology-text: #0369A1;
+  --kx-product-dental: #0891B2;
+  --kx-product-dental-text: #077D99;
+  --kx-product-nurse: #DB2777;
+  --kx-product-nurse-text: #D72675;
+  --kx-product-surgical: #4338CA;
+  --kx-product-surgical-text: #4338CA;
+  --kx-product-medical-travel: #0284C7;
+  --kx-product-medical-travel-text: #0279B7;
+  --kx-product-lab: #7C3AED;
+  --kx-product-lab-text: #7C3AED;
+  --kx-product-kiorly: #0369A1;
+  --kx-product-kiorly-text: #0369A1;
+  --kx-success: #047857;
+  --kx-success-soft: #D1FAE5;
+  --kx-warning: #B45309;
+  --kx-warning-soft: #FEF3C7;
+  --kx-danger: #B91C1C;
+  --kx-danger-soft: #FEE2E2;
+  --kx-info: #0369A1;
+  --kx-info-soft: #E0F2FE;
+  --kx-shadow-0: none;
+  --kx-shadow-1: 0 1px 2px rgba(17,24,39,0.06), 0 0 0 1px rgba(17,24,39,0.04);
+  --kx-shadow-2: 0 2px 6px rgba(17,24,39,0.07), 0 1px 2px rgba(17,24,39,0.05);
+  --kx-shadow-3: 0 8px 24px rgba(17,24,39,0.10), 0 2px 6px rgba(17,24,39,0.06);
+  --kx-shadow-4: 0 20px 48px rgba(17,24,39,0.16), 0 6px 16px rgba(17,24,39,0.08);
+}
+:root[data-theme="dark"], .dark {
+  color-scheme: dark;
+  --kx-bg: #101322;
+  --kx-bg-subtle: #151A2E;
+  --kx-surface: #191D30;
+  --kx-surface-raised: #22273D;
+  --kx-surface-sunken: #0C0F1B;
+  --kx-border: #30364D;
+  --kx-border-strong: #434B6A;
+  --kx-hairline: rgba(241,245,249,0.10);
+  --kx-text: #F1F5F9;
+  --kx-text-muted: #A8B3CF;
+  --kx-text-subtle: #8E9ABA;
+  --kx-text-inverse: #101322;
+  --kx-primary: #4F46E5;
+  --kx-primary-hover: #6366F1;
+  --kx-primary-soft: #23264A;
+  --kx-on-primary: #FFFFFF;
+  --kx-primary-brand: #6366F1;
+  --kx-secondary: #38BDF8;
+  --kx-secondary-soft: #0B2A3D;
+  --kx-on-secondary: #101322;
+  --kx-accent: #E8735E;
+  --kx-accent-soft: #33201F;
+  --kx-link: #38BDF8;
+  --kx-input: #8E9ABA;
+  --kx-focus: #A5B4FC;
+  --kx-overlay: rgba(0,0,0,0.56);
+  --kx-product-core: #38BDF8;
+  --kx-product-core-text: #38BDF8;
+  --kx-product-business: #38BDF8;
+  --kx-product-business-text: #38BDF8;
+  --kx-product-clinic: #2DD4BF;
+  --kx-product-clinic-text: #2DD4BF;
+  --kx-product-pharmacy: #4ADE80;
+  --kx-product-pharmacy-text: #4ADE80;
+  --kx-product-laboratory: #A78BFA;
+  --kx-product-laboratory-text: #A78BFA;
+  --kx-product-radiology: #38BDF8;
+  --kx-product-radiology-text: #38BDF8;
+  --kx-product-dental: #22D3EE;
+  --kx-product-dental-text: #22D3EE;
+  --kx-product-nurse: #F472B6;
+  --kx-product-nurse-text: #F472B6;
+  --kx-product-surgical: #A5B4FC;
+  --kx-product-surgical-text: #A5B4FC;
+  --kx-product-medical-travel: #7DD3FC;
+  --kx-product-medical-travel-text: #7DD3FC;
+  --kx-product-lab: #A78BFA;
+  --kx-product-lab-text: #A78BFA;
+  --kx-product-kiorly: #38BDF8;
+  --kx-product-kiorly-text: #38BDF8;
+  --kx-success: #34D399;
+  --kx-success-soft: #0C2B24;
+  --kx-warning: #FBBF24;
+  --kx-warning-soft: #33240A;
+  --kx-danger: #F87171;
+  --kx-danger-soft: #3A1418;
+  --kx-info: #38BDF8;
+  --kx-info-soft: #0B2A3D;
+  --kx-shadow-0: none;
+  --kx-shadow-1: 0 1px 2px rgba(0,0,10,0.55), 0 0 0 1px rgba(241,245,249,0.05);
+  --kx-shadow-2: 0 2px 8px rgba(0,0,10,0.55), 0 0 0 1px rgba(241,245,249,0.07);
+  --kx-shadow-3: 0 10px 28px rgba(0,0,10,0.62), 0 0 0 1px rgba(241,245,249,0.08);
+  --kx-shadow-4: 0 24px 56px rgba(0,0,10,0.72), 0 0 0 1px rgba(241,245,249,0.09);
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] {
+    color-scheme: dark;
+    --kx-bg: #101322;
+    --kx-bg-subtle: #151A2E;
+    --kx-surface: #191D30;
+    --kx-surface-raised: #22273D;
+    --kx-surface-sunken: #0C0F1B;
+    --kx-border: #30364D;
+    --kx-border-strong: #434B6A;
+    --kx-hairline: rgba(241,245,249,0.10);
+    --kx-text: #F1F5F9;
+    --kx-text-muted: #A8B3CF;
+    --kx-text-subtle: #8E9ABA;
+    --kx-text-inverse: #101322;
+    --kx-primary: #4F46E5;
+    --kx-primary-hover: #6366F1;
+    --kx-primary-soft: #23264A;
+    --kx-on-primary: #FFFFFF;
+    --kx-primary-brand: #6366F1;
+    --kx-secondary: #38BDF8;
+    --kx-secondary-soft: #0B2A3D;
+    --kx-on-secondary: #101322;
+    --kx-accent: #E8735E;
+    --kx-accent-soft: #33201F;
+    --kx-link: #38BDF8;
+    --kx-input: #8E9ABA;
+    --kx-focus: #A5B4FC;
+    --kx-overlay: rgba(0,0,0,0.56);
+    --kx-product-core: #38BDF8;
+    --kx-product-core-text: #38BDF8;
+    --kx-product-business: #38BDF8;
+    --kx-product-business-text: #38BDF8;
+    --kx-product-clinic: #2DD4BF;
+    --kx-product-clinic-text: #2DD4BF;
+    --kx-product-pharmacy: #4ADE80;
+    --kx-product-pharmacy-text: #4ADE80;
+    --kx-product-laboratory: #A78BFA;
+    --kx-product-laboratory-text: #A78BFA;
+    --kx-product-radiology: #38BDF8;
+    --kx-product-radiology-text: #38BDF8;
+    --kx-product-dental: #22D3EE;
+    --kx-product-dental-text: #22D3EE;
+    --kx-product-nurse: #F472B6;
+    --kx-product-nurse-text: #F472B6;
+    --kx-product-surgical: #A5B4FC;
+    --kx-product-surgical-text: #A5B4FC;
+    --kx-product-medical-travel: #7DD3FC;
+    --kx-product-medical-travel-text: #7DD3FC;
+    --kx-product-lab: #A78BFA;
+    --kx-product-lab-text: #A78BFA;
+    --kx-product-kiorly: #38BDF8;
+    --kx-product-kiorly-text: #38BDF8;
+    --kx-success: #34D399;
+    --kx-success-soft: #0C2B24;
+    --kx-warning: #FBBF24;
+    --kx-warning-soft: #33240A;
+    --kx-danger: #F87171;
+    --kx-danger-soft: #3A1418;
+    --kx-info: #38BDF8;
+    --kx-info-soft: #0B2A3D;
+    --kx-shadow-0: none;
+    --kx-shadow-1: 0 1px 2px rgba(0,0,10,0.55), 0 0 0 1px rgba(241,245,249,0.05);
+    --kx-shadow-2: 0 2px 8px rgba(0,0,10,0.55), 0 0 0 1px rgba(241,245,249,0.07);
+    --kx-shadow-3: 0 10px 28px rgba(0,0,10,0.62), 0 0 0 1px rgba(241,245,249,0.08);
+    --kx-shadow-4: 0 24px 56px rgba(0,0,10,0.72), 0 0 0 1px rgba(241,245,249,0.09);
+  }
+}
+/* Kiorly product accent context: set data-kiorly-product="clinic|pharmacy|laboratory|..." on the workspace root. Presentation only: it never grants access. */
+:root { --kiorly-product-accent: #0369A1; --kiorly-product-accent-text: #0369A1; --kiorly-product-accent-soft: #E6F0F6; }
+[data-kiorly-product="core"] { --kiorly-product-accent: #0369A1; --kiorly-product-accent-text: #0369A1; --kiorly-product-accent-soft: #E6F0F6; --kl-accent: #0369A1; }
+[data-kiorly-product="business"] { --kiorly-product-accent: #0369A1; --kiorly-product-accent-text: #0369A1; --kiorly-product-accent-soft: #E6F0F6; --kl-accent: #0369A1; }
+[data-kiorly-product="clinic"] { --kiorly-product-accent: #0D9488; --kiorly-product-accent-text: #0B7F75; --kiorly-product-accent-soft: #E7F4F3; --kl-accent: #0D9488; }
+[data-kiorly-product="pharmacy"] { --kiorly-product-accent: #15803D; --kiorly-product-accent-text: #15803D; --kiorly-product-accent-soft: #E8F2EC; --kl-accent: #15803D; }
+[data-kiorly-product="laboratory"] { --kiorly-product-accent: #7C3AED; --kiorly-product-accent-text: #7C3AED; --kiorly-product-accent-soft: #F2EBFD; --kl-accent: #7C3AED; }
+[data-kiorly-product="radiology"] { --kiorly-product-accent: #0369A1; --kiorly-product-accent-text: #0369A1; --kiorly-product-accent-soft: #E6F0F6; --kl-accent: #0369A1; }
+[data-kiorly-product="dental"] { --kiorly-product-accent: #0891B2; --kiorly-product-accent-text: #077D99; --kiorly-product-accent-soft: #E6F4F7; --kl-accent: #0891B2; }
+[data-kiorly-product="nurse"] { --kiorly-product-accent: #DB2777; --kiorly-product-accent-text: #D72675; --kiorly-product-accent-soft: #FBE9F1; --kl-accent: #DB2777; }
+[data-kiorly-product="surgical"] { --kiorly-product-accent: #4338CA; --kiorly-product-accent-text: #4338CA; --kiorly-product-accent-soft: #ECEBFA; --kl-accent: #4338CA; }
+[data-kiorly-product="medical-travel"] { --kiorly-product-accent: #0284C7; --kiorly-product-accent-text: #0279B7; --kiorly-product-accent-soft: #E6F3F9; --kl-accent: #0284C7; }
+:root[data-theme="dark"] [data-kiorly-product="core"],
+:root[data-theme="dark"][data-kiorly-product="core"],
+.dark [data-kiorly-product="core"],
+.dark[data-kiorly-product="core"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+:root[data-theme="dark"] [data-kiorly-product="business"],
+:root[data-theme="dark"][data-kiorly-product="business"],
+.dark [data-kiorly-product="business"],
+.dark[data-kiorly-product="business"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+:root[data-theme="dark"] [data-kiorly-product="clinic"],
+:root[data-theme="dark"][data-kiorly-product="clinic"],
+.dark [data-kiorly-product="clinic"],
+.dark[data-kiorly-product="clinic"] { --kiorly-product-accent: #2DD4BF; --kiorly-product-accent-text: #2DD4BF; --kiorly-product-accent-soft: #15363E; --kl-accent: #2DD4BF; }
+:root[data-theme="dark"] [data-kiorly-product="pharmacy"],
+:root[data-theme="dark"][data-kiorly-product="pharmacy"],
+.dark [data-kiorly-product="pharmacy"],
+.dark[data-kiorly-product="pharmacy"] { --kiorly-product-accent: #4ADE80; --kiorly-product-accent-text: #4ADE80; --kiorly-product-accent-soft: #1A3833; --kl-accent: #4ADE80; }
+:root[data-theme="dark"] [data-kiorly-product="laboratory"],
+:root[data-theme="dark"][data-kiorly-product="laboratory"],
+.dark [data-kiorly-product="laboratory"],
+.dark[data-kiorly-product="laboratory"] { --kiorly-product-accent: #A78BFA; --kiorly-product-accent-text: #A78BFA; --kiorly-product-accent-soft: #2B2949; --kl-accent: #A78BFA; }
+:root[data-theme="dark"] [data-kiorly-product="radiology"],
+:root[data-theme="dark"][data-kiorly-product="radiology"],
+.dark [data-kiorly-product="radiology"],
+.dark[data-kiorly-product="radiology"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+:root[data-theme="dark"] [data-kiorly-product="dental"],
+:root[data-theme="dark"][data-kiorly-product="dental"],
+.dark [data-kiorly-product="dental"],
+.dark[data-kiorly-product="dental"] { --kiorly-product-accent: #22D3EE; --kiorly-product-accent-text: #22D3EE; --kiorly-product-accent-soft: #133647; --kl-accent: #22D3EE; }
+:root[data-theme="dark"] [data-kiorly-product="nurse"],
+:root[data-theme="dark"][data-kiorly-product="nurse"],
+.dark [data-kiorly-product="nurse"],
+.dark[data-kiorly-product="nurse"] { --kiorly-product-accent: #F472B6; --kiorly-product-accent-text: #F472B6; --kiorly-product-accent-soft: #39243D; --kl-accent: #F472B6; }
+:root[data-theme="dark"] [data-kiorly-product="surgical"],
+:root[data-theme="dark"][data-kiorly-product="surgical"],
+.dark [data-kiorly-product="surgical"],
+.dark[data-kiorly-product="surgical"] { --kiorly-product-accent: #A5B4FC; --kiorly-product-accent-text: #A5B4FC; --kiorly-product-accent-soft: #2B3049; --kl-accent: #A5B4FC; }
+:root[data-theme="dark"] [data-kiorly-product="medical-travel"],
+:root[data-theme="dark"][data-kiorly-product="medical-travel"],
+.dark [data-kiorly-product="medical-travel"],
+.dark[data-kiorly-product="medical-travel"] { --kiorly-product-accent: #7DD3FC; --kiorly-product-accent-text: #7DD3FC; --kiorly-product-accent-soft: #243649; --kl-accent: #7DD3FC; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="auto"] [data-kiorly-product="core"], :root[data-theme="auto"][data-kiorly-product="core"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+  :root[data-theme="auto"] [data-kiorly-product="business"], :root[data-theme="auto"][data-kiorly-product="business"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+  :root[data-theme="auto"] [data-kiorly-product="clinic"], :root[data-theme="auto"][data-kiorly-product="clinic"] { --kiorly-product-accent: #2DD4BF; --kiorly-product-accent-text: #2DD4BF; --kiorly-product-accent-soft: #15363E; --kl-accent: #2DD4BF; }
+  :root[data-theme="auto"] [data-kiorly-product="pharmacy"], :root[data-theme="auto"][data-kiorly-product="pharmacy"] { --kiorly-product-accent: #4ADE80; --kiorly-product-accent-text: #4ADE80; --kiorly-product-accent-soft: #1A3833; --kl-accent: #4ADE80; }
+  :root[data-theme="auto"] [data-kiorly-product="laboratory"], :root[data-theme="auto"][data-kiorly-product="laboratory"] { --kiorly-product-accent: #A78BFA; --kiorly-product-accent-text: #A78BFA; --kiorly-product-accent-soft: #2B2949; --kl-accent: #A78BFA; }
+  :root[data-theme="auto"] [data-kiorly-product="radiology"], :root[data-theme="auto"][data-kiorly-product="radiology"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kl-accent: #38BDF8; }
+  :root[data-theme="auto"] [data-kiorly-product="dental"], :root[data-theme="auto"][data-kiorly-product="dental"] { --kiorly-product-accent: #22D3EE; --kiorly-product-accent-text: #22D3EE; --kiorly-product-accent-soft: #133647; --kl-accent: #22D3EE; }
+  :root[data-theme="auto"] [data-kiorly-product="nurse"], :root[data-theme="auto"][data-kiorly-product="nurse"] { --kiorly-product-accent: #F472B6; --kiorly-product-accent-text: #F472B6; --kiorly-product-accent-soft: #39243D; --kl-accent: #F472B6; }
+  :root[data-theme="auto"] [data-kiorly-product="surgical"], :root[data-theme="auto"][data-kiorly-product="surgical"] { --kiorly-product-accent: #A5B4FC; --kiorly-product-accent-text: #A5B4FC; --kiorly-product-accent-soft: #2B3049; --kl-accent: #A5B4FC; }
+  :root[data-theme="auto"] [data-kiorly-product="medical-travel"], :root[data-theme="auto"][data-kiorly-product="medical-travel"] { --kiorly-product-accent: #7DD3FC; --kiorly-product-accent-text: #7DD3FC; --kiorly-product-accent-soft: #243649; --kl-accent: #7DD3FC; }
+}
+/* Logo colours: <KiorlyLogo theme="auto"> reads these so SSR and hydration never flash the wrong variant. */
+.kiorly-logo { --kl-primary: #3730A3; --kl-wordmark: #3730A3; --kl-coral: #E8735E; --kl-accent: var(--kl-accent-light, #0369A1); }
+:root[data-theme="dark"] .kiorly-logo, .dark .kiorly-logo, .kiorly-logo[data-kl-theme="dark"] { --kl-primary: #6366F1; --kl-wordmark: #F8FAFC; --kl-accent: var(--kl-accent-dark, #38BDF8); }
+@media (prefers-color-scheme: dark) { :root[data-theme="auto"] .kiorly-logo { --kl-primary: #6366F1; --kl-wordmark: #F8FAFC; --kl-accent: var(--kl-accent-dark, #38BDF8); } }
+.kiorly-logo-animated .kl-pulse { stroke-dasharray: 1000; animation: kx-pulse-draw var(--kx-dur-pulse) var(--kx-ease-standard) both; }
+/* Arabic: switch family, add line-height for tall Arabic glyphs */
+:root[lang="ar"], [dir="rtl"] { --kx-font: var(--kx-font-ar); }
+:root[lang="ar"] body, [dir="rtl"] body { line-height: 1.7; letter-spacing: 0; }
+/* Focus ring — indigo (AA on light and dark), always visible for keyboard users */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: var(--kx-focus-width) solid var(--kx-focus);
+  outline-offset: var(--kx-focus-offset);
+}
+/* Motion: collapse durations for reduced-motion users */
+@media (prefers-reduced-motion: reduce) {
+  :root { --kx-dur-instant: 0ms; --kx-dur-fast: 0ms; --kx-dur-base: 0ms; --kx-dur-slow: 0ms; --kx-dur-slower: 0ms; --kx-dur-pulse: 0ms; }
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
+/* Pulse-line brand motif: apply to an SVG path to draw it in */
+@keyframes kx-pulse-draw { from { stroke-dashoffset: var(--kx-pulse-len, 1000); } to { stroke-dashoffset: 0; } }
+.kx-pulse-draw { stroke-dasharray: var(--kx-pulse-len, 1000); animation: kx-pulse-draw var(--kx-dur-pulse) var(--kx-ease-standard) both; }
+.kx-pulse-loop { stroke-dasharray: var(--kx-pulse-len, 1000); animation: kx-pulse-draw var(--kx-dur-pulse) var(--kx-ease-standard) infinite alternate; }
+@keyframes kx-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.kx-skeleton { background: linear-gradient(90deg, var(--kx-bg-subtle) 25%, var(--kx-surface-raised) 50%, var(--kx-bg-subtle) 75%); background-size: 200% 100%; animation: kx-shimmer 1.6s linear infinite; border-radius: var(--kx-radius-sm); }
+.kx-tnum { font-variant-numeric: tabular-nums; }

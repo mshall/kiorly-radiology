@@ -1,5 +1,5 @@
-// Kiorly staff web design system (4 Dec 2026): one stylesheet owned here and shipped to Kiorly Dental inside the KVF tarball (web/, scripts/pack-kvf.ts, ADR-107); light theme by default, the dark theme is a neutral
-// grey chosen by the person (never the operating system's setting); brand fonts served locally (strict CSP, no third-party origin).
+// Kiorly staff web design system (4 Dec 2026, rebranded 12 Dec 2026): one stylesheet owned here and shipped to Kiorly Dental inside the KVF tarball (web/, scripts/pack-kvf.ts, ADR-107); light theme by default, the dark theme is the Kiorly navy
+// chosen by the person (never the operating system's setting); brand fonts served locally (strict CSP, no third-party origin).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -8,7 +8,7 @@ const rad = (f: string) => new URL(`../apps/web/public/${f}`, import.meta.url);
 
 test("the KVF pack ships the shared design system files (kiorly-dental serves them from the package)", () => {
   const pack = readFileSync(new URL("../scripts/pack-kvf.ts", import.meta.url), "utf8");
-  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js", "fonts", "brand"]) { assert.ok(pack.includes(`"${f}"`), `${f} is packed`); assert.ok(existsSync(rad(f)), f); }
+  for (const f of ["kiorly-ui.css", "kiorly-tokens.css", "kiorly-brand.css", "theme.js", "passport-pkce.js", "fonts", "brand"]) { assert.ok(pack.includes(`"${f}"`), `${f} is packed`); assert.ok(existsSync(rad(f)), f); }
 });
 
 test("light theme by default: the pages start light, theme.js applies dark only when it was chosen, no CSS follows the operating system", () => {
@@ -20,14 +20,13 @@ test("light theme by default: the pages start light, theme.js applies dark only 
   for (const u of [rad]) assert.doesNotMatch(readFileSync(u("app.css"), "utf8") + readFileSync(u("kiorly-ui.css"), "utf8"), /prefers-color-scheme/);
 });
 
-test("the dark theme is a neutral grey, not blue", () => {
+test("the dark theme is the Kiorly navy (Unified Brand Identity V1.0), light indigo is #3730A3, and the retired #362FA2 is gone", () => {
   const css = readFileSync(rad("kiorly-ui.css"), "utf8");
   const dark = /:root\[data-theme="dark"\] \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? "";
-  for (const k of ["--bg", "--surface", "--surface-2", "--line"]) {
-    const hex = new RegExp(`${k}: (#[0-9a-fA-F]{6})`).exec(dark)?.[1]; assert.ok(hex, `${k} is set`);
-    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex!.slice(i, i + 2), 16));
-    assert.ok(Math.max(r, g, b) - Math.min(r, g, b) <= 8 && b - r <= 6, `${k} ${hex} is grey (no blue cast)`);
-  }
+  for (const [k, v] of [["--bg", "#101322"], ["--surface", "#191D30"], ["--surface-2", "#22273D"], ["--line", "#30364D"], ["--text", "#F1F5F9"]]) assert.match(dark, new RegExp(`${k}: ${v}`, "i"), `${k} is the navy ${v}`);
+  assert.match(css, /--accent: #3730A3/); assert.match(css, /--accent: #4F46E5/);
+  for (const f of ["kiorly-ui.css", "kiorly-cards.css", "kiorly-brand.css", "app.css", "index.html"]) assert.doesNotMatch(readFileSync(rad(f), "utf8"), /362fa2/i, `${f} has no retired colour`);
+  assert.match(readFileSync(rad("index.html"), "utf8"), /<html[^>]*data-kiorly-product="radiology"/);
 });
 
 test("brand fonts are served locally with their licence", () => {

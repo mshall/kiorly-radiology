@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" width="160" height="160" role="img" aria-label="Kiorly Icon">
+  <g fill="#6366F1">
+    <rect x="22.5" y="6" width="4.4" height="26" rx="2.2"/>
+    <rect x="22.5" y="48" width="4.4" height="26" rx="2.2"/>
+    <rect x="31.5" y="14" width="4.4" height="18" rx="2.2"/>
+    <rect x="31.5" y="48" width="4.4" height="18" rx="2.2"/>
+  </g>
+  <g fill="#38BDF8">
+    <rect x="40.5" y="10" width="4.4" height="20" rx="2.2"/>
+    <rect x="40.5" y="50" width="4.4" height="20" rx="2.2"/>
+    <rect x="49.5" y="6" width="4.4" height="17" rx="2.2"/>
+    <rect x="49.5" y="57" width="4.4" height="17" rx="2.2"/>
+  </g>
+  <polyline
+    points="12.5,40 47.5,40 50.5,37.5 53.5,31.5 57,48.5 60.5,35.5 63,40 67.5,40"
+    fill="none"
+    stroke="#E8735E"
+    stroke-width="2.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+</svg>

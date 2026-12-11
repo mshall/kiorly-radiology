@@ -59,7 +59,7 @@ label.btn:hover { background: var(--surface-2); } label.btn:focus-within { outli
 
 /* sealed report document (always printed light) */
 .doc { background: #fff; color: #111827; border: 1px solid var(--line); border-radius: var(--r); padding: 1.5rem; max-inline-size: 48rem; margin-inline: auto; box-shadow: var(--shadow); }
-.doc h1 { color: #362FA2; } .doc dt { color: #0369a1; font-weight: 600; } .doc dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; } .doc dd { margin: 0; }
+.doc h1 { color: #3730A3; } .doc dt { color: #0369a1; font-weight: 600; } .doc dl { display: grid; grid-template-columns: max-content 1fr; gap: .2rem 1rem; } .doc dd { margin: 0; }
 .doc p { white-space: pre-wrap; margin: .3rem 0; } .doc footer { border-block-start: 1px solid #e4e6eb; margin-block-start: 1rem; padding-block-start: .6rem; font-size: .85rem; }
 .doc .flag { background: #fef2f2; color: #7f1d1d; padding: .4rem .7rem; border-inline-start: 4px solid #b91c1c; border-radius: 6px; }
 main.solo { display: block; max-inline-size: 52rem; margin: 0 auto; padding: 1.5rem 1rem; } main.solo h1 { margin-block-end: 1rem; }
