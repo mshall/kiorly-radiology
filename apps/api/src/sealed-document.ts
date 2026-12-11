@@ -22,7 +22,7 @@ export function sealedHtml(d: SealedDoc): string {
   const para = (s: string) => esc(s).split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, "<br>")}</p>`).join("");
   const kind = d.kind === "ADDENDUM" ? `<p class="flag">${t.addendum}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : d.kind === "AMENDMENT" ? `<p class="flag">${t.amendment}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : "";
   return `<!doctype html><html lang="${d.language}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title} ${esc(d.accession)}</title>
-<style>:root{--ink:#1b1f3b;--indigo:#362FA2;--ocean:#0e7490;--coral:#e4572e;--line:#d6d9e8;--bg:#fff}@media (prefers-color-scheme:dark){:root{--ink:#f4f4f5;--line:#3f3f46;--bg:#2A2A2A;--indigo:#a5b4fc;--ocean:#67e8f9}}
+<style>:root{--ink:#1b1f3b;--indigo:#3730A3;--ocean:#0e7490;--coral:#e4572e;--line:#d6d9e8;--bg:#fff}@media (prefers-color-scheme:dark){:root{--ink:#f4f4f5;--line:#3f3f46;--bg:#2A2A2A;--indigo:#a5b4fc;--ocean:#67e8f9}}
 body{font:16px/1.6 system-ui,"Segoe UI",Tahoma,"Noto Naskh Arabic",sans-serif;color:var(--ink);background:var(--bg);margin:0;padding:32px}main{max-width:780px;margin:auto}
 header{border-bottom:3px solid var(--indigo);padding-bottom:12px;margin-bottom:16px}h1{margin:0;font-size:1.5rem;color:var(--indigo)}h2{font-size:1.05rem;color:var(--ocean);margin:20px 0 4px}
 dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 16px;margin:0}dt{color:var(--ocean);font-weight:600}dd{margin:0}.flag{background:#fdece6;color:#8a2c0d;padding:6px 10px;border-inline-start:4px solid var(--coral);border-radius:4px}

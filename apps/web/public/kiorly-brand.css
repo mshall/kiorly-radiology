@@ -1,0 +1,21 @@
+/* Kiorly Unified Brand Identity V1.0 (founder-approved 11 Dec 2026): maps the staff web's variable names onto the --kiorly-* tokens (kiorly-tokens.css, vendored from _brand).
+   Link LAST, after kiorly-tokens.css, kiorly-ui.css, app.css and kiorly-paper.css. Colours only; no layout. Dark is the navy theme, chosen by the person (never the operating system).
+   The product accent (data-kiorly-product on <html>) identifies the product only: it is never used for status, severity or payment. */
+:root, :root[data-theme="light"] {
+  --bg: var(--kiorly-bg); --surface: var(--kiorly-surface); --surface-2: var(--kiorly-bg-subtle); --surface-3: var(--kx-neutral-200);
+  --line: var(--kiorly-border); --line-strong: var(--kiorly-border-strong);
+  --text: var(--kiorly-text); --muted: var(--kx-neutral-600); --subtle: var(--kiorly-text-subtle);
+  --accent: var(--kx-indigo-800); --accent-hover: var(--kx-indigo-900); --accent-fg: #ffffff; --accent-soft: var(--kx-indigo-50); --accent-line: var(--kx-indigo-200); --accent-text: var(--kx-indigo-800);
+  --ocean: var(--kx-ocean-700); --coral: var(--kx-coral-500);
+  --focus: var(--kiorly-focus); --sel: var(--kiorly-focus);
+}
+:root[data-theme="dark"] {
+  --bg: var(--kiorly-bg); --surface: var(--kiorly-surface); --surface-2: var(--kiorly-surface-raised); --surface-3: #2c3250;
+  --line: var(--kiorly-border); --line-strong: var(--kiorly-border-strong);
+  --text: var(--kiorly-text); --muted: var(--kiorly-text-muted); --subtle: var(--kiorly-text-subtle);
+  --accent: var(--kiorly-primary-action); --accent-hover: var(--kx-primary-hover); --accent-fg: #ffffff; --accent-soft: var(--kiorly-primary-soft); --accent-line: rgba(99, 102, 241, .45); --accent-text: #a5b4fc;
+  --ocean: var(--kx-ocean-400); --coral: var(--kx-coral-500);
+  --focus: var(--kiorly-focus); --sel: var(--kiorly-focus);
+  --kc-page: var(--kiorly-bg); --kc-tile: var(--kiorly-surface);
+}
+:root, :root[data-theme="light"] { --kc-page: var(--kiorly-bg); --kc-tile: var(--kiorly-surface); }

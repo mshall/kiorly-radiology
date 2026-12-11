@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en" dir="ltr" data-theme="light" data-theme-key="rm_theme">
+<html data-kiorly-product="radiology" lang="en" dir="ltr" data-theme="light" data-theme-key="rm_theme">
 <head>
 <meta charset="utf-8">
 <meta name="robots" content="noindex, nofollow"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#362FA2">
+<meta name="theme-color" content="#3730A3">
 <script src="theme.js"></script>
 <script src="workspace-context.js"></script>
 <title>Kiorly Radiology</title>
@@ -13,17 +13,19 @@
 <link rel="apple-touch-icon" href="brand/radiology/apple-touch-icon.png">
 <link rel="preload" href="brand/fonts/Jost_500Medium.ttf" as="font" type="font/ttf" crossorigin>
 <!-- before kiorly-ui: both define @keyframes kc-in, and the base one (no fade) must win -->
+<link rel="stylesheet" href="kiorly-tokens.css">
 <link rel="stylesheet" href="kiorly-cards.css">
 <link rel="stylesheet" href="kiorly-ui.css">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="kiorly-paper.css">
 <link rel="stylesheet" href="kiorly-shell.css">
+<link rel="stylesheet" href="kiorly-brand.css">
 </head>
 <body data-product="radiology">
 <a class="skip" href="#content" data-i="skip">Skip to content</a>
 <div id="login" class="login kui-login" hidden>
   <aside class="kui-pane" aria-labelledby="bp-h">
-    <span class="kui-lockup kui-pane-lockup"><img class="lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="48"><img class="lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="48"></span>
+    <span class="kui-lockup kui-pane-lockup"><img class="lk-en" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="48"><img class="lk-ar" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="48"><span class="kui-prod" aria-hidden="true" data-i="brandProduct">Radiology</span></span>
     <div class="kui-pane-inner">
       <h2 id="bp-h" class="kui-pane-head" data-i="paneHead">Your imaging centre, in one place</h2>
       <p class="kui-pane-sub" data-i="paneSub">Bookings, worklists, reporting and billing, connected to your PACS and to Kiorly.</p>
@@ -39,7 +41,7 @@
   </aside>
   <div class="kui-login-main">
   <section class="login-card" aria-labelledby="login-h">
-    <span class="kui-lockup kui-card-lockup"><img class="lk-c lk-en" src="brand/radiology-lockup.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/radiology-lockup-ar.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="40"><span class="sr" data-i="productName">Kiorly Radiology</span></span>
+    <span class="kui-lockup kui-card-lockup"><img class="lk-c lk-en" src="brand/kiorly-radiology-logo.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/kiorly-radiology-logo.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="40"><span class="kui-prod" aria-hidden="true" data-i="brandProduct">Radiology</span><span class="sr" data-i="productName">Kiorly Radiology</span></span>
     <h1 id="login-h" data-i="loginTitle">Sign in to Kiorly Radiology</h1>
     <p class="lead" data-i="loginLead">Bookings, worklists, reporting and billing for your imaging centre, in one place.</p>
     <button type="button" id="ppbtn" class="btn primary block" disabled aria-describedby="ppnote" data-i="loginPassport">Sign in with Kiorly Passport</button>
@@ -84,7 +86,7 @@
 <div id="app" class="shell" hidden>
 <header class="top">
   <button class="icon-btn menu-btn" id="menubtn" type="button" aria-expanded="false" aria-controls="sidenav" data-ia="menu" aria-label="Menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
-  <a class="brand kui-lockup" href="#"><img class="lk-c lk-en" src="brand/radiology-lockup.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/radiology-lockup-inverse.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/radiology-lockup-ar.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/radiology-lockup-ar-inverse.svg" alt="" height="40"><span class="sr" data-i="productName">Kiorly Radiology</span></a>
+  <a class="brand kui-lockup" href="#"><img class="lk-c lk-en" src="brand/kiorly-radiology-logo.svg" alt="" height="40"><img class="lk-i lk-en" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="40"><img class="lk-c lk-ar" src="brand/kiorly-radiology-logo.svg" alt="" height="40"><img class="lk-i lk-ar" src="brand/kiorly-radiology-logo-dark.svg" alt="" height="40"><span class="kui-prod" aria-hidden="true" data-i="brandProduct">Radiology</span><span class="sr" data-i="productName">Kiorly Radiology</span></a>
   <span class="spacer"></span>
   <span id="orgchip" class="chip" hidden></span>
   <span id="whochip" class="chip" role="status"></span>

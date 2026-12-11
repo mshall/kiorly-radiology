@@ -15,7 +15,7 @@ try {
   // declarations keep the source's ".ts" specifiers; point them at the emitted files so any consumer resolves them
   for (const f of readdirSync(join(stage, "dist")).filter((x) => x.endsWith(".d.ts"))) { const p = join(stage, "dist", f); writeFileSync(p, readFileSync(p, "utf8").replace(/(from\s+"\.{1,2}\/[^"]+)\.ts"/g, '$1.js"').replace(/(import\("\.{1,2}\/[^"]+)\.ts"\)/g, '$1.js")')); }
   mkdirSync(join(stage, "web"));
-  for (const f of ["kiorly-ui.css", "theme.js", "passport-pkce.js", "kiorly-tour.js", "fonts", "brand"]) cpSync(join(root, "apps/web/public", f), join(stage, "web", f), { recursive: true });
+  for (const f of ["kiorly-ui.css", "kiorly-tokens.css", "kiorly-brand.css", "theme.js", "passport-pkce.js", "kiorly-tour.js", "fonts", "brand"]) cpSync(join(root, "apps/web/public", f), join(stage, "web", f), { recursive: true });
   writeFileSync(join(stage, "package.json"), JSON.stringify({
     name: pkg.name, version: pkg.version, type: "module", description: "Kiorly Vertical Framework (KVF), packed from kiorly-radiology for verticals in their own repositories.",
     main: "dist/index.js", types: "dist/index.d.ts", exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" }, "./web/*": "./web/*", "./package.json": "./package.json" },
