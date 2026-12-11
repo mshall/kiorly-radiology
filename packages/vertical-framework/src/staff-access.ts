@@ -56,7 +56,7 @@ export function staffAccess<P, Tx extends SqlClient>(db: SqlDb<Tx>, cfg: StaffAc
     return db.system(async (c) => {
       const rows = (await c.query("select org_id, id, role, status, passport_sub, phone, display_name from staff_links where status <> 'REVOKED' and (passport_sub = $1 or (status = 'INVITED' and phone = $2))", [id.sub, id.phone ?? "-"])).rows as (StaffLinkRow & { id: string })[];
       const pick = pickStaffLink(rows, id, b.orgId ? String(b.orgId) : undefined);
-      if (!pick) throw new DomainError("NOT_STAFF", `This Kiorex Passport is not invited to any ${place}. Ask your ${place} administrator to invite your phone number.`);
+      if (!pick) throw new DomainError("NOT_STAFF", `This Kiorly Passport is not invited to any ${place}. Ask your ${place} administrator to invite your phone number.`);
       if ("choose" in pick) { const orgs = (await c.query("select id, name from organizations where id = any($1) order by name", [pick.choose])).rows; throw new DomainError("ORG_CHOICE_REQUIRED", `Choose the ${place} to sign in to`, { orgs, ticket: tickets.issue(id) }); }
       const l = pick.link as StaffLinkRow & { id: string };
       if (pick.bind) await c.query("update staff_links set passport_sub = $3, status = 'ACTIVE', linked_at = now(), display_name = coalesce(display_name, $4) where org_id = $1 and id = $2 and status = 'INVITED'", [l.org_id, l.id, id.sub, id.name]);

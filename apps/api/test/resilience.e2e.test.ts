@@ -120,12 +120,12 @@ test("PACS outage, retry, duplicates, corruption and patient mismatch", async ()
   await rejectsCode(w.app.issueImageAccess(rad, ex2.examId), "NO_STUDY"); // and nobody gets images for it
 });
 
-test("Kiorex downtime: clinical operations continue; outbox retries with backoff and recovers; dead-letters after repeated failure; replay is safe", async () => {
+test("Kiorly downtime: clinical operations continue; outbox retries with backoff and recovers; dead-letters after repeated failure; replay is safe", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "down" });
   let up = false; const received: string[] = [];
   const send = async (ev: any) => { if (!up) throw new Error("kiorex 503"); received.push(ev.idempotencyKey); };
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_down_1' where org_id=$1", [s.orgId])); // linked: the release is queued for Kiorex
-  const f = await fullFlow(w, s); await w.app.releaseReport(f.rad, f.reportId); // whole flow while Kiorex is down: unaffected
+  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_down_1' where org_id=$1", [s.orgId])); // linked: the release is queued for Kiorly
+  const f = await fullFlow(w, s); await w.app.releaseReport(f.rad, f.reportId); // whole flow while Kiorly is down: unaffected
   let now = new Date(w.now());
   const r1 = await dispatchOutbox(w.db, send, now); assert.ok(r1.failed > 0); assert.equal(r1.sent, 0);
   const pend = await w.db.system(async (c) => (await c.query("select count(*)::int n, min(attempts) a from outbox where org_id=$1 and status='PENDING'", [s.orgId])).rows[0]); assert.ok(pend.n >= 1); assert.equal(pend.a, 1);

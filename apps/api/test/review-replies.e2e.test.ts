@@ -21,7 +21,7 @@ const fake = (async (url: string, init: any) => {
 before(async () => { w = await createWorld(() => ({ kiorexReviews: { baseUrl: "https://api.kiorex.test", clientKey: "kx_rad_webhook", secret: SECRET, fetch: fake } }) as never); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rvw" }); S_BRANCH = S.branchId; });
 after(async () => { await w?.close(); });
 
-test("the manager lists and replies, signed for this centre; the reply is audited by review id only; Kiorex refusals keep their codes", async () => {
+test("the manager lists and replies, signed for this centre; the reply is audited by review id only; Kiorly refusals keep their codes", async () => {
   const list = await w.app.centreReviews(who.admin(S.orgId), { unreplied: "true" }); assert.deepEqual(list.items.map((x: any) => x.id), ["rv_1"], "another centre's review is never shown"); assert.equal((list as any).otherCentresHidden, 1);
   await rejectsCode(w.app.replyToCentreReview(who.admin(S.orgId), "rv_other", { text: "thanks" }), "REVIEW_NOT_FOUND"); calls.length = 0;
   

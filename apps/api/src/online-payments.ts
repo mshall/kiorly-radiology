@@ -48,7 +48,7 @@ export function onlinePaymentsApi(d: PayDeps) {
       const open = (await c.query("select * from online_payments where org_id=$1 and subject_type='radiology_booking' and subject_id=$2 and purpose=$3 and status <> all($4) and captured_minor = 0 order by created_at desc limit 1", [p.orgId, bookingId, purpose, FINAL_INTENT])).rows[0];
       const model: OperatingModel = b.channel === "KIOREX" ? "MARKETPLACE" : "STANDALONE";
       // model B (a booking that came through Kiorex) stays off until founder decision FD-R05 (marketplace imaging listing, price display, commission); model A is unaffected
-      if (model === "MARKETPLACE") throw new DomainError("MARKETPLACE_PAYMENT_NOT_ENABLED", "online payment of bookings made through Kiorex waits for founder decision FD-R05; take the payment at the centre");
+      if (model === "MARKETPLACE") throw new DomainError("MARKETPLACE_PAYMENT_NOT_ENABLED", "online payment of bookings made through Kiorly waits for founder decision FD-R05; take the payment at the centre");
       const cfg = await getConfig<OnlinePayOrgConfig>(c, p.orgId, "kiorly_pay", {});
       return { open, model, merchantId: merchantFor(cfg, model, fail), due, paid, currency: cfg.currency ?? "EGP", country: cfg.country ?? "EG" };
     });

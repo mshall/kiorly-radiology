@@ -45,9 +45,9 @@ for (const m of MODES) {
     const events = await w.db.system(async (c) => (await c.query("select event->>'name' name, status, last_error from outbox where org_id=$1 order by id", [s.orgId])).rows);
     const names = events.map((e) => e.name);
     for (const n of ["RadiologyAppointmentBooked", "RadiologyPatientCheckedIn", "RadiologyExaminationStarted", "RadiologyExaminationCompleted", "ImagingStudyReceived", "ImagingQualityCheckCompleted", "RadiologyReportSigned", "RadiologyReportReleased", "RadiologyReferralVerified"]) assert.ok(names.includes(n), `missing event ${n}`);
-    assert.ok(events.every((e) => (m.connected ? true : e.status === "SENT" && e.last_error === "LOCAL_ONLY")), "disconnected orgs never queue for Kiorex");
+    assert.ok(events.every((e) => (m.connected ? true : e.status === "SENT" && e.last_error === "LOCAL_ONLY")), "disconnected orgs never queue for Kiorly");
     assert.equal(events.some((e) => e.status === "PENDING"), m.connected);
-    if (m.connected) assert.deepEqual(events.filter((e) => e.status === "PENDING").map((e) => e.name), ["RadiologyReportReleased"], "connected: only the types the Kiorex receiver accepts are queued");
+    if (m.connected) assert.deepEqual(events.filter((e) => e.status === "PENDING").map((e) => e.name), ["RadiologyReportReleased"], "connected: only the types the Kiorly receiver accepts are queued");
     const refState = await w.db.system(async (c) => (await c.query("select state from referrals where id=$1", [f.refId])).rows[0].state);
     assert.equal(refState, "FULFILLED");
   });
@@ -79,7 +79,7 @@ test("hospital activates several departments under one organisation and connects
   const on = await w.app.operatingMode(who.reception(s.orgId), { branchId: s.branchId, departmentId: s.deptId, serviceId: s.usService });
   const off = await w.app.operatingMode(who.reception(s.orgId), { branchId: s.branchId, departmentId: `${s.orgId}_d2`, serviceId: `${s.orgId}_us2` });
   assert.equal(on.mode.marketplaceActive, true); assert.equal(off.mode.marketplaceActive, false);
-  assert.ok(off.mode.effectiveCapabilities.includes("appointment-scheduling"), "internal capabilities stay on without Kiorex");
+  assert.ok(off.mode.effectiveCapabilities.includes("appointment-scheduling"), "internal capabilities stay on without Kiorly");
   assert.ok(off.marketplace.reasons.includes("DEPARTMENT_SWITCH_OFF"));
 });
 

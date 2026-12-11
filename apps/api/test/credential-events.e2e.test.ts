@@ -32,7 +32,7 @@ test("ON: verified, revoked, expiring and expired each queue one contract-valid 
   w.clock.t = Date.parse("2027-01-25T08:00:00.000Z"); await w.app.credentialAlerts(admin1(), { raise: true }); // now expired
   const ev = await events();
   assert.deepEqual(ev.map((r) => r.event.payload.status), ["VERIFIED", "VERIFIED", "REVOKED", "EXPIRING", "EXPIRED"]);
-  assert.ok(ev.every((r) => r.status === "PENDING"), "queued for Kiorex (connected centre)");
+  assert.ok(ev.every((r) => r.status === "PENDING"), "queued for Kiorly (connected centre)");
   for (const r of ev) {
     const d = r.event.payload; assert.equal(d.product, "RADIOLOGY"); assert.equal(d.subjectType, "PROFESSIONAL"); assert.match(d.evidenceId, /^rcred:/);
     const env = { eventId: r.event.eventId, type: "ProviderCredentialStatusChanged", aggregateType: "ProviderCredential", aggregateId: d.evidenceId, occurredAt: r.event.occurredAt, data: { ...d, aggregateType: "ProviderCredential", aggregateId: d.evidenceId } };

@@ -49,7 +49,7 @@ test("a hold from the app confirmed into a booking; forms due listed and filled 
   const pl = await call("GET", `/patients/${S.patientKey}/plans`, { org: S.orgId }); assert.equal(pl.status, 404); assert.equal(pl.body.code, "ROUTE_NOT_SERVED");
 });
 
-test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 link; Kiorex's answer is recorded once; a low score opens a complaint", async () => {
+test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 link; Kiorly's answer is recorded once; a low score opens a complaint", async () => {
   const bk = (await w.db.system((c) => c.query("select id from bookings where org_id=$1 order by created_at desc limit 1", [S.orgId]))).rows[0].id as string;
   await w.db.system((c) => c.query("update bookings set state='COMPLETED', ends_at=$2 where id=$1", [bk, new Date(Date.parse(w.now()) - 3 * 3_600_000).toISOString()]));
   await w.app.setMessagingConsent(who.reception(S.orgId), S.patientKey, { consent: true });
@@ -68,7 +68,7 @@ test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 
   const sum = await w.app.feedbackSummary(who.admin(S.orgId)); assert.equal(sum.complaints.length, 1, "a low score from the shared page opens a complaint");
 });
 
-test("1.67.0 public rating from Kiorex: latest per facility, duplicate and older events acknowledged and ignored, a low score becomes a quality task", async () => {
+test("1.67.0 public rating from Kiorly: latest per facility, duplicate and older events acknowledged and ignored, a low score becomes a quality task", async () => {
   const body = (o: Record<string, unknown> = {}) => ({ eventId: "kx-rating-0001", ratingId: `RADIOLOGY:${S.branchId}`, providerType: "RADIOLOGY", providerRef: S.branchId, average: 3.9, count: 10, distribution: { 1: 1, 2: 1, 3: 1, 4: 3, 5: 4 }, dimensions: { waiting: 3.1, staff: 4.6 }, lowScoreReviewRef: "kx-rev-77", updatedAt: "2027-01-13T12:00:00.000Z", ...o });
   const r1 = await call("POST", "/ratings", { org: S.orgId, body: body() }); assert.equal(r1.status, 200, JSON.stringify(r1.body)); assert.deepEqual(r1.body, { recorded: true });
   assert.deepEqual((await call("POST", "/ratings", { org: S.orgId, body: body() })).body, { recorded: false, ignored: "DUPLICATE" });

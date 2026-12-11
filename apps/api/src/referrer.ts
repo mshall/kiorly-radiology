@@ -89,11 +89,11 @@ export function referrerApi(d: Deps, x: { releasedReportDocument: Doc }) {
   // ---------------------------------------------------------------- referrer accounts through Kiorex Passport
   type SignIn = { code?: unknown; codeVerifier?: unknown; redirectUri?: unknown; nonce?: unknown };
   async function passportIdentity(i: SignIn) {
-    if (!d.referrerPassport) throw new DomainError("NOT_CONFIGURED", "referrer sign-in through Kiorex Passport is not configured");
+    if (!d.referrerPassport) throw new DomainError("NOT_CONFIGURED", "referrer sign-in through Kiorly Passport is not configured");
     for (const k of ["code", "codeVerifier", "redirectUri"] as const) if (typeof i[k] !== "string" || !(i[k] as string).length || (i[k] as string).length > 2000) throw new DomainError("INVALID_INPUT", `${k} is required`);
     const id = await d.referrerPassport.exchange({ code: i.code as string, codeVerifier: i.codeVerifier as string, redirectUri: i.redirectUri as string, ...(typeof i.nonce === "string" ? { nonce: i.nonce } : {}) })
-      .catch(() => { throw new DomainError("PASSPORT_SIGN_IN_FAILED", "Kiorex Passport sign-in did not complete"); });
-    if (!id.phoneVerified) throw new DomainError("PHONE_NOT_VERIFIED", "a verified phone number in Kiorex Passport is required");
+      .catch(() => { throw new DomainError("PASSPORT_SIGN_IN_FAILED", "Kiorly Passport sign-in did not complete"); });
+    if (!id.phoneVerified) throw new DomainError("PHONE_NOT_VERIFIED", "a verified phone number in Kiorly Passport is required");
     return id;
   }
   const session = (orgId: string, a: Record<string, any>) => ({ token: d.tokens.sign({ userId: `referrer:${a.id}`, orgId, role: "REFERRER", permissions: [], departmentIds: [], referrerRef: a.referrer_ref } as Principal, SESSION_SECONDS), expiresInSeconds: SESSION_SECONDS, referrerRef: a.referrer_ref as string, displayName: (a.display_name ?? null) as string | null });

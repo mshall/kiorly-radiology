@@ -38,7 +38,7 @@ describe("radiology kiorex-connect steps (Mode B)", () => {
   });
 });
 
-describe("Kiorex Connect key fails closed in production", () => {
+describe("Kiorly Connect key fails closed in production", () => {
   it("production without INTEGRATION_KEK, with a short one or with the development key: SECRETS_NOT_CONFIGURED; development keeps its fallback", () => {
     for (const k of [undefined, "short", "dev-kek-change-me-dev-kek-change-me!"]) assert.throws(() => connectKek({ RM_MODE: "production", ...(k ? { INTEGRATION_KEK: k } : {}) }), (e: { code?: string }) => e.code === "SECRETS_NOT_CONFIGURED");
     assert.equal(connectKek({ RM_MODE: "production", INTEGRATION_KEK: "k".repeat(32) }), "k".repeat(32));
@@ -46,7 +46,7 @@ describe("Kiorex Connect key fails closed in production", () => {
   });
 });
 
-describe("Kiorex Connect intake key is encrypted at rest", () => {
+describe("Kiorly Connect intake key is encrypted at rest", () => {
   it("v2 seal does not contain the value, opens with the key, and fails on tampering", () => {
     const secret = "intake-key-SYNTHETIC-0123456789";
     const enc = sealForTest(secret);

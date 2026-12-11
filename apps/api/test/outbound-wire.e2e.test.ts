@@ -32,7 +32,7 @@ test("every Radiology domain event is a published contract event with an aggrega
   for (const name of Object.keys(RADIOLOGY_EVENTS)) { assert.ok(contractPort.dataFields(name), `${name} is in @kiorex/contracts`); assert.ok(RADIOLOGY_AGGREGATES[name], `${name} has an aggregate`); }
 });
 
-test("a full flow emits contract-valid events through the outbox; only the release (patient linked to Kiorex) is queued and it is delivered signed, without the local key", async () => {
+test("a full flow emits contract-valid events through the outbox; only the release (patient linked to Kiorly) is queued and it is delivered signed, without the local key", async () => {
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_wire_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   const f = await fullFlow(w, S, { hh: "09" }); await w.app.releaseReport(f.rad, f.reportId);
   await w.app.createShare(f.rad, f.reportId, { audience: "REFERRER", basis: "PATIENT_REQUEST", consentBy: "patient" });
@@ -46,7 +46,7 @@ test("a full flow emits contract-valid events through the outbox; only the relea
   for (const t of ["RadiologyReferralVerified", "RadiologyAppointmentBooked", "RadiologyPatientCheckedIn", "RadiologyExaminationStarted", "RadiologyExaminationCompleted", "ImagingStudyReceived", "ImagingQualityCheckCompleted", "RadiologyReportSigned", "RadiologyReportReleased", "RadiologyReportShared", "RadiologyCriticalFindingEscalated", "CriticalFindingAcknowledged", "RadiologyReportAmended", "RadiologyChargeCaptured"]) assert.ok(types.has(t), `the flow emitted ${t}`);
   for (const r of all) { const env = toWireEnvelope(r.event, RADIOLOGY_AGGREGATES, contractPort); const v = validateEvent(env.type, env) as { valid: boolean; errors?: string[] }; assert.ok(v.valid, `${r.event.name}: ${(v.errors ?? []).join("; ")}`); }
   const queued = all.filter((r) => r.status === "PENDING").map((r) => r.event.name).sort();
-  assert.deepEqual(queued, ["RadiologyCriticalFindingEscalated", "RadiologyReportReleased", "RadiologyReportReleased"], "only the types Kiorex accepts are queued; everything else is LOCAL_ONLY");
+  assert.deepEqual(queued, ["RadiologyCriticalFindingEscalated", "RadiologyReportReleased", "RadiologyReportReleased"], "only the types Kiorly accepts are queued; everything else is LOCAL_ONLY");
   received.length = 0; mode = "ok";
   const out = await dispatchOutbox(w.db, send(), new Date(w.now())); assert.deepEqual(out, { sent: 3, failed: 0, dead: 0 });
   for (const m of received) {
@@ -59,7 +59,7 @@ test("a full flow emits contract-valid events through the outbox; only the relea
   assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(w.now())), { sent: 0, failed: 0, dead: 0 }, "nothing is sent twice");
 });
 
-test("a disconnected organisation, or a patient with no Kiorex link, queues nothing", async () => {
+test("a disconnected organisation, or a patient with no Kiorly link, queues nothing", async () => {
   const f = await fullFlow(w, D, { hh: "10" }); await w.app.releaseReport(f.rad, f.reportId);
   assert.equal((await rows(D.orgId)).filter((r) => r.status === "PENDING").length, 0);
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref=null where org_id=$1", [S.orgId]));

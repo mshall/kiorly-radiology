@@ -35,7 +35,7 @@ export const ${camel}Manifest: VerticalManifest = {
   entitlements: [{ key: "${i.id}.access", description: "Base access to ${i.nameEn}", plans: [] }],
   featureFlags: [
     { key: "${i.id}.enabled", description: "Master switch", defaultOn: false, launchLocked: true },
-    { key: "${i.id}.marketplace", description: "Kiorex marketplace publishing", defaultOn: false, launchLocked: true },${aiFlag}
+    { key: "${i.id}.marketplace", description: "Kiorly marketplace publishing", defaultOn: false, launchLocked: true },${aiFlag}
   ],
   navigation: [{ id: "home", labelKey: "${i.id}.nav.home", route: "/${i.id}", permission: "${i.id}.view" }],
   dashboardWidgets: [],

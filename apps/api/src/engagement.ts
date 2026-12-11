@@ -253,7 +253,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
         const ref = (await c.query("select survey_ref, expires_at from survey_invitations where org_id=$1 and booking_id=$2", [r.org_id, r.id])).rows[0]
           ?? (await c.query("insert into survey_invitations(org_id,survey_ref,booking_id,patient_key,expires_at,created_at) values($1,$2,$3,$4,$5,$6) returning survey_ref, expires_at", [r.org_id, `sv_${randomBytes(12).toString("base64url")}`, r.id, r.patient_key, new Date(Date.parse(now) + 14 * 86_400_000).toISOString(), now])).rows[0];
         const name = String((await c.query("select name from organizations where id=$1", [r.org_id])).rows[0]?.name ?? "").trim().slice(0, 60) || "Radiology";
-        try { surveyToken = signSurveyToken(d.surveySigner.secret, { product: "RADIOLOGY", clientKey: d.surveySigner.clientKey, orgRef: r.org_id, orgName: name, surveyRef: ref.survey_ref, expiresAt: new Date(ref.expires_at), providerRef: r.branch_id /* contracts 1.67.0: the imaging facility Kiorex lists, so the review shows on that centre's profile */ } as never); } catch { surveyToken = undefined; }
+        try { surveyToken = signSurveyToken(d.surveySigner.secret, { product: "RADIOLOGY", clientKey: d.surveySigner.clientKey, orgRef: r.org_id, orgName: name, surveyRef: ref.survey_ref, expiresAt: new Date(ref.expires_at), providerRef: r.branch_id /* contracts 1.67.0: the imaging facility Kiorly lists, so the review shows on that centre's profile */ } as never); } catch { surveyToken = undefined; }
       }
       const x2 = await queue(c, r.org_id, `review:${r.id}`, r.patient_key, "radiology_review_invitation", { bookingId: r.id, ...(surveyToken ? { surveyToken } : {}) }); queued += x2.rowCount ?? 0;
     });

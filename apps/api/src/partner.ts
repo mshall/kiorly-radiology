@@ -107,7 +107,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const prior = await bookingBySource(f.org_id, sourceRef); if (prior) return { status: 200, body: accepted(prior, sourceRef, false) };
     const p = svcPrincipal(f.org_id, caller.clientId);
     const patientKey = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined;
-    if (!patientKey) throw new DomainError("PATIENT_NOT_LINKED", "the patient has not linked their Kiorex account with this centre");
+    if (!patientKey) throw new DomainError("PATIENT_NOT_LINKED", "the patient has not linked their Kiorly account with this centre");
     const intake = (await db.tenant(f.org_id, (c) => c.query("select source, version, digest_sha256, status from referral_intake where referral_id=$1 order by updated_at desc limit 1", [referralId.replace(/:v\d+$/, "")]))).rows[0];
     if (!intake) throw new DomainError("REFERRAL_REQUIRED", "the centre has not received this referral");
     if (intake.status !== "RECEIVED") throw new DomainError("REFERRAL_WITHDRAWN", "the referral was cancelled, replaced or its consent withdrawn");

@@ -120,7 +120,7 @@ test("full payment after the deposit closes the booking; the ledger mirrors exac
   assert.equal((await call(rc, "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" })).body.error, "NOTHING_DUE");
 });
 
-test("model B stays off: a booking that came through Kiorex cannot be paid online until founder decision FD-R05 (listing, price display, commission); nothing reaches the gateway", async () => {
+test("model B stays off: a booking that came through Kiorly cannot be paid online until founder decision FD-R05 (listing, price display, commission); nothing reaches the gateway", async () => {
   const b = await booking(S, "KIOREX"); const before = calls.length;
   const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" });
   assert.equal(r.status, 409); assert.equal(r.body.error, "MARKETPLACE_PAYMENT_NOT_ENABLED");

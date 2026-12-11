@@ -68,7 +68,7 @@ test.describe("Kiorly Pay WS5 joint run: Radiology against the real product API"
     report.refund = { refundId: q.body.refundId, amountMinor: 1000, callbacksReceived: ev[0].n };
   });
 
-  test("model B stays off (FD-R05): a booking that came through Kiorex is refused before anything reaches Kiorly Pay", async () => {
+  test("model B stays off (FD-R05): a booking that came through Kiorly marketplace is refused before anything reaches Kiorly Pay", async () => {
     const b = await booking("KIOREX");
     const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "DEPOSIT" });
     assert.equal(r.status, 409); assert.equal(r.body.error, "MARKETPLACE_PAYMENT_NOT_ENABLED");

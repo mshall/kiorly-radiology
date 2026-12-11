@@ -27,7 +27,7 @@ export const referenceVerticalManifest: VerticalManifest = {
   ],
   featureFlags: [
     { key: "reference-physio.enabled", description: "Master switch", defaultOn: false, launchLocked: true },
-    { key: "reference-physio.marketplace", description: "Kiorex marketplace publishing", defaultOn: false, launchLocked: true },
+    { key: "reference-physio.marketplace", description: "Kiorly marketplace publishing", defaultOn: false, launchLocked: true },
   ],
   navigation: [{ id: "sessions", labelKey: "reference-physio.nav.sessions", route: "/physio/sessions", permission: "reference-physio.view" }],
   dashboardWidgets: [{ id: "todays-sessions", labelKey: "reference-physio.widget.today", permission: "reference-physio.view" }],
