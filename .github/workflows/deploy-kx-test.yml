@@ -97,7 +97,7 @@ jobs:
 
   release:
     needs: build-push
-    uses: mshall/kiorex-workspace/.github/workflows/kx-test-release.yml@main
+    uses: mshall/kiorly-workspace/.github/workflows/kx-test-release.yml@main
     with:
       tags: radiology-api=${{ needs.build-push.outputs.short_sha }} radiology-web=${{ needs.build-push.outputs.short_sha }}
       smoke_urls: https://radiology.test.kiorly.com/app/
