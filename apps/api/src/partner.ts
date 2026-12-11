@@ -180,8 +180,8 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     return { status: 202, body: out };
   }
   /** The patient linked by this per-centre reference in the facility's organisation; null when unknown (the list then answers [], never a 404). */
-  async function linked(facilityId: unknown, kiorexPatientRef: string) {
-    const f = await facility(str(facilityId, "facilityId")); const ref = str(kiorexPatientRef, "kiorexPatientRef");
+  async function linked(facilityId: unknown, marketplacePatientRef: string) {
+    const f = await facility(str(facilityId, "facilityId")); const ref = str(marketplacePatientRef, "kiorexPatientRef");
     const key = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [ref]))).rows[0]?.patient_key as string | undefined;
     return { f, key };
   }

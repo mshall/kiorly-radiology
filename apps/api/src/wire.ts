@@ -21,7 +21,7 @@ export const RADIOLOGY_AGGREGATES: AggregateMap = {
  * The only types the Kiorex receiver accepts from the signed `radiology` source today (kiorex-platform RADIOLOGY_SOURCE_EVENTS; anything else is answered 403).
  * Everything else stays in the local outbox as LOCAL_ONLY. Widening this list needs the receiver to accept the type first.
  */
-export const KIOREX_ROUTED: ReadonlySet<string> = new Set(["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"]);
+export const MARKETPLACE_ROUTED: ReadonlySet<string> = new Set(["RadiologyReportReleased", "RadiologyCriticalFindingEscalated"]);
 
 /**
  * Contracts 1.56.0 cross-product vertical events Radiology emits, queued for Kiorex (consumers since 1.59.0) only while the catalogued, launch-locked flag

@@ -10,7 +10,7 @@ import { pgSecretStore } from "../src/secret-store.ts";
 import { verifyAuditChain } from "../src/db.ts";
 import { buildServer } from "../src/http.ts";
 import { DRIVE_CONSENT_VERSION } from "../src/drive-integration.ts";
-import { MockKiorexPassportClient } from "../src/kiorex-passport.client.ts";
+import { MockMarketplacePassportClient } from "../src/kiorex-passport.client.ts";
 import type { AddressInfo } from "node:net";
 
 /**
@@ -297,5 +297,5 @@ test("HTTP: admin routes, viewer proxy auth, OAuth callback redirect, status map
     const dis = await call("POST", "/v1/integrations/drive/disable", adm, { reason: "http test" }); assert.equal(dis.status, 200); assert.equal((await dis.json() as any).state, "DISABLED");
     assert.equal((await call("POST", "/v1/exams/nope/viewer-launch", who.tech(s.orgId))).status, 409); // flag on, no viewer configured for this tenant
   } finally { server.close(); }
-  void randomUUID; void buildReportSr; void MockKiorexPassportClient;
+  void randomUUID; void buildReportSr; void MockMarketplacePassportClient;
 });
