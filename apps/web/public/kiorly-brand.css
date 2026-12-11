@@ -19,3 +19,6 @@
   --kc-page: var(--kiorly-bg); --kc-tile: var(--kiorly-surface);
 }
 :root, :root[data-theme="light"] { --kc-page: var(--kiorly-bg); --kc-tile: var(--kiorly-surface); }
+/* Paper-card variables (kiorly-cards.css) follow the Kiorly palette: cool navy-tinted ink, muted text and shadow instead of the warm stone tones. */
+:root, :root[data-theme="light"] { --kc-ink: var(--kiorly-text); --kc-muted: var(--kx-neutral-600); --kc-shadow: 0 0 0 1px rgba(16, 19, 34, .05), inset 0 1px 0 #fff, 0 28px 46px -30px rgba(16, 19, 34, .26), 0 2px 4px rgba(16, 19, 34, .04); }
+:root[data-theme="dark"] { --kc-ink: var(--kiorly-text); --kc-muted: var(--kiorly-text-muted); }

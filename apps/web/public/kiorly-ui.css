@@ -152,7 +152,7 @@ main:focus { outline: none; }
 .stack > * + * { margin-block-start: .85rem; }
 .kv { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; } .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 500; }
 /* stat tiles (Dental .stat, Radiology .kpi): paper card (founder reference, 9 Dec 2026; _brand/cards). Alerts never move. */
-.stat, .kpi { --tile: #f8f7f4; position: relative; padding: 1.25rem 1.4rem; border-radius: 24px; background: var(--tile); border: 0; box-shadow: 0 0 0 1px rgba(20,20,22,.05), inset 0 1px 0 #fff, 0 28px 46px -30px rgba(40,34,20,.35), 0 2px 4px rgba(40,34,20,.04); min-block-size: 104px; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; }
+.stat, .kpi { --tile: var(--surface); position: relative; padding: 1.25rem 1.4rem; border-radius: 24px; background: var(--tile); border: 0; box-shadow: 0 0 0 1px rgba(20,20,22,.05), inset 0 1px 0 #fff, 0 28px 46px -30px rgba(16,19,34,.26), 0 2px 4px rgba(16,19,34,.04); min-block-size: 104px; display: flex; flex-direction: column; justify-content: space-between; gap: .5rem; }
 :root[data-theme="dark"] :is(.stat, .kpi) { --tile: var(--surface); box-shadow: 0 0 0 1px rgba(255,255,255,.07), inset 0 1px 0 rgba(255,255,255,.07), 0 28px 46px -30px rgba(0,0,0,.8); }
 .stat b, .kpi b { order: 2; display: block; font-size: clamp(1.5rem, 1.9vw, 2.25rem); font-weight: 300; line-height: 1.1; letter-spacing: -.04em; overflow-wrap: break-word; color: var(--text); font-variant-numeric: tabular-nums; }
 [dir="rtl"] :is(.stat, .kpi) b { letter-spacing: 0; line-height: 1.15; }
@@ -296,8 +296,8 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 }
 
 /* ===== Kiorly brand (4 Dec 2026): official lockups only, the same sign-in look as Kiorly Home, Clinic, Pharmacy and Lab ===== */
-[data-product="radiology"] { --product: #475569; --product-on-dark: #94a3b8; }
-[data-product="dental"] { --product: #0e7490; --product-on-dark: #22d3ee; }
+[data-product="radiology"] { --product: #0369A1; --product-on-dark: #38BDF8; }
+[data-product="dental"] { --product: #0891B2; --product-on-dark: #22D3EE; }
 .kui-lockup { display: inline-flex; align-items: center; text-decoration: none; min-block-size: 44px; }
 .kui-lockup img { display: block; inline-size: auto; }
 .kui-lockup .lk-i, .kui-lockup .lk-ar { display: none; }
@@ -310,6 +310,7 @@ dialog::backdrop { background: var(--overlay); backdrop-filter: blur(2px); }
 :root[lang="ar"][data-theme="dark"] .kui-lockup .lk-en { display: none; }
 .kui-prod { margin-inline-start: .6rem; font-weight: 500; color: var(--muted); white-space: nowrap; }
 .kui-pane-lockup .kui-prod { color: #e6eaff; font-size: 1.05rem; }
+@media (max-width: 480px) { .top .kui-prod { display: none; } }
 .top .brand.kui-lockup img { block-size: 40px; }
 .login-card .kui-card-lockup { margin-block-end: 1.25rem; } .login-card .kui-card-lockup img { block-size: 40px; }
 .kui-pane { display: none; }
