@@ -1,4 +1,4 @@
-import { makerChecker } from "@kiorex/engines";
+import { makerChecker } from "@kiorly/engines";
 import { credentialStanding } from "./credentials.ts";
 import { DomainError, MODALITIES } from "@kiorly/radiology-domain";
 import type { ScreeningRule } from "@kiorly/radiology-domain";

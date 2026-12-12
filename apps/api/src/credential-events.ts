@@ -6,13 +6,13 @@ import { RADIOLOGY_AGGREGATES, contractPort } from "./wire.ts";
 import { rowToCredential } from "./credentials.ts";
 
 /**
- * OB-29 credential events (S12 register -> Kiorex), the same contract as the Clinic's OB-24: ProviderCredentialStatusChanged (contracts 1.72.0+).
+ * OB-29 credential events (S12 register -> Kiorly), the same contract as the Clinic's OB-24: ProviderCredentialStatusChanged (contracts 1.72.0+).
  * Behind radiology.credential_events, launch-locked and OFF (founder gate, as clinic.credential_events in contracts 1.74.0): OFF queues nothing.
  * ON queues one contract-checked event in the SAME transaction as the change, through the outbox. The payload has opaque ids, the credential
  * kind, the status, the validity date and the source only: no name, no licence number, no issuer, no document (ADR-029: nothing licence-bearing
- * reaches a Passport token; this is an event to Kiorex ops, not a claim). Statuses: VERIFIED (four-eyes verification), REVOKED, EXPIRING (once
+ * reaches a Passport token; this is an event to Kiorly ops, not a claim). Statuses: VERIFIED (four-eyes verification), REVOKED, EXPIRING (once
  * per credential and expiry date, when the first expiry alert is raised), EXPIRED. SUSPENDED has no contract status and sends nothing.
- * Delivery needs the Kiorex receiver to accept the type from the radiology source (kiorex-platform RADIOLOGY_SOURCE_EVENTS) before the founder
+ * Delivery needs the Kiorly receiver to accept the type from the radiology source (kiorex-platform RADIOLOGY_SOURCE_EVENTS) before the founder
  * switches the flag on.
  */
 export const FLAG_CREDENTIAL_EVENTS = "radiology.credential_events";

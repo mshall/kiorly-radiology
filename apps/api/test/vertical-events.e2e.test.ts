@@ -1,4 +1,4 @@
-// Contracts 1.64.0 vertical events: Radiology queues VerticalBookingHeld (and the other three) for Kiorex only while the catalogued, launch-locked flag
+// Contracts 1.64.0 vertical events: Radiology queues VerticalBookingHeld (and the other three) for Kiorly only while the catalogued, launch-locked flag
 // radiology.vertical_events is ON for the organisation (gate VE-WC) and the centre is connected; off (the default) they stay in the local outbox
 // (LOCAL_ONLY, status SENT) and the hold itself is unaffected. The flag cannot be switched on without gate evidence.
 import test, { before, after } from "node:test";

@@ -6,10 +6,10 @@ import type { Server } from "node:http";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
-import { MockMarketplacePassportClient, PassportClientError, RealMarketplacePassportClient, parseMockToken, passportMode, signKiorlyRequest } from "../src/kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, PassportClientError, RealMarketplacePassportClient, parseMockToken, passportMode, signKiorlyRequest } from "../src/kiorly-passport.client.ts";
 import { draftFromFields } from "../src/passport-scan.ts";
 
-/** Provider-side Kiorex Passport scan (mock mode) for Radiology. Synthetic people only. */
+/** Provider-side Kiorly Passport scan (mock mode) for Radiology. Synthetic people only. */
 let w: World; let A: Site; let B: Site;
 before(async () => { w = await createWorld(); A = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "psa" }); B = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "psb" }); });
 after(async () => { await w.close(); });
@@ -108,7 +108,7 @@ test("HTTP routes: redeem, poll and confirm over the real server", async () => {
 });
 
 test("mock client: modes, token shape, single use, per-organisation pseudonym", async () => {
-  assert.equal(passportMode({}), "mock"); assert.equal(passportMode({ KIOREX_PASSPORT_MODE: "real" }), "real");
+  assert.equal(passportMode({}), "mock"); assert.equal(passportMode({ KIORLY_PASSPORT_MODE: "real" }), "real");
   assert.deepEqual(parseMockToken("kxhp1.mock.approve.p1_ab"), { scenario: "approve", nonce: "p1_ab" }); assert.equal(parseMockToken("kxhp1.x"), null);
   const c = new MockMarketplacePassportClient();
   assert.equal((await c.redeem("o1", null, { token: "kxhp1.mock.granted.p3_x" })).kind, "GRANTED");

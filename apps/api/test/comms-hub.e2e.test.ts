@@ -1,10 +1,10 @@
-// ADR-101 brief E.1: Radiology notifications through the Kiorex MessagingHub. Flag OFF = unchanged; shadow = legacy plus a dryRun request; primary = queued for the
+// ADR-101 brief E.1: Radiology notifications through the Kiorly MessagingHub. Flag OFF = unchanged; shadow = legacy plus a dryRun request; primary = queued for the
 // hub and the legacy sender skipped; critical findings local first and never "delivered" by a queue; hub down = nothing waits; signed status callbacks.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHmac, randomUUID } from "node:crypto";
-import { commsClient } from "@kiorex/engines";
-import { checkTemplateVariables } from "@kiorex/contracts";
+import { commsClient } from "@kiorly/engines";
+import { checkTemplateVariables } from "@kiorly/contracts";
 import { buildSite, createWorld, draftFlow, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
@@ -74,7 +74,8 @@ test("hub up: the dispatcher signs with the product key and the row becomes SENT
   await critical(); // a fresh safety alert (a safety request expires after 15 minutes at the hub contract)
   const disp = new commsClient.CommsDispatcher(w.app.commsStore as unknown as commsClient.CommsOutboxStore, up, { now: () => w.clock.t + 1000 });
   const t = await disp.tick(); assert.ok(t.sent >= 1);
-  assert.ok(seen.every((r) => r.headers["X-Kiorex-Product-Key"] === "kp_radiology_test" || r.headers["x-kiorex-product-key"] === "kp_radiology_test"));
+  // the engine still emits the legacy header name; accept either
+  assert.ok(seen.every((r) => [r.headers["X-Kiorly-Product-Key"], r.headers["X-Kiorex-Product-Key"]].includes("kp_radiology_test")));
   assert.ok(seen.every((r) => !(r.body ?? "").includes("SECRET-FINDING")));
   assert.ok((await rows()).some((r: any) => r.state === "SENT"));
 });

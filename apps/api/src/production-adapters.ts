@@ -22,7 +22,7 @@ export const manualIdentity: PatientPort = {
   async confirmIdentity(_key, proof) { const p = proof as { method?: string; checkedBy?: string } | null; return !!p && ["ID_SIGHTED", "PASSPORT_SCAN"].includes(String(p.method)) && !!p.checkedBy; },
   async findDuplicates() { return []; },
 };
-/** Signed webhook: POST {template, channel, recipientUserId, data, idempotencyKey} with `x-kiorly-signature: sha256=<hmac of the raw body>`. The receiver (Kiorex messaging) dedupes on the idempotency key. */
+/** Signed webhook: POST {template, channel, recipientUserId, data, idempotencyKey} with `x-kiorly-signature: sha256=<hmac of the raw body>`. The receiver (Kiorly messaging) dedupes on the idempotency key. */
 export function webhookNotifier(url: string, secret: string, fetchImpl: typeof fetch = fetch, timeoutMs = 5000): NotificationPort {
   if (!/^https:\/\//.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)/.test(url)) throw new Error("RM_NOTIFY_URL must be https");
   if (secret.length < 32) throw new Error("RM_NOTIFY_SECRET must be at least 32 characters");

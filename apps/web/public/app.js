@@ -807,7 +807,7 @@ Object.assign(T.ar, {
   e_ALREADY_EXPIRED: "انتهت صلاحية هذا.",
 });
 Object.assign(T.en, {
-  brandProduct: "Radiology", byKiorex: "by Kiorly", theme: "Theme", themeDark: "Switch to dark theme", themeLight: "Switch to light theme", menu: "Menu",
+  brandProduct: "Radiology", byKiorly: "by Kiorly", theme: "Theme", themeDark: "Switch to dark theme", themeLight: "Switch to light theme", menu: "Menu",
   loginTitle: "Sign in to Kiorly Radiology", loginLead: "Bookings, worklists, reporting and billing for your imaging centre, in one place.",
   loginPassport: "Sign in with Kiorly Passport", loginPassportNote: "Passport sign-in is switched on when the Passport client is registered for this environment. Until then it is unavailable.",
   loginTest: "Test sign-in", loginDevOnly: "Development sign-in: shown only on test environments, never in production.", loginOrg: "Imaging centre", loginRole: "Role", loginSignIn: "Sign in (test)",
@@ -822,7 +822,7 @@ Object.assign(T.en, {
   staffActive: "Signed in", staffPending: "Invited", staffRevoke: "Remove access", staffRevokeConfirm: "Remove this person's access to the centre?", staffNone: "No staff invited yet.", staffInvited: "Invitation saved. Ask the person to sign in with Kiorly Passport.", staffRevoked: "Access removed", cancel: "Cancel",
 });
 Object.assign(T.ar, {
-  brandProduct: "للأشعة", byKiorex: "من كيورلي", theme: "المظهر", themeDark: "التبديل إلى المظهر الداكن", themeLight: "التبديل إلى المظهر الفاتح", menu: "القائمة",
+  brandProduct: "للأشعة", byKiorly: "من كيورلي", theme: "المظهر", themeDark: "التبديل إلى المظهر الداكن", themeLight: "التبديل إلى المظهر الفاتح", menu: "القائمة",
   loginTitle: "تسجيل الدخول إلى كيورلي للأشعة", loginLead: "الحجوزات وقوائم العمل والتقارير والفواتير لمركز الأشعة في مكان واحد.",
   loginPassport: "الدخول عبر كيورلي باسبورت", loginPassportNote: "يُفعَّل الدخول عبر الباسبورت عند تسجيل تطبيق الباسبورت لهذه البيئة. حتى ذلك الحين لا يتوفر.",
   loginTest: "دخول تجريبي", loginDevOnly: "دخول للتطوير: يظهر في بيئات الاختبار فقط، ولا يظهر في الإنتاج أبدًا.", loginOrg: "مركز الأشعة", loginRole: "الدور", loginSignIn: "دخول (تجريبي)",
@@ -887,7 +887,7 @@ async function loadLogin() { // what this environment offers: Kiorly Passport, a
 }
 $("#ppbtn").addEventListener("click", async () => { $("#ppbtn").disabled = true; try { await window.kiorlyPassport.start(authCfg.passport, { lang }); } catch { $("#ppbtn").disabled = false; note(T[lang].ppPASSPORT_UNAVAILABLE, true); } });
 const ppText = (code) => T[lang][`pp${code}`] ?? T[lang].ppPASSPORT_ERROR;
-/** Return from Kiorex Passport: the API exchanges the code and verifies the ID token; several centres: choose one with the signed ticket. */
+/** Return from Kiorly Passport: the API exchanges the code and verifies the ID token; several centres: choose one with the signed ticket. */
 async function finishPassport(ret) {
   $("#login").hidden = false; $("#app").hidden = true;
   const card = $("#login .login-card"); for (const n of card.querySelectorAll(":scope > :not(.brand):not(h1)")) n.hidden = true;
@@ -955,7 +955,7 @@ const forms = {
 };
 for (const form of document.querySelectorAll("form[data-act]")) form.addEventListener("submit", (e) => { e.preventDefault(); run(() => forms[form.dataset.act](Object.fromEntries(new FormData(form)))); });
 
-// ---- Patients: look up, register, Kiorex Passport scan (the API decides everything; this only presents it) ----
+// ---- Patients: look up, register, Kiorly Passport scan (the API decides everything; this only presents it) ----
 
 // Wave 2 world-class screens (credentials, follow-ups, coded assessment, priors, contrast safety)
 Object.assign(T.en, {
@@ -1342,7 +1342,7 @@ Object.assign(T.en, {
   cxh_licence: "Record each branch's facility licence and radiation licence in Configuration.", cxh_price_list: "Set a price on every examination in your catalogue.",
   paneHead: "Your imaging centre, in one place", paneSub: "Bookings, worklists, reporting and billing, connected to your PACS and to Kiorly.",
   hl1: "Worklists and reporting", hl1d: "Technician and radiologist worklists, structured reports, sign-off.", hl2: "Bookings and reception", hl2d: "Online booking, queue and self check-in.",
-  hl3: "Billing and insurance", hl3d: "Invoices, claims and reconciliation.", paneTrust: "Secure sign-in with Kiorly Passport", byKiorexCaps: "By Kiorly", productName: "Kiorly Radiology",
+  hl3: "Billing and insurance", hl3d: "Invoices, claims and reconciliation.", paneTrust: "Secure sign-in with Kiorly Passport", byKiorlyCaps: "By Kiorly", productName: "Kiorly Radiology",
   e_NO_ACTIVE_PRICE: "This plan has no price in your market yet. Kiorly will confirm it.", e_PLAN_REQUIRED: "Choose a paid plan.", e_ALREADY_PAID: "The centre is already on a paid plan.", e_PAN_NOT_ACCEPTED: "Card numbers are never entered here.",
 });
 Object.assign(T.ar, {
@@ -1387,7 +1387,7 @@ Object.assign(T.ar, {
   cxh_licence: "سجّل ترخيص المنشأة وترخيص الإشعاع لكل فرع من الإعدادات.", cxh_price_list: "حدّد سعرًا لكل فحص في القائمة.",
   paneHead: "مركز الأشعة كله في مكان واحد", paneSub: "الحجوزات وقوائم العمل والتقارير والفواتير، متصلة بنظام PACS الخاص بك وبكيورلي.",
   hl1: "قوائم العمل والتقارير", hl1d: "قوائم عمل الفني وأخصائي الأشعة، تقارير منظمة، واعتماد.", hl2: "الحجوزات والاستقبال", hl2d: "حجز عبر الإنترنت، وطابور، وتسجيل حضور ذاتي.",
-  hl3: "الفواتير والتأمين", hl3d: "الفواتير والمطالبات والتسويات.", paneTrust: "تسجيل دخول آمن بكيورلي باسبورت", byKiorexCaps: "من سوق كيورلي", productName: "كيورلي راديولوجي",
+  hl3: "الفواتير والتأمين", hl3d: "الفواتير والمطالبات والتسويات.", paneTrust: "تسجيل دخول آمن بكيورلي باسبورت", byKiorlyCaps: "من سوق كيورلي", productName: "كيورلي راديولوجي",
   e_NO_ACTIVE_PRICE: "لا يوجد سعر لهذه الباقة في سوقك بعد. ستؤكده كيورلي.", e_PLAN_REQUIRED: "اختر باقة مدفوعة.", e_ALREADY_PAID: "المركز على باقة مدفوعة بالفعل.", e_PAN_NOT_ACCEPTED: "لا تُدخل أرقام البطاقات هنا أبدًا.",
 });
 /** Hides every section whose feature is off for this centre (GA: base modules are on unless the centre switched them off; gated ones stay hidden). */

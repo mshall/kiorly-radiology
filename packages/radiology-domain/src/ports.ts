@@ -1,6 +1,6 @@
 /**
  * Versioned ports to the shared platform engines the Radiology Engine consumes (founder addendum, section 3).
- * The engine depends only on these interfaces; adapters (HTTP to Clinic, Pharmacy, Lab, Kiorex Pay, Passport, ...) are
+ * The engine depends only on these interfaces; adapters (HTTP to Clinic, Pharmacy, Lab, Kiorly Pay, Passport, ...) are
  * written per environment and are NOT in this package. Each port has a version so a breaking change is explicit.
  * `existingImplementation` records where the capability lives today: nothing here is a new competing engine.
  */
@@ -13,7 +13,7 @@ export const SHARED_ENGINE_PORTS: PortSpec[] = [
   { name: "ReferralEngine", version: "1.0.0", existingImplementation: "eRx snapshot/revocation/prescriber gate pattern (Clinic) reused; radiology referral in this package follows it", status: "EXISTS_EXTEND" },
   { name: "BookingEngine", version: "1.0.0", existingImplementation: "Clinic appointments + resource availability; Kiorly holds with Idempotency-Key", status: "EXISTS_EXTEND" },
   { name: "WorkflowEngine", version: "1.0.0", existingImplementation: "Typed state machines per domain (this package's state-machine.ts), no generic BPM engine", status: "EXISTS_REUSE" },
-  { name: "PayEngine", version: "1.0.0", existingImplementation: "@kiorex/pay-contract + Kiorly Pay (ledger, PSP adapters, settlement)", status: "EXISTS_REUSE" },
+  { name: "PayEngine", version: "1.0.0", existingImplementation: "@kiorly/pay-contract + Kiorly Pay (ledger, PSP adapters, settlement)", status: "EXISTS_REUSE" },
   { name: "InventoryEngine", version: "1.0.0", existingImplementation: "Pharmacy/Lab inventory (lots, FEFO, POs, stock counts)", status: "EXISTS_EXTEND" },
   { name: "EquipmentEngine", version: "1.0.0", existingImplementation: "Lab analyzers + quality/maintenance module pattern", status: "EXISTS_EXTEND" },
   { name: "InsuranceEngine", version: "1.0.0", existingImplementation: "None; define port, build in Phase 1", status: "NOT_BUILT_DEFINE_PORT" },

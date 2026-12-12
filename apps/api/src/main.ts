@@ -3,7 +3,7 @@ import { feedConn } from "./reference-sync.ts";
 import { passportSignIn } from "@kiorly/vertical-framework";
 import { HmacAttestor, SimulatedPacs } from "@kiorly/radiology-domain";
 import { readFileSync } from "node:fs";
-import { pdfDocument } from "@kiorex/engines";
+import { pdfDocument } from "@kiorly/engines";
 /** S17: the shaped-PDF font (a TrueType file the deployment supplies). A missing or unreadable file keeps the Latin PDF and is logged, never fatal. */
 const pdfFontFrom = (path?: string) => { if (!path) return {}; try { return { pdfFont: pdfDocument.parseTrueType(readFileSync(path), "ReportFont") }; } catch (e) { console.error(`pdf font not loaded: ${(e as Error).message}`); return {}; } };
 import { MockDrive, GOOGLE_ENDPOINTS, DEFAULT_POLICY } from "@kiorly/radiology-adapters";
@@ -17,18 +17,19 @@ import { buildApp } from "./app.ts";
 import { buildServer } from "./http.ts";
 import { identityFeatureEnabled } from "./patient-identity.ts";
 import { noPacs, noPay, manualIdentity, webhookNotifier, unconfiguredNotifier } from "./production-adapters.ts";
-import { MockMarketplacePassportClient, RealMarketplacePassportClient, passportMode } from "./kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, RealMarketplacePassportClient, passportMode } from "./kiorly-passport.client.ts";
 import { signedWebhookSender } from "@kiorly/vertical-framework";
 import { dispatchOutbox } from "./outbox.ts";
 import { contractPort, RADIOLOGY_AGGREGATES } from "./wire.ts";
-import { commsClient } from "@kiorex/engines";
-import { createPayClient } from "@kiorex/pay-contract/client";
-import { signControlPlaneRequest, verifyWebhook } from "@kiorex/contracts";
+import { commsClient } from "@kiorly/engines";
+import { createPayClient } from "@kiorly/pay-contract/client";
+import { signControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
 import { loadRadiologyConfig } from "./config.ts";
+import { withKiorlyEnv } from "./env-alias.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
-const env = process.env;
+const env = withKiorlyEnv(process.env);
 // every problem is listed at once (src/config.ts); simulated mode is refused on pilot and prod
 const { mode } = loadRadiologyConfig(env);
 const db = new Db(env.DATABASE_URL ?? "");
@@ -55,28 +56,28 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", checkinSecret: env.RM_CHECKIN_SECRET, ...(env.KIOREX_API_URL && env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { kiorexReviews: { baseUrl: env.KIOREX_API_URL, clientKey: env.RM_KIOREX_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), providerStream: tcpStreamTransport({ allowedHosts: parseAllowList(env.RM_PROVIDER_STREAM_HOSTS) }) as never, referrerPassport: env.RM_PASSPORT_ISSUER ? passportSignIn({ issuer: env.RM_PASSPORT_ISSUER, clientId: env.RM_PASSPORT_REFERRER_CLIENT_ID?.trim() || env.RM_PASSPORT_WEB_CLIENT_ID?.trim() || "kiorly-radiology-web", ...(env.RM_PASSPORT_JWKS_URL ? { jwksUrl: env.RM_PASSPORT_JWKS_URL } : {}) }) : null, ...(env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { surveySigner: { clientKey: env.RM_KIOREX_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", checkinSecret: env.RM_CHECKIN_SECRET, ...(env.KIORLY_API_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { kiorexReviews: { baseUrl: env.KIORLY_API_URL, clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), providerStream: tcpStreamTransport({ allowedHosts: parseAllowList(env.RM_PROVIDER_STREAM_HOSTS) }) as never, referrerPassport: env.RM_PASSPORT_ISSUER ? passportSignIn({ issuer: env.RM_PASSPORT_ISSUER, clientId: env.RM_PASSPORT_REFERRER_CLIENT_ID?.trim() || env.RM_PASSPORT_WEB_CLIENT_ID?.trim() || "kiorly-radiology-web", ...(env.RM_PASSPORT_JWKS_URL ? { jwksUrl: env.RM_PASSPORT_JWKS_URL } : {}) }) : null, ...(env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { surveySigner: { clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
   // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },
   notify: env.RM_NOTIFY_URL ? webhookNotifier(env.RM_NOTIFY_URL, env.RM_NOTIFY_SECRET ?? "") : unconfiguredNotifier,
   commsCallbackSecrets: [env.KX_SECRET_COMMS_CALLBACK, env.KX_SECRET_COMMS_CALLBACK_PREVIOUS].filter((x): x is string => !!x),
-  // WS5 Kiorly Pay: the signed product client and the callback secrets; all three of KIOREX_PAY_URL, KIOREX_PAY_PRODUCT_KEY, KX_SECRET_PAY_PRODUCT or none (src/config.ts)
+  // WS5 Kiorly Pay: the signed product client and the callback secrets; all three of KIORLY_PAY_URL, KIORLY_PAY_PRODUCT_KEY, KX_SECRET_PAY_PRODUCT or none (src/config.ts)
   referenceFeed: feedConn(env), selfSignup: env.RM_SELF_SIGNUP !== "off",
   billingMode: () => env.RM_BILLING_MODE, saasOrgId: env.KIORLY_PAY_SAAS_ORG_ID, subscriptionPolicyJson: env.RM_SUBSCRIPTION_POLICY_JSON,
   // E33 renewals: pay-contract chargeSavedMethod toward the Kiorly SaaS merchant (model C, MIT); only reached with RM_BILLING_MODE=real and radiology.kiorly_pay on
-  chargeSavedMethod: env.KIOREX_PAY_URL && env.KIOREX_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT && env.KIORLY_PAY_SAAS_ORG_ID ? ((client, saasOrgId) => (x: { tokenId: string; payerOrgRef: string; amountMinor: number; currency: string; subjectId: string; idempotencyKey: string }) =>
-    client.chargeSavedMethod(x.tokenId, { orgId: saasOrgId, customer: { orgRef: x.payerOrgRef }, amount: { amountMinor: x.amountMinor, currency: x.currency }, initiator: "MIT", subject: { type: "radiology_subscription_invoice", id: x.subjectId } } as never, { idempotencyKey: x.idempotencyKey }))(createPayClient({ baseUrl: env.KIOREX_PAY_URL, productKey: env.KIOREX_PAY_PRODUCT_KEY, productSecret: env.KX_SECRET_PAY_PRODUCT, signer: signControlPlaneRequest as never }), env.KIORLY_PAY_SAAS_ORG_ID) : null,
-  payClient: env.KIOREX_PAY_URL && env.KIOREX_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT ? createPayClient({ baseUrl: env.KIOREX_PAY_URL, productKey: env.KIOREX_PAY_PRODUCT_KEY, productSecret: env.KX_SECRET_PAY_PRODUCT, signer: signControlPlaneRequest as never }) as never : null,
+  chargeSavedMethod: env.KIORLY_PAY_URL && env.KIORLY_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT && env.KIORLY_PAY_SAAS_ORG_ID ? ((client, saasOrgId) => (x: { tokenId: string; payerOrgRef: string; amountMinor: number; currency: string; subjectId: string; idempotencyKey: string }) =>
+    client.chargeSavedMethod(x.tokenId, { orgId: saasOrgId, customer: { orgRef: x.payerOrgRef }, amount: { amountMinor: x.amountMinor, currency: x.currency }, initiator: "MIT", subject: { type: "radiology_subscription_invoice", id: x.subjectId } } as never, { idempotencyKey: x.idempotencyKey }))(createPayClient({ baseUrl: env.KIORLY_PAY_URL, productKey: env.KIORLY_PAY_PRODUCT_KEY, productSecret: env.KX_SECRET_PAY_PRODUCT, signer: signControlPlaneRequest as never }), env.KIORLY_PAY_SAAS_ORG_ID) : null,
+  payClient: env.KIORLY_PAY_URL && env.KIORLY_PAY_PRODUCT_KEY && env.KX_SECRET_PAY_PRODUCT ? createPayClient({ baseUrl: env.KIORLY_PAY_URL, productKey: env.KIORLY_PAY_PRODUCT_KEY, productSecret: env.KX_SECRET_PAY_PRODUCT, signer: signControlPlaneRequest as never }) as never : null,
   payCallbackSecrets: [env.KX_SECRET_PAY_CALLBACK, env.KX_SECRET_PAY_CALLBACK_PREVIOUS].filter((x): x is string => !!x), payVerify: verifyWebhook,
   // G-XP-01: the partner API trusts only this Passport (client-credentials tokens). Without RM_PASSPORT_ISSUER and RM_PARTNER_CLIENT_IDS it answers 503 (fail closed).
   partnerTrust: env.RM_PASSPORT_ISSUER && env.RM_PARTNER_CLIENT_IDS ? { issuer: env.RM_PASSPORT_ISSUER, audience: env.RM_PASSPORT_AUDIENCE ?? "kiorly-radiology", jwksUrl: env.RM_PASSPORT_JWKS_URL ?? `${env.RM_PASSPORT_ISSUER.replace(/\/$/, "")}/jwks`, allowedClients: env.RM_PARTNER_CLIENT_IDS.split(",").map((x) => x.trim()).filter(Boolean) } : null,
 });
-// ADR-101: the comms_outbox dispatcher to the Kiorex MessagingHub. Off unless KIOREX_COMMS_URL, KIOREX_COMMS_PRODUCT_KEY and the secret KX_SECRET_COMMS_PRODUCT are all set;
+// ADR-101: the comms_outbox dispatcher to the Kiorly MessagingHub. Off unless KIORLY_COMMS_URL, KIORLY_COMMS_PRODUCT_KEY and the secret KX_SECRET_COMMS_PRODUCT are all set;
 // rows queued while it is off (organisations with radiology.comms_via_hub on) wait durably. Every 5 s, breaker-aware, never inside a request.
-if (env.KIOREX_COMMS_URL && env.KIOREX_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_PRODUCT) {
+if (env.KIORLY_COMMS_URL && env.KIORLY_COMMS_PRODUCT_KEY && env.KX_SECRET_COMMS_PRODUCT) {
   const http: commsClient.CommsHttp = async (r) => { const res = await fetch(r.url, { method: r.method, headers: r.headers, ...(r.body ? { body: r.body } : {}), signal: AbortSignal.timeout(r.timeoutMs) }); return { status: res.status, headers: Object.fromEntries(res.headers), body: await res.text() }; };
-  const client = new commsClient.CommsClient({ baseUrl: env.KIOREX_COMMS_URL, productKey: env.KIOREX_COMMS_PRODUCT_KEY, secret: env.KX_SECRET_COMMS_PRODUCT, http });
+  const client = new commsClient.CommsClient({ baseUrl: env.KIORLY_COMMS_URL, productKey: env.KIORLY_COMMS_PRODUCT_KEY, secret: env.KX_SECRET_COMMS_PRODUCT, http });
   const dispatcher = new commsClient.CommsDispatcher(app.commsStore as unknown as commsClient.CommsOutboxStore, client, { onFinal: (row, out) => console.log(JSON.stringify({ name: "comms_final", purpose: row.purpose, kind: out.kind })) });
   setInterval(() => { dispatcher.tick().catch((e) => console.error(`worker comms failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 5_000).unref();
 }
@@ -92,21 +93,21 @@ if (env.RM_WORKERS !== "off" && env.RM_SUBSCRIPTION_TICK !== "off") setInterval(
 if (env.RM_AUDIT_SEAL_MINUTES && Number(env.RM_AUDIT_SEAL_MINUTES) > 0) setInterval(() => { app.auditSealTick().then((r) => { if (r.broken.length) console.error(JSON.stringify({ name: "audit_chain_broken", orgs: r.broken })); }).catch((e) => console.error(`worker audit-seal failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_AUDIT_SEAL_MINUTES) * 60_000).unref();
 // E46: background retry of failed inbound events, off unless RM_INBOX_TICK=on (the inbox itself is behind the launch-locked flag radiology.inbound_inbox).
 if (env.RM_INBOX_TICK === "on") setInterval(() => { app.inboxTick().catch((e) => console.error(`worker inbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 30_000).unref();
-// E46 outbound: signed delivery of the outbox to the Kiorex radiology webhook. Off unless the receiver URL, the client key and the secret (by reference,
+// E46 outbound: signed delivery of the outbox to the Kiorly radiology webhook. Off unless the receiver URL, the client key and the secret (by reference,
 // KX_SECRET_RADIOLOGY_WEBHOOK) are all set; the organisation must also be CONNECTED. Contract mismatches and 4xx refusals dead-letter (replay: /v1/outbound/events/replay).
-if (env.RM_KIOREX_WEBHOOK_URL && env.RM_KIOREX_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK) {
-  const send = signedWebhookSender({ url: env.RM_KIOREX_WEBHOOK_URL, clientKey: env.RM_KIOREX_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK }, RADIOLOGY_AGGREGATES, contractPort);
+if (env.RM_KIORLY_WEBHOOK_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK) {
+  const send = signedWebhookSender({ url: env.RM_KIORLY_WEBHOOK_URL, clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK }, RADIOLOGY_AGGREGATES, contractPort);
   setInterval(() => { dispatchOutbox(db, send).catch((e) => console.error(`worker outbox failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, Number(env.RM_OUTBOX_INTERVAL_MS ?? 15_000)).unref();
 }
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
 buildServer(app, tokens, { staff: staffSignIn(db, tokens, env), metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
 
-/** Kiorex Passport scan: KIOREX_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIOREX_BASE_URL, KIOREX_PARTNER_CLIENT_KEY and KIOREX_PARTNER_CLIENT_SECRET (its webhook secret). */
+/** Kiorly Passport scan: KIORLY_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIORLY_BASE_URL, KIORLY_PARTNER_CLIENT_KEY and KIORLY_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {
   // production never runs the mock: without partner credentials the real client answers 503 PASSPORT_NOT_CONNECTED (fail closed)
   if (passportMode(e) !== "real" && !production) return { client: new MockMarketplacePassportClient(), conn: () => null };
-  const baseUrl = e.KIOREX_BASE_URL, clientKey = e.KIOREX_PARTNER_CLIENT_KEY, clientSecret = e.KIOREX_PARTNER_CLIENT_SECRET;
+  const baseUrl = e.KIORLY_BASE_URL, clientKey = e.KIORLY_PARTNER_CLIENT_KEY, clientSecret = e.KIORLY_PARTNER_CLIENT_SECRET;
   return { client: new RealMarketplacePassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
 }
 // ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); RM_COMMS_PURGE=off stops it.

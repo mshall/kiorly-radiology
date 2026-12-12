@@ -1,8 +1,8 @@
-// OB-06 / OB-29: Kiorex Connect's provider policy advice comes from the shared engines helper (providerOnboarding.adviceFor, engines 0.14.0), with no
+// OB-06 / OB-29: Kiorly Connect's provider policy advice comes from the shared engines helper (providerOnboarding.adviceFor, engines 0.14.0), with no
 // local copy of the mapping. Advice is display only: it always says a production verification and a human decision are required.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { providerOnboarding } from "@kiorex/engines";
+import { providerOnboarding } from "@kiorly/engines";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
@@ -11,7 +11,7 @@ before(async () => { w = await createWorld(); S = await buildSite(w, { structure
 after(async () => { await w?.close(); });
 
 test("Connect view: provider policy advice is the engine's adviceFor for RADIOLOGY in the centre's market (standalone until requested)", async () => {
-  const v = await w.app.kiorexConnectGet(who.admin(S.orgId)) as { providerPolicy: providerOnboarding.ProviderPolicyAdvice | null };
+  const v = await w.app.kiorlyConnectGet(who.admin(S.orgId)) as { providerPolicy: providerOnboarding.ProviderPolicyAdvice | null };
   const expected = providerOnboarding.adviceFor({ verticals: ["RADIOLOGY"], market: "EG", organizationType: "SINGLE_BRANCH", operatingMode: "KIORLY_STANDALONE", status: "CONFIGURATION_IN_PROGRESS",
     verification: { verificationMode: "FIXTURE", agreementsSigned: false, subscriptionReady: true, payReady: false, workspaceProvisioned: true, marketplaceEligible: false } });
   assert.ok(v.providerPolicy);
@@ -19,13 +19,13 @@ test("Connect view: provider policy advice is the engine's adviceFor for RADIOLO
   assert.deepEqual(v.providerPolicy.verticals, ["RADIOLOGY"]); assert.equal(v.providerPolicy.operatingMode, "KIORLY_STANDALONE");
   assert.deepEqual(v.providerPolicy.credentials, expected.credentials); assert.deepEqual(v.providerPolicy.documents, expected.documents);
   assert.equal(v.providerPolicy.productionVerificationRequired, true); assert.equal(v.providerPolicy.decisionRequired, true, "advice never activates anything");
-  await rejectsCode(w.app.kiorexConnectGet(who.reception(S.orgId)), "FORBIDDEN");
+  await rejectsCode(w.app.kiorlyConnectGet(who.reception(S.orgId)), "FORBIDDEN");
 });
 
 test("an unknown market fails closed in the engine; the view then shows no advice instead of a wrong one", async () => {
   assert.throws(() => providerOnboarding.adviceFor({ verticals: ["RADIOLOGY"], market: "ZZ" }), (e: { code?: string }) => e.code === "UNKNOWN_MARKET");
   await w.db.system((c) => c.query("update organizations set country='ZZ' where id=$1", [S.orgId]));
-  try { const v = await w.app.kiorexConnectGet(who.admin(S.orgId)) as { providerPolicy: unknown }; assert.equal(v.providerPolicy, null); }
+  try { const v = await w.app.kiorlyConnectGet(who.admin(S.orgId)) as { providerPolicy: unknown }; assert.equal(v.providerPolicy, null); }
   finally { await w.db.system((c) => c.query("update organizations set country='EG' where id=$1", [S.orgId])); }
 });
 

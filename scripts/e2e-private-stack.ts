@@ -1,11 +1,11 @@
 // Black-box E2E on a private synthetic stack: the Radiology API runs as a real process (main.ts, simulated adapters) on a private port with (Dental has its own in kiorly-dental)
-// throwaway databases, and a local HTTP receiver stands in for the Kiorex radiology webhook (it verifies the Kiorly webhook signature with @kiorex/contracts and
-// can be switched "down" to simulate Kiorex being offline). Everything is driven over HTTP with short-lived tokens. Synthetic data only; nothing leaves the machine.
+// throwaway databases, and a local HTTP receiver stands in for the Kiorly radiology webhook (it verifies the Kiorly webhook signature with @kiorly/contracts and
+// can be switched "down" to simulate Kiorly being offline). Everything is driven over HTTP with short-lived tokens. Synthetic data only; nothing leaves the machine.
 //
 //   E2E_ADMIN_URL=postgres://postgres:postgres@127.0.0.1:<port>/postgres node scripts/e2e-private-stack.ts
 //
-// What is NOT exercised here: the Kiorly Clinic process (its RadiologyReferralIssued is delivered by the service identity exactly as the Kiorex relay would),
-// the real Kiorex platform, Passport sign-in (the patient's Kiorex link is written directly, labelled below), real PACS, push or notification providers.
+// What is NOT exercised here: the Kiorly Clinic process (its RadiologyReferralIssued is delivered by the service identity exactly as the Kiorly relay would),
+// the real Kiorly platform, Passport sign-in (the patient's Kiorly link is written directly, labelled below), real PACS, push or notification providers.
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { createServer } from "node:http";
@@ -13,7 +13,7 @@ import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import pg from "pg";
-import { verifyWebhook, validateEvent } from "@kiorex/contracts";
+import { verifyWebhook, validateEvent } from "@kiorly/contracts";
 import { TokenService } from "../apps/api/src/auth.ts";
 import type { Principal } from "../apps/api/src/auth.ts";
 import { who, dicomLike, integrity } from "../apps/api/test/helpers.ts";
@@ -32,7 +32,7 @@ for (const d of Object.values(dbs)) await admin.query(`create database ${d}`);
 const url = (d: string) => { const u = new URL(ADMIN); u.pathname = `/${d}`; return u.toString(); };
 const freePort = async () => { const s = createServer(); await new Promise<void>((r) => s.listen(0, "127.0.0.1", () => r())); const p = (s.address() as AddressInfo).port; s.close(); return p; };
 
-// Kiorex stand-in: verifies every signature; "down" answers 503
+// Kiorly stand-in: verifies every signature; "down" answers 503
 let kxDown = false; const kxReceived: { type: string; env: Record<string, any>; sigOk: boolean; contractOk: boolean; raw: string }[] = [];
 const kx = createServer((req, res) => { let b = ""; req.on("data", (x) => (b += x)); req.on("end", () => {
   if (kxDown) { res.statusCode = 503; res.end("{}"); return; }
@@ -47,7 +47,7 @@ const RPORT = await freePort();
 const procs: ChildProcess[] = [];
 const start = (file: string, env: Record<string, string>) => { const p = spawn(process.execPath, [file], { env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] }); p.stderr?.on("data", (x) => { const s = String(x); if (!/ExperimentalWarning|MODULE_TYPELESS|trace-warnings|Reparsing/.test(s)) process.stderr.write(`[radiology] ${s}`); }); procs.push(p); return p; };
 start("apps/api/src/main.ts", { RM_MODE: "simulated", NODE_ENV: "development", PORT: String(RPORT), DATABASE_URL: url(dbs.rad), RM_TOKEN_SECRET: TOKEN, RM_ATTESTATION_SECRET: "e2e-attestation-secret-0123456789abcdef", RM_IMAGE_SECRET: "e2e-image-secret-0123456789abcdef01", RM_IDENTITY_KEY: "e2e-identity-key-0123456789",
-  RM_KIOREX_WEBHOOK_URL: kxUrl, RM_KIOREX_CLIENT_KEY: "kr_e2e_client", KX_SECRET_RADIOLOGY_WEBHOOK: SECRET, RM_OUTBOX_INTERVAL_MS: "500", KX_CONTRACT_STRICT: "1", RM_INBOX_TICK: "on" });
+  RM_KIORLY_WEBHOOK_URL: kxUrl, RM_KIORLY_CLIENT_KEY: "kr_e2e_client", KX_SECRET_RADIOLOGY_WEBHOOK: SECRET, RM_OUTBOX_INTERVAL_MS: "500", KX_CONTRACT_STRICT: "1", RM_INBOX_TICK: "on" });
 const RBASE = `http://127.0.0.1:${RPORT}`;
 for (const b of [RBASE]) { for (let i = 0; i < 120; i++) { try { if ((await fetch(`${b}/healthz`)).ok) break; } catch { /* starting */ } await sleep(250); } }
 check("the Radiology API starts as a real process on a private port", (await fetch(`${RBASE}/healthz`)).ok, `radiology :${RPORT}`);
@@ -176,7 +176,7 @@ try {
   const crossIntake = await R(who.reception(T2.orgId), "GET", "/v1/referral-intake");
   check("cross-tenant: another centre sees none of these announcements", crossIntake.status === 200 && Array.isArray(crossIntake.body) && crossIntake.body.length === 0);
 
-  // ================= Kiorex offline, then back =================
+  // ================= Kiorly offline, then back =================
   kxDown = true; const before = kxReceived.length;
   await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-e2e-5", 1, "clinic-pt-1") }), "announce 5");
   const acc5 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-5", patientKey: S.patientKey, consentToken: "ct-cr-e2e-5-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 5");
@@ -192,7 +192,7 @@ try {
   const ids = kxReceived.map((e) => e.env.eventId);
   check("Kiorly back: the queued release is delivered exactly once (backoff), and no event id is ever delivered twice", back && mineRel().length === 1 && new Set(ids).size === ids.length, JSON.stringify({ got: kxReceived.slice(before).map((e) => [e.type, e.sigOk, e.contractOk]), rows: (after as any[]).slice(0, 3).map((r) => [r.type, r.status, r.attempts, r.last_error]) }));
 
-  // ================= Standalone mode: a disconnected centre with Kiorex unreachable =================
+  // ================= Standalone mode: a disconnected centre with Kiorly unreachable =================
   kxDown = true; const D = await radiologySite("e2esa", false); const beforeSa = kxReceived.length;
   const paper = await must(R(who.reception(D.orgId), "POST", "/v1/referrals/paper", { referralId: `pp-${RUN}`, patientKey: D.patientKey, referrer: null, items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: new Date(Date.now() + 30 * 864e5).toISOString() }), "paper referral");
   await must(R(who.reception(D.orgId), "POST", `/v1/referrals/pp-${RUN}/confirm`, { method: "PHONED_REFERRER" }), "confirm paper");

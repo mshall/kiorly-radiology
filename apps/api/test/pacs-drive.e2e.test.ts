@@ -10,7 +10,7 @@ import { pgSecretStore } from "../src/secret-store.ts";
 import { verifyAuditChain } from "../src/db.ts";
 import { buildServer } from "../src/http.ts";
 import { DRIVE_CONSENT_VERSION } from "../src/drive-integration.ts";
-import { MockMarketplacePassportClient } from "../src/kiorex-passport.client.ts";
+import { MockMarketplacePassportClient } from "../src/kiorly-passport.client.ts";
 import type { AddressInfo } from "node:net";
 
 /**

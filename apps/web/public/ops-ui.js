@@ -94,7 +94,7 @@ export function initOps({ api, tr, errText, el, $, toast, getLang }) {
     try { await api("POST", "/v1/data-requests", { patientKey: f.patientKey.trim(), kind: f.kind }); ev.target.reset(); toast(tr("done")); await loadRequests(); } catch (e) { $("#opdserr").textContent = errText(e); }
   });
 
-  // ---------------------------------------------------------------- S08 replies to the centre's Kiorex reviews
+  // ---------------------------------------------------------------- S08 replies to the centre's Kiorly reviews
   async function loadReviews() {
     const box = $("#oplreviews"); if (!box) return;
     let r; try { r = await api("GET", "/v1/reviews?unreplied=false"); } catch (e) { box.replaceChildren(el("p", errText(e), "hint")); return; }

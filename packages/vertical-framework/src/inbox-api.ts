@@ -1,5 +1,5 @@
 /**
- * S24 merge (KVF 1.8): the inbound-event API that Radiology and Dental each wrote around the shared engine (@kiorex/engines inboxRunner over KVF SqlInboxStore).
+ * S24 merge (KVF 1.8): the inbound-event API that Radiology and Dental each wrote around the shared engine (@kiorly/engines inboxRunner over KVF SqlInboxStore).
  * Idempotent consumer: a delivery is recorded by (organisation, source, eventId) in the same transaction as the handler's effect; a failing handler is retried
  * with backoff and then dead-lettered; a malformed event (PermanentError) is dead at once; only an audited, permissioned replay of named dead events revives
  * them. The product supplies its handler table, who may deliver and replay, its flag, its audit line and (optionally) a redaction of what is stored.

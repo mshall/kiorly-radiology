@@ -1,4 +1,4 @@
-import { signKiorlyRequest } from "@kiorex/contracts";
+import { signKiorlyRequest } from "@kiorly/contracts";
 import { DomainError as VfError, reviewsClient } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
@@ -8,9 +8,9 @@ import type { Deps } from "./deps.ts";
 import { requireFeature } from "./pacs-integration.ts";
 
 /**
- * S08 provider replies: the centre's manager reads the patients' Kiorex reviews of this centre and replies from Radiology (KVF 1.11 reviewsClient over the
- * Kiorex partner API, signed with the centre's Kiorex client key and webhook secret, X-Kiorly-Org-Ref = the centre). The list is shown, never stored
- * here; each reply is audited locally by review id only (Kiorex audits the text). radiology.feedback must be on.
+ * S08 provider replies: the centre's manager reads the patients' Kiorly reviews of this centre and replies from Radiology (KVF 1.11 reviewsClient over the
+ * Kiorly partner API, signed with the centre's Kiorly client key and webhook secret, X-Kiorly-Org-Ref = the centre). The list is shown, never stored
+ * here; each reply is audited locally by review id only (Kiorly audits the text). radiology.feedback must be on.
  */
 const conv = (e: unknown): never => { if (e instanceof VfError) throw Object.assign(new DomainError(e.code as never, e.message), e.details ? { details: e.details } : {}); throw e; };
 
@@ -19,7 +19,7 @@ export function reviewsApi(d: Deps) {
   const k = d.kiorexReviews;
   const client = reviewsClient(k ? { baseUrl: k.baseUrl.replace(/\/+$/, ""), ...(k.fetch ? { fetch: k.fetch } : {}),
     sign: ({ method, path, body }) => signKiorlyRequest({ clientKey: k.clientKey, clientSecret: k.secret, method, path, ...(body ? { body } : {}) }).headers as Record<string, string> } : null);
-  /** Defence in depth (one Kiorex client key serves every centre of this deployment): only reviews of this centre's own facilities are shown or answered. */
+  /** Defence in depth (one Kiorly client key serves every centre of this deployment): only reviews of this centre's own facilities are shown or answered. */
   const ownRefs = (orgId: string) => db.tenant(orgId, async (c) => new Set([orgId, ...(await c.query("select id from branches")).rows.map((r) => r.id as string)]));
   async function centreReviews(p: Principal, q: { page?: unknown; unreplied?: unknown } = {}) {
     requirePermission(p, "radiology.admin");

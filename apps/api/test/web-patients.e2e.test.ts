@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-/** The static Patients workspace (look up, register, Kiorex Passport scan): strict-CSP compatible, EN and AR in step, every data-i key defined. No browser needed. */
+/** The static Patients workspace (look up, register, Kiorly Passport scan): strict-CSP compatible, EN and AR in step, every data-i key defined. No browser needed. */
 const WEB = new URL("../../web/public/", import.meta.url);
 // js = app.js plus ux.js, which carries the shared EN/AR strings (UX audit)
 const html = readFileSync(new URL("index.html", WEB), "utf8"), js = readFileSync(new URL("app.js", WEB), "utf8") + "\n" + readFileSync(new URL("ux.js", WEB), "utf8"), css = readFileSync(new URL("app.css", WEB), "utf8") + "\n" + readFileSync(new URL("kiorly-ui.css", WEB), "utf8");

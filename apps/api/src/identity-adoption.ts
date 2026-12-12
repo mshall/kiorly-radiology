@@ -3,9 +3,10 @@
  * Read only: Radiology ids stay authoritative and nothing is linked or written.
  * Report: node src/identity-adoption.ts [--org <id>] prints mapping keys and counts only (no names, no registration numbers).
  */
-import { assumedAuthority, dryRunMapping, licences, type LocalIdentityRecord } from "@kiorex/contracts";
+import { assumedAuthority, dryRunMapping, licences, type LocalIdentityRecord } from "@kiorly/contracts";
 import { Db } from "./db.ts";
 import { registryResolver } from "./identity-resolver.ts";
+import { withKiorlyEnv } from "./env-alias.ts";
 
 const rec = (r: Omit<LocalIdentityRecord, "contractVersion" | "product">): LocalIdentityRecord => ({ contractVersion: "1", product: "RADIOLOGY", ...r });
 const PROFESSIONAL = ["PROFESSIONAL_LICENCE", "SYNDICATE_REGISTRATION"];
@@ -42,6 +43,6 @@ export async function radiologyIdentityRecords(db: Db, issuer?: string, orgId?: 
 if (process.argv[1] === import.meta.filename) {
   const i = process.argv.indexOf("--org");
   const db = new Db(process.env.RM_DATABASE_URL ?? process.env.DATABASE_URL!);
-  try { console.log(JSON.stringify(await dryRunMapping(await radiologyIdentityRecords(db, process.env.KIOREX_OIDC_ISSUER, i > 0 ? process.argv[i + 1] : undefined), registryResolver()))); }
+  try { console.log(JSON.stringify(await dryRunMapping(await radiologyIdentityRecords(db, withKiorlyEnv(process.env).KIORLY_OIDC_ISSUER, i > 0 ? process.argv[i + 1] : undefined), registryResolver()))); }
   finally { await db.close(); }
 }

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { dataProtection } from "@kiorex/engines";
+import { dataProtection } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -10,7 +10,7 @@ import { featureOn } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
 
 /**
- * S19 data-protection operations (Radiology side) on @kiorex/engines `dataProtection` (Egypt PDPL first):
+ * S19 data-protection operations (Radiology side) on @kiorly/engines `dataProtection` (Egypt PDPL first):
  * - Data-subject requests: received with a deadline from the centre's policy (config dsr_policy, counsel's figures; until it is set a cautious 30 days
  *   is used and the request says so, policySource DEFAULT_UNVERIFIED); identity verified before anything is released; one extension with a reason;
  *   refusal or partial fulfilment gives a reason per withheld record type; overdue requests listed.

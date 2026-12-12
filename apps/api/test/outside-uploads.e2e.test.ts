@@ -4,7 +4,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { providers } from "@kiorex/engines";
+import { providers } from "@kiorly/engines";
 import { buildSyntheticCt } from "@kiorly/radiology-adapters";
 import { buildSite, createWorld, fullFlow, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";

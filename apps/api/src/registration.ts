@@ -1,4 +1,4 @@
-import { assessRegistrationMode, type CompletenessRecordExtended } from "@kiorex/patient-identity";
+import { assessRegistrationMode, type CompletenessRecordExtended } from "@kiorly/patient-identity";
 
 /**
  * Temporary, dependent and international registration (V4.3 sections 21 to 24). The shared engine decides what each needs; nothing is filled

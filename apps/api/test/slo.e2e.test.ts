@@ -1,10 +1,10 @@
-// E50 Observability (shared engine @kiorex/engines requestStats): GET /v1/ops/slo (platform operations only), probes excluded, gauges on /metrics.
+// E50 Observability (shared engine @kiorly/engines requestStats): GET /v1/ops/slo (platform operations only), probes excluded, gauges on /metrics.
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import { createWorld, who } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
-import { requestStats } from "@kiorex/engines";
+import { requestStats } from "@kiorly/engines";
 
 test("GET /v1/ops/slo: platform operations only, counts real user traffic, ignores probes; /metrics carries the burn-rate gauges", async () => {
   const w = await createWorld(); const stats = new requestStats.ApiStats(); const srv = buildServer(w.app, w.tokens, { stats, metricsToken: "m" });

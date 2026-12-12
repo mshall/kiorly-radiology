@@ -1,12 +1,13 @@
-import { KIORLY_HEADERS, REFERENCE_FEED_DEFAULT_PAGE, REFERENCE_FEED_PATH, normaliseSearchText, signControlPlaneRequest, signKiorlyRequest, validateReferenceFeedPage, verifyReferenceFeedPage } from "@kiorex/contracts";
-import type { ReferenceFeedItem, ReferenceFeedPage, ReferenceRadiologyProcedurePayload } from "@kiorex/contracts";
+import { KIORLY_HEADERS, REFERENCE_FEED_DEFAULT_PAGE, REFERENCE_FEED_PATH, normaliseSearchText, signControlPlaneRequest, signKiorlyRequest, validateReferenceFeedPage, verifyReferenceFeedPage } from "@kiorly/contracts";
+import type { ReferenceFeedItem, ReferenceFeedPage, ReferenceRadiologyProcedurePayload } from "@kiorly/contracts";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Db } from "./db.ts";
+import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
- * E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorex reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK), the same signed snapshot feed
+ * E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorly reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK), the same signed snapshot feed
  * Kiorly Lab and Pharmacy use. Every page is schema-checked and its signature verified with this product's secret (never sent); the whole snapshot is
  * applied in ONE transaction, so a failure keeps the previous version. The platform scopes kiorly-radiology to this kind only.
  */
@@ -16,16 +17,17 @@ const MAX_PAGES = 400, MAX_ITEMS = 300_000, MIN_MANUAL_GAP_MS = 60_000;
 
 export interface FeedConn { baseUrl: string; key: string; secret: string; scheme: "product-key" | "client" }
 /**
- * The control-plane product key (KIOREX_PRODUCT_KEY / KIOREX_PRODUCT_SECRET) or else the dedicated feed credential (KIOREX_REFERENCE_FEED_CLIENT_KEY /
- * _SECRET, secret at least 32 characters); origin KIOREX_REFERENCE_FEED_URL, else that of KIOREX_FLAGS_URL. Nothing configured = null.
+ * The control-plane product key (KIORLY_PRODUCT_KEY / KIORLY_PRODUCT_SECRET) or else the dedicated feed credential (KIORLY_REFERENCE_FEED_CLIENT_KEY /
+ * _SECRET, secret at least 32 characters); origin KIORLY_REFERENCE_FEED_URL, else that of KIORLY_FLAGS_URL. Nothing configured = null.
  */
-export function feedConn(env: Record<string, string | undefined>): FeedConn | null {
-  const pk = env.KIOREX_PRODUCT_KEY?.trim(), ps = env.KIOREX_PRODUCT_SECRET?.trim();
-  const sk = env.KIOREX_REFERENCE_FEED_CLIENT_KEY?.trim(), ss = env.KIOREX_REFERENCE_FEED_CLIENT_SECRET?.trim();
+export function feedConn(raw: Record<string, string | undefined>): FeedConn | null {
+  const env = withKiorlyEnv(raw);
+  const pk = env.KIORLY_PRODUCT_KEY?.trim(), ps = env.KIORLY_PRODUCT_SECRET?.trim();
+  const sk = env.KIORLY_REFERENCE_FEED_CLIENT_KEY?.trim(), ss = env.KIORLY_REFERENCE_FEED_CLIENT_SECRET?.trim();
   const cred = pk && ps ? { key: pk, secret: ps, scheme: "product-key" as const } : sk && ss && sk.length >= 8 && ss.length >= 32 ? { key: sk, secret: ss, scheme: "client" as const } : null;
   if (!cred) return null;
-  let baseUrl = env.KIOREX_REFERENCE_FEED_URL?.trim();
-  if (!baseUrl) { const f = env.KIOREX_FLAGS_URL?.trim(); if (!f) return null; try { baseUrl = `${new URL(f).origin}${REFERENCE_FEED_PATH}`; } catch { return null; } }
+  let baseUrl = env.KIORLY_REFERENCE_FEED_URL?.trim();
+  if (!baseUrl) { const f = env.KIORLY_FLAGS_URL?.trim(); if (!f) return null; try { baseUrl = `${new URL(f).origin}${REFERENCE_FEED_PATH}`; } catch { return null; } }
   return { baseUrl: baseUrl.replace(/\/$/, ""), ...cred };
 }
 function feedHeaders(conn: FeedConn, path: string): Record<string, string> {

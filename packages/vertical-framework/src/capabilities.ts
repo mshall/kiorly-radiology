@@ -1,7 +1,7 @@
 /**
  * Shared capability catalogue (spec 4.2). A capability is a reusable platform feature a vertical CONSUMES.
  * `owner` names the existing engine that provides it today; the framework never re-implements them (no duplicate engines).
- * `marketplaceFacing` capabilities only operate when the vertical is Kiorex connected (see operating-mode.ts).
+ * `marketplaceFacing` capabilities only operate when the vertical is Kiorly connected (see operating-mode.ts).
  */
 export const CAPABILITY_CATALOGUE = {
   "patient-management": { owner: "Patient registry per product + Kiorly Passport shared identity", marketplaceFacing: false },
@@ -18,7 +18,7 @@ export const CAPABILITY_CATALOGUE = {
   "inventory-management": { owner: "Inventory engine (Pharmacy/Lab FEFO lots)", marketplaceFacing: false },
   "equipment-management": { owner: "Equipment registry (Lab analyzers, Quality module pattern)", marketplaceFacing: false },
   "billing": { owner: "Product invoices", marketplaceFacing: false },
-  "payments": { owner: "Kiorly Pay (@kiorex/pay-contract, Kiorly Pay)", marketplaceFacing: false },
+  "payments": { owner: "Kiorly Pay (@kiorly/pay-contract, Kiorly Pay)", marketplaceFacing: false },
   "insurance": { owner: "Insurance engine (not built; Phase 1)", marketplaceFacing: false },
   "accounting": { owner: "Export only (no tax-authority reporting, ADR-011)", marketplaceFacing: false },
   "notifications": { owner: "Notification and communication engine (KX-24, mocked providers)", marketplaceFacing: false },

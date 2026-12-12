@@ -1,5 +1,5 @@
 /**
- * S24 merge (M1, audit chain): the Postgres storage adapter for the shared E48 engine (@kiorex/engines `auditChain`) and the verify-then-seal step that
+ * S24 merge (M1, audit chain): the Postgres storage adapter for the shared E48 engine (@kiorly/engines `auditChain`) and the verify-then-seal step that
  * Dental and Radiology `audit-chain.ts` each carried line for line. Structural (no dependency): the engine is passed in as a port with verifyAudit and
  * sealAudit, and this class has the engine's AuditStore shape. A broken chain is never sealed; a seal covers rows older than the margin.
  * Table contract: audit_log(id bigint, org_id, actor, action, entity, entity_id, detail, at) and audit_chain_seals(org_id, seq, up_to_at, up_to_id,
@@ -12,7 +12,7 @@ export const DEFAULT_SEAL_MARGIN_MS = 300_000;
 export interface ChainCheckpoint { seq: number; upToAt: Date; upToId: string; rowCount: number; chainHash: string; prevChainHash: string }
 export interface ChainCursor { at: Date; id: string }
 export interface ChainRowShape { id: string; orgId: string; actorId: string; action: string; entityType: string; entityId: string; meta: unknown; at: Date }
-/** The two engine functions this adapter needs (@kiorex/engines auditChain.verifyAudit / sealAudit). */
+/** The two engine functions this adapter needs (@kiorly/engines auditChain.verifyAudit / sealAudit). */
 export interface AuditChainEngine<V extends { ok: boolean; failures: { reason?: string }[] }, S> {
   verifyAudit(store: SqlAuditChainStore, orgId: string): Promise<V>;
   sealAudit(store: SqlAuditChainStore, orgId: string, o: { marginMs: number }): Promise<S>;

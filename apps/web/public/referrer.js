@@ -1,4 +1,4 @@
-// S21 referrer page. Public: a referrer link (#o=<org>&l=<link>&s=<secret>, kept out of the address bar) shows one referral; signing in with Kiorex Passport
+// S21 referrer page. Public: a referrer link (#o=<org>&l=<link>&s=<secret>, kept out of the address bar) shows one referral; signing in with Kiorly Passport
 // binds the account so later visits list every referral the patient agreed to share. The session token lives in sessionStorage only. textContent only.
 import { renderDocument } from "./sealed-view.js";
 const $ = (s) => document.querySelector(s);

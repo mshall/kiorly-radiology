@@ -1,4 +1,4 @@
-import { workforcePlan, credentialExpiry } from "@kiorex/engines";
+import { workforcePlan, credentialExpiry } from "@kiorly/engines";
 import type { ModalityId } from "@kiorly/radiology-domain";
 import { DEFAULT_RIGHT_RULES } from "./credentials.ts";
 

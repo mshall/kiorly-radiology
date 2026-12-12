@@ -1,6 +1,6 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { dryRunMapping } from "@kiorex/contracts";
+import { dryRunMapping } from "@kiorly/contracts";
 import { radiologyIdentityRecords } from "../src/identity-adoption.ts";
 import { createWorld } from "./helpers.ts";
 import type { World } from "./helpers.ts";

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { feedback, followupReminders } from "@kiorex/engines";
-import { signSurveyToken, templateKeyFor } from "@kiorex/contracts";
+import { feedback, followupReminders } from "@kiorly/engines";
+import { signSurveyToken, templateKeyFor } from "@kiorly/contracts";
 import { DomainError as VfError, answerOffer, candidatesFor, lapsedOffers, makeOffers } from "@kiorly/vertical-framework";
 import type { SlotOffer, WaitlistEntry, WaitPriority } from "@kiorly/vertical-framework";
 import { DomainError } from "@kiorly/radiology-domain";
@@ -12,7 +12,7 @@ import type { Deps } from "./deps.ts";
 import { featureOn, requireFeature } from "./pacs-integration.ts";
 
 /**
- * S02 waitlist (KVF `waitlist`), S07 follow-up reminders (@kiorex/engines followupReminders) and S08 feedback (@kiorex/engines feedback), Radiology side.
+ * S02 waitlist (KVF `waitlist`), S07 follow-up reminders (@kiorly/engines followupReminders) and S08 feedback (@kiorly/engines feedback), Radiology side.
  * Messages: only to patients who agreed to non-transactional messages (patient_messaging_consent, recorded by staff or by the patient, cleared by a hub
  * opt-out); queued in notifications_log and sent through the one notification port, i.e. the hub templates radiology.waitlist_offer, recall_reminder and
  * review_invitation (contracts 1.60.0) where the hub is on. Patients without consent are listed for a staff phone call, never messaged.
@@ -247,7 +247,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       const consent = (await consentOf(c, r.org_id, [r.patient_key])).has(r.patient_key);
       const plan = feedback.planInvitation({ orgRef: r.org_id, visitRef: r.id, subjectRef: r.patient_key, visitEndedAt: iso(r.ends_at) ?? now, delayHours: INVITE_DELAY_HOURS, consent, optedOut: false, templateKey: templateKeyFor("kiorly-radiology", "REVIEW_INVITATION") ?? "radiology.review_invitation", channels: ["PUSH"] });
       if (!plan) return;
-      // contracts 1.63.0: with the Kiorex webhook key configured, the invitation links to the shared Kiorex survey page (sv1 token, opaque survey reference)
+      // contracts 1.63.0: with the Kiorly webhook key configured, the invitation links to the shared Kiorly survey page (sv1 token, opaque survey reference)
       let surveyToken: string | undefined;
       if (d.surveySigner && d.surveySigner.secret.length >= 16) {
         const ref = (await c.query("select survey_ref, expires_at from survey_invitations where org_id=$1 and booking_id=$2", [r.org_id, r.id])).rows[0]
@@ -321,7 +321,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       return complaintView({ ...r, state: moved.state, resolve_due_at: moved.resolveDueAt, history: moved.history, reopen_count: moved.reopenCount }, now);
     });
   }
-  /** contracts 1.63.0 POST /vertical/v1/surveys/{surveyRef}/responses: the answer from the shared Kiorex survey page; the same responseId replays. */
+  /** contracts 1.63.0 POST /vertical/v1/surveys/{surveyRef}/responses: the answer from the shared Kiorly survey page; the same responseId replays. */
   async function recordSurveyResponse(orgId: string, surveyRef: string, r: { responseId: string; nps: number; comment?: string }) {
     return db.tenant(orgId, async (c) => {
       if (!(await featureOn(c, orgId, FLAG_FEEDBACK))) throw new DomainError("FEATURE_DISABLED", `${FLAG_FEEDBACK} is off for this organisation`);
@@ -332,7 +332,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       return { recorded: true, replayed: false };
     });
   }
-  /** contracts 1.67.0 POST /vertical/v1/ratings: Kiorex's public rating for one of this centre's facilities (branch) or the centre itself; latest wins. */
+  /** contracts 1.67.0 POST /vertical/v1/ratings: Kiorly's public rating for one of this centre's facilities (branch) or the centre itself; latest wins. */
   async function recordProviderRating(orgId: string, r: { eventId: string; ratingId: string; providerType: string; providerRef: string; average: number; count: number; distribution: Record<string, number>; dimensions: Record<string, number>; lowScoreReviewRef?: string; updatedAt: string }) {
     if (r.providerType !== "RADIOLOGY") throw new DomainError("INVALID_INPUT", "this centre only takes RADIOLOGY ratings");
     return db.tenant(orgId, async (c) => {
@@ -345,7 +345,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       await c.query(`insert into provider_ratings(org_id,rating_id,provider_ref,average,count,distribution,dimensions,updated_at,last_event_id) values($1,$2,$3,$4,$5,$6,$7,$8,$9)
         on conflict (org_id,rating_id) do update set provider_ref=excluded.provider_ref, average=excluded.average, count=excluded.count, distribution=excluded.distribution, dimensions=excluded.dimensions, updated_at=excluded.updated_at, last_event_id=excluded.last_event_id`,
         [orgId, r.ratingId, r.providerRef, r.average, r.count, JSON.stringify(r.distribution), JSON.stringify(r.dimensions), r.updatedAt, r.eventId]);
-      // a new 1-2 star review: a quality task for the manager (opaque Kiorex review id only)
+      // a new 1-2 star review: a quality task for the manager (opaque Kiorly review id only)
       if (r.lowScoreReviewRef) await c.query("insert into rating_low_scores(org_id,review_ref,rating_id,received_at) values($1,$2,$3,$4) on conflict do nothing", [orgId, r.lowScoreReviewRef, r.ratingId, d.now()]);
       await audit(c, orgId, "kiorex-reviews", "PROVIDER_RATING_UPDATED", "provider", r.providerRef, { average: r.average, count: r.count, lowScore: !!r.lowScoreReviewRef });
       return { recorded: true };
