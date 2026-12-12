@@ -11,7 +11,7 @@ export const KRE_MODULES: EngineModule[] = [
   { id: "examination-lifecycle", title: "Examination lifecycle management (five separate state machines)", files: ["state-machine.ts", "machines.ts"], status: "IMPLEMENTED", backlog: "R-P0-1" },
   { id: "modality-management", title: "Imaging modality management", files: ["modalities.ts"], status: "IMPLEMENTED", backlog: "R-P0-1" },
   { id: "resource-scheduling", title: "Radiology-specific resource scheduling", files: ["scheduling.ts"], status: "PARTIAL", backlog: "R-P0-4" },
-  { id: "radiologist-worklist", title: "Radiologist worklist management", files: [], status: "PLANNED", backlog: "R-P0-6" },
+  { id: "radiologist-worklist", title: "Radiologist worklist management (reading-assignment rules only: proposals, eligibility is a hard constraint; no queue, route or screen yet)", files: ["reading-assignment.ts"], status: "PARTIAL", backlog: "R-P0-6" },
   { id: "study-management", title: "Medical imaging study management", files: ["pacs.ts"], status: "PARTIAL", backlog: "R-P0-5" },
   { id: "pacs-integration", title: "PACS integration (vendor-neutral port)", files: ["pacs.ts"], status: "PARTIAL", backlog: "R-P0-5" },
   { id: "dicom-dicomweb", title: "DICOM and DICOMweb integration", files: [], status: "PLANNED", backlog: "R-P0-5" },
