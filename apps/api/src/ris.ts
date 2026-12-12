@@ -166,7 +166,9 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
   async function buildDoc(c: Tx, orgId: string, reportId: string, versionNo?: number): Promise<SealedDoc> {
     const r = nf((await c.query("select r.*, e.patient_key, e.accession, e.modality, e.booking_id from reports r join exams e on e.id=r.exam_id where r.id=$1", [reportId])).rows[0], "report");
-    const vn = versionNo ?? r.current_version;
+    // K2: with no version asked for, serve the latest RELEASED one. current_version points at an amendment draft while one is being written, and a draft is not
+    // released: before this, patients and referrers lost access to the valid released report for as long as an amendment was open.
+    const vn = versionNo ?? ((await c.query("select max(version_no) as v from report_versions where report_id=$1 and state='RELEASED'", [reportId])).rows[0]?.v as number | null) ?? r.current_version;
     const v = nf((await c.query("select data from report_versions where report_id=$1 and version_no=$2", [reportId, vn])).rows[0], "report version").data as ReportVersion;
     if (!["RELEASED", "SUPERSEDED"].includes(v.state.state)) throw new DomainError("REPORT_NOT_RELEASED", "only released reports have a sealed document");
     if (!verifySeal(v)) throw new DomainError("SEAL_BROKEN", "report content does not match its seal");
@@ -233,9 +235,11 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     const row = await db.system(async (c) => (await c.query("select * from report_shares where token_hash=$1", [sha(String(token ?? ""))])).rows[0]);
     if (!row || row.revoked_at || Date.parse(row.expires_at) <= Date.parse(d.now())) throw new DomainError("NOT_FOUND", "link");
     return db.tenant(row.org_id, async (c) => {
-      const doc = await buildDoc(c, row.org_id, row.report_id, row.version_no);
+      // K2: a link made for a version that an amendment has since replaced serves the latest released version (the recipient must never be left on superseded content).
+      const pinned = (await c.query("select data->'state'->>'state' as st from report_versions where report_id=$1 and version_no=$2", [row.report_id, row.version_no])).rows[0]?.st as string | undefined;
+      const doc = await buildDoc(c, row.org_id, row.report_id, pinned === "SUPERSEDED" ? undefined : row.version_no);
       await c.query("update report_shares set access_count=access_count+1, last_access_at=now() where id=$1", [row.id]);
-      await audit(c, row.org_id, `share:${row.id}`, "SHARE_OPENED", "report", row.report_id, { audience: row.audience });
+      await audit(c, row.org_id, `share:${row.id}`, "SHARE_OPENED", "report", row.report_id, { audience: row.audience, versionServed: doc.versionNo });
       return format === "json" ? { contentType: "application/json", body: Buffer.from(JSON.stringify({ document: doc })) } : { contentType: "text/html; charset=utf-8", body: Buffer.from(sealedHtml(doc)) };
     });
   }
