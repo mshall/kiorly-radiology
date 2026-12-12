@@ -1,6 +1,6 @@
 # kiorly-radiology radiology-api production image. Build from the repository root:
 #   docker build -f apps/api/Dockerfile -t radiology-api .
-# Node runs the TypeScript sources directly (type stripping, Node 24); the vendored @kiorex@kiorly tarballs ship compiled JS.
+# Node runs the TypeScript sources directly (type stripping, Node 24); the vendored @kiorly tarballs ship compiled JS.
 # The image contains no web assets: the staff web is its own image (apps/web/Dockerfile) that serves /app and proxies the API on the same origin.
 # Boot: migrations run on start (Db.migrate, additive SQL files in ./migrations), then the HTTP server listens on $PORT (4600). Probes: GET /healthz, GET /readyz.
 FROM node:24-bookworm-slim AS deps
