@@ -1,4 +1,4 @@
-// KVF 1.4 vertical world-class modules (gap rows S01, S02, S03, S05, S09, S11, S21, S23), checked against @kiorex/contracts 1.56.0: every event payload
+// KVF 1.4 vertical world-class modules (gap rows S01, S02, S03, S05, S09, S11, S21, S23), checked against @kiorly/contracts 1.56.0: every event payload
 // validates against the published schema, every flag key exists in the catalogue with its founder default and orgScope, enums match the shared types.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -15,10 +15,10 @@ import {
 import type { BookingHold, FormTemplate, WaitlistEntry, Equipment, VisitFact } from "../src/index.ts";
 
 const req = createRequire(import.meta.url);
-const contracts = req("@kiorex/contracts") as { validateEvent(t: string, e: unknown): { valid: boolean; errors?: string[] }; evaluateFlag(s: null, k: string, c?: Record<string, unknown>): { enabled: boolean; reason: string }; EVENT_SCHEMAS: unknown; signWebhook: never };
-const pkg = req("@kiorex/contracts/package.json") as { version: string };
-const catalogue = (req("@kiorex/contracts/flags/catalogue.json") as { flags: { key: string; launchLocked: boolean; orgScope?: { editions?: string[]; packs?: string[] } }[] }).flags;
-const contractsDir = dirname(req.resolve("@kiorex/contracts/package.json"));
+const contracts = req("@kiorly/contracts") as { validateEvent(t: string, e: unknown): { valid: boolean; errors?: string[] }; evaluateFlag(s: null, k: string, c?: Record<string, unknown>): { enabled: boolean; reason: string }; EVENT_SCHEMAS: unknown; signWebhook: never };
+const pkg = req("@kiorly/contracts/package.json") as { version: string };
+const catalogue = (req("@kiorly/contracts/flags/catalogue.json") as { flags: { key: string; launchLocked: boolean; orgScope?: { editions?: string[]; packs?: string[] } }[] }).flags;
+const contractsDir = dirname(req.resolve("@kiorly/contracts/package.json"));
 const schema = (n: string) => JSON.parse(readFileSync(join(contractsDir, n), "utf8"));
 const port = contractPortFrom(contracts as never);
 const wire = (name: string, data: Record<string, unknown>) => toWireEnvelope({ eventId: `ev-${name}`, name, occurredAt: "2027-03-04T09:12:44.000Z", tenantId: String(data.orgRef), payload: data }, VERTICAL_AGGREGATES, port);

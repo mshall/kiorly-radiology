@@ -1,5 +1,5 @@
-import { normaliseSearchText } from "@kiorex/contracts";
-import { terminology } from "@kiorex/engines";
+import { normaliseSearchText } from "@kiorly/contracts";
+import { terminology } from "@kiorly/engines";
 type Terminology = terminology.Terminology;
 import { DomainError, MODALITIES } from "@kiorly/radiology-domain";
 import type { ModalityId } from "@kiorly/radiology-domain";
@@ -9,7 +9,7 @@ import type { Tx } from "./db.ts";
 import type { Deps } from "./deps.ts";
 
 /**
- * E20 clinical terminology on the shared @kiorex/engines Terminology (instead of comparing local codes as text):
+ * E20 clinical terminology on the shared @kiorly/engines Terminology (instead of comparing local codes as text):
  *  - DICOM modality codes (DCM, CID 29; an open code system) with Arabic and English display, and Radiology's modality ids mapped to them;
  *  - the centre's own procedure codes (its services) as a local code system;
  *  - the centre's reviewed mappings of its procedure codes to a standard system (config `procedure_code_map`, e.g. LOINC/RSNA Radiology Playbook),

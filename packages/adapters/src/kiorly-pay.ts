@@ -1,7 +1,7 @@
 import { DomainError } from "@kiorly/radiology-domain";
 import type { PayPort } from "@kiorly/radiology-domain";
 
-/** Kiorex Pay REST adapter. Charges and refunds always carry the caller's idempotency key. TEST MODE ONLY until the founder enables live (no live keys exist in this repo). */
+/** Kiorly Pay REST adapter. Charges and refunds always carry the caller's idempotency key. TEST MODE ONLY until the founder enables live (no live keys exist in this repo). */
 export interface PayOptions { baseUrl: string; apiKey: string; fetch?: typeof fetch; timeoutMs?: number }
 export class MarketplacePayAdapter implements PayPort {
   private readonly o: Required<Omit<PayOptions, "fetch">> & { fetch: typeof fetch };

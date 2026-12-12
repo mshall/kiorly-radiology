@@ -6,7 +6,7 @@ import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
 import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
-import { requestStats } from "@kiorex/engines";
+import { requestStats } from "@kiorly/engines";
 import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
 
 const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
@@ -59,7 +59,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   const add = (method: string, path: string, h: Handler, auth = true) => routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, "([^/]+)")}$`), auth, h });
   const B = (x: any, k: string) => x?.[k];
 
-  // Staff sign-in through Kiorex Passport (staff-signin.ts): what the sign-in page offers, the code exchange, and staff links for centre admins
+  // Staff sign-in through Kiorly Passport (staff-signin.ts): what the sign-in page offers, the code exchange, and staff links for centre admins
   // Without opts.staff (tests, tools) the staff links still work and Passport reports NOT_CONFIGURED
   {
     const st = opts.staff ?? app.staffLinks;
@@ -78,7 +78,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/credentials/right", ({ p, query }) => app.credentialRight(p, query.get("right") ?? "report-signing", query.get("staffRef") ?? undefined));
   add("GET", "/v1/credentials/alerts", ({ p }) => app.credentialAlerts(p));
   add("POST", "/v1/credentials/alerts/raise", ({ p }) => app.credentialAlerts(p, { raise: true }));
-  // S01 holds (front desk; the partner API holds for the Kiorex app)
+  // S01 holds (front desk; the partner API holds for the Kiorly app)
   add("POST", "/v1/holds", ({ p, body }) => app.placeBookingHold(p, body ?? {}));
   add("GET", "/v1/holds/:id", ({ p, params }) => app.getBookingHold(p, params[0]!));
   add("POST", "/v1/holds/:id/release", ({ p, params }) => app.releaseBookingHold(p, params[0]!));
@@ -100,11 +100,15 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/mode", ({ p, body }) => app.operatingMode(p, body));
   add("PUT", "/v1/branches/:id/licences", ({ p, params, body }) => app.setBranchLicences(p, params[0]!, body ?? {}));
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
-  // Mode B: Connect to Kiorex (shared ADR-040 intake; kind RADIOLOGY)
-  add("GET", "/v1/kiorex-connect", ({ p }) => app.kiorexConnectGet(p));
-  add("POST", "/v1/kiorex-connect/terms", ({ p, body }) => app.kiorexConnectAcceptTerms(p, String(body?.version ?? "")));
-  add("PUT", "/v1/kiorex-connect/payout", ({ p, body }) => app.kiorexConnectSetPayout(p, body?.label));
-  add("POST", "/v1/kiorex-connect/request", ({ p, body }) => app.kiorexConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));
+  // Mode B: Connect to Kiorly (shared ADR-040 intake; kind RADIOLOGY)
+  add("GET", "/v1/kiorly-connect", ({ p }) => app.kiorlyConnectGet(p));
+  add("GET", "/v1/kiorex-connect", ({ p }) => app.kiorlyConnectGet(p));  // legacy path, kept so an older web build keeps working
+  add("POST", "/v1/kiorly-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));
+  add("POST", "/v1/kiorex-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));  // legacy path, kept so an older web build keeps working
+  add("PUT", "/v1/kiorly-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));
+  add("PUT", "/v1/kiorex-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));  // legacy path, kept so an older web build keeps working
+  add("POST", "/v1/kiorly-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));
+  add("POST", "/v1/kiorex-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients/identity/passport/redeem", ({ p, body }) => app.passportRedeem(p, String(body?.token ?? ""), body?.requestedFields));
   add("GET", "/v1/patients/identity/passport/approvals/:id", ({ p, params }) => app.passportApproval(p, decodeURIComponent(params[0]!)));
@@ -279,7 +283,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/refund-requests", ({ p }) => app.openRefundRequests(p));
   add("POST", "/v1/refund-requests/:id/approve", ({ p, params }) => app.approveRefund(p, params[0]!));
   add("PUT", "/v1/command-center/layout", ({ p, body }) => app.saveCommandCenterLayout(p, body));
-  // shared Financial Intelligence and Action Center (@kiorex/engines), launch-locked OFF
+  // shared Financial Intelligence and Action Center (@kiorly/engines), launch-locked OFF
   add("GET", "/v1/fi/command-center", ({ p, query }) => app.fiCommandCenter(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined, currency: query.get("currency") ?? undefined }));
   add("GET", "/v1/fi/briefing", ({ p, query }) => app.fiBriefingPreview(p, { cadence: query.get("cadence") ?? undefined, branch: query.get("branch") ?? undefined, locale: query.get("locale") ?? undefined }));
   add("POST", "/v1/fi/simulate", ({ p, query, body }) => app.fiSimulate(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined, branch: query.get("branch") ?? undefined }, body as never));
@@ -291,7 +295,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("GET", "/v1/billing/ledger.csv", async ({ p, query }) => new RawResponse(200, { "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ledger.csv"' }, Buffer.from(await app.accountantExportCsv(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined }))));
   add("GET", "/v1/billing/ledger.xlsx", async ({ p, query }) => new RawResponse(200, { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": 'attachment; filename="ledger.xlsx"' }, await app.accountantExportXlsx(p, { branchId: query.get("branchId") ?? undefined, month: query.get("month") ?? undefined })));
   // E33 subscription (commerce-kernel): the centre's plan, auto-renew, payment-method token, activation; Kiorly administrators set plan prices and force auto-renew
-  // E20: the LOINC/RSNA Radiology Playbook from the Kiorex reference feed (status for staff; a manual sync for Kiorly administrators)
+  // E20: the LOINC/RSNA Radiology Playbook from the Kiorly reference feed (status for staff; a manual sync for Kiorly administrators)
   add("GET", "/v1/reference/playbook", ({ p }) => app.playbookStatus(p));
   add("POST", "/v1/reference/playbook/sync", ({ p }) => app.playbookSync(p));
   add("GET", "/v1/subscription", ({ p }) => app.subscriptionView(p));
@@ -387,7 +391,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/integrations/drive/exports/:id/retry", ({ p, params }) => app.driveRetryExport(p, params[0]!));
   add("POST", "/v1/reports/:id/drive-export", ({ p, params }) => app.driveExportReport(p, params[0]!));
   add("POST", "/v1/exams/:id/drive-export", ({ p, params }) => app.driveExportStudy(p, params[0]!));
-  // GA: self-serve sign-up of a new centre (Lite; the owner is invited by phone and signs in with Kiorex Passport); a few per address per hour
+  // GA: self-serve sign-up of a new centre (Lite; the owner is invited by phone and signs in with Kiorly Passport); a few per address per hour
   add("POST", "/v1/public/signup", async ({ body, headers }) => {
     if (!signupLimiter.allow(`su:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many sign-ups from this address, try again later");
     return app.signupCentre(body ?? {});
@@ -434,7 +438,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   }, false);
   // ADR-101 hub status callback: authenticated by the hub's signature over the raw body (no user token), de-duplicated on the event id
   add("POST", "/api/v1/webhooks/kiorex/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
-  // G-XP-01 partner API for Kiorex (contracts 1.35.0): no user token; each handler verifies the Passport client-credentials token itself. Errors use the contract shape {code, message}.
+  // G-XP-01 partner API for Kiorly (contracts 1.35.0): no user token; each handler verifies the Passport client-credentials token itself. Errors use the contract shape {code, message}.
   const PARTNER_STATUS: Record<string, number> = { SLOT_TAKEN: 409, HOLD_EXPIRED: 409, HOLD_MISMATCH: 409, SLOT_NOT_BOOKABLE: 409, UNAUTHENTICATED: 401, FORBIDDEN_SCOPE: 403, FEATURE_DISABLED: 403, PARTNER_API_NOT_CONFIGURED: 503, NOT_FOUND: 404, SLOT_UNAVAILABLE: 409, REFERRAL_REQUIRED: 403, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PATIENT_NOT_LINKED: 409, MARKETPLACE_CLOSED: 409, NOT_CANCELLABLE: 409, INVALID_INPUT: 400 };
   const partner = (fn: (ctx: { body: any; params: string[]; query: URLSearchParams; auth: string | undefined }) => Promise<unknown>) => async ({ body, params, query, headers }: any) => {
     const json = (status: number, v: unknown) => new RawResponse(status, { "content-type": "application/json" }, Buffer.from(JSON.stringify(v)));

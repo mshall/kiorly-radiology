@@ -20,10 +20,10 @@ test("configuration: every problem is listed at once, not only the first", () =>
   for (const k of ["DATABASE_URL", "RM_TOKEN_SECRET", "RM_ATTESTATION_SECRET", "RM_IMAGE_SECRET", "RM_SECRETS_KEY", "RM_PUBLIC_BASE_URL", "NODE_ENV"]) assert.match(m, new RegExp(k), `lists ${k}`);
   assert.match(problems({ ...good(), RM_MODE: undefined }), /RM_MODE must be/);
   // staff sign-in: the Passport issuer alone starts (partner API stays closed); partner clients need the issuer; production needs https
-  assert.equal(problems(good({ RM_PASSPORT_ISSUER: "https://account.kiorex.example" })), "");
+  assert.equal(problems(good({ RM_PASSPORT_ISSUER: "https://account.kiorly.example" })), "");
   assert.match(problems(good({ RM_PARTNER_CLIENT_IDS: "kiorex-platform-service" })), /RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER/);
-  assert.match(problems(good({ RM_PASSPORT_ISSUER: "http://account.kiorex.example" })), /must be https/);
-  // Kiorex Connect key: unset starts (Connect fails closed at use); set but weak, or the public development key, refuses to start
+  assert.match(problems(good({ RM_PASSPORT_ISSUER: "http://account.kiorly.example" })), /must be https/);
+  // Kiorly Connect key: unset starts (Connect fails closed at use); set but weak, or the public development key, refuses to start
   assert.equal(problems(good({ INTEGRATION_KEK: "k".repeat(32) })), "");
   assert.match(problems(good({ INTEGRATION_KEK: "short" })), /INTEGRATION_KEK/);
   assert.match(problems(good({ INTEGRATION_KEK: "dev-kek-change-me-dev-kek-change-me!" })), /INTEGRATION_KEK/);
@@ -34,7 +34,7 @@ test("configuration: weak or malformed production values are refused", () => {
   assert.match(problems(good({ RM_SECRETS_KEY: "not-32-bytes" })), /RM_SECRETS_KEY .*32 bytes/);
   assert.match(problems(good({ RM_PUBLIC_BASE_URL: "http://radiology.example" })), /RM_PUBLIC_BASE_URL .*https/);
   assert.match(problems(good({ RM_DRIVE_MODE: "mock" })), /RM_DRIVE_MODE=mock is refused/);
-  assert.match(problems(good({ KIOREX_PASSPORT_MODE: "mock" })), /KIOREX_PASSPORT_MODE=mock is refused/);
+  assert.match(problems(good({ KIORLY_PASSPORT_MODE: "mock" })), /KIORLY_PASSPORT_MODE=mock is refused/);
   assert.match(problems(good({ RM_PACS_ALLOW_LOOPBACK_HTTP: "true" })), /RM_PACS_ALLOW_LOOPBACK_HTTP/);
   assert.match(problems(good({ RM_PACS_MANAGED_ARCHIVES: "orthanc" })), /RM_PACS_MANAGED_ARCHIVES/);
 });

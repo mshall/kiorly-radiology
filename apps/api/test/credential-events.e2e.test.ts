@@ -1,9 +1,9 @@
-// OB-29 credential events: the S12 register's changes go to Kiorex as ProviderCredentialStatusChanged (contracts 1.72.0+), only while the launch-locked
+// OB-29 credential events: the S12 register's changes go to Kiorly as ProviderCredentialStatusChanged (contracts 1.72.0+), only while the launch-locked
 // radiology.credential_events is ON (a Kiorly administrator's act). OFF queues nothing. ON queues one contract-valid event per change in the same
 // transaction, with opaque ids, kind, status, date and source only (no licence number, no issuer). No duplicate on a re-raised alert; SUSPENDED sends nothing.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import * as contracts from "@kiorex/contracts";
+import * as contracts from "@kiorly/contracts";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 

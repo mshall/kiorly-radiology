@@ -1,6 +1,6 @@
-// OB-29 Kiorex Connect screen (Mode B: a standalone centre asks to join the Kiorex marketplace). Presentation only: the API decides every step.
+// OB-29 Kiorly Connect screen (Mode B: a standalone centre asks to join the Kiorly marketplace). Presentation only: the API decides every step.
 // Steps with their state, the provider-policy advice (engines adviceFor: display only, never an activation), terms, payout label, the signed request
-// and the credentials Kiorex issues, shown ONCE. Server text is written with textContent only.
+// and the credentials Kiorly issues, shown ONCE. Server text is written with textContent only.
 export function initConnect({ api, tr, errText, el, $, confirm }) {
   const box = $("#kxconnect"), msg = $("#cxmsg");
   if (!box) return { load: async () => {} };
@@ -19,7 +19,7 @@ export function initConnect({ api, tr, errText, el, $, confirm }) {
       li.append(row); const hint = tr(`cxh_${s.key}`); if (hint !== `cxh_${s.key}`) li.append(el("span", hint, "hint"));
       return li;
     }));
-    // provider policy advice: what Kiorex will ask for (documents and credentials), the risk tier; never a decision
+    // provider policy advice: what Kiorly will ask for (documents and credentials), the risk tier; never a decision
     const pol = $("#cxpolicy"); pol.replaceChildren();
     if (v.providerPolicy) {
       const p = v.providerPolicy;
@@ -35,20 +35,20 @@ export function initConnect({ api, tr, errText, el, $, confirm }) {
     req.enrolmentCode.closest("label").hidden = !v.enrolmentCodeRequired; req.enrolmentCode.required = !!v.enrolmentCodeRequired;
   }
   async function load() {
-    try { v = await api("GET", "/v1/kiorex-connect"); box.hidden = false; render(); }
+    try { v = await api("GET", "/v1/kiorly-connect"); box.hidden = false; render(); }
     catch (e) { if (e.data?.error === "FORBIDDEN") { box.hidden = true; return; } say(errText(e), true); }
   }
   const act = (fn) => async (ev) => { ev?.preventDefault?.(); say(""); try { v = await fn(); render(); say(tr("done")); } catch (e) { say(errText(e), true); } };
-  $("#cxpayout").addEventListener("submit", act(() => api("PUT", "/v1/kiorex-connect/payout", { label: $("#cxpayout").payoutLabel.value })));
-  $("#cxtermsbtn").addEventListener("click", act(() => api("POST", "/v1/kiorex-connect/terms", { version: v?.termsVersion })));
+  $("#cxpayout").addEventListener("submit", act(() => api("PUT", "/v1/kiorly-connect/payout", { label: $("#cxpayout").payoutLabel.value })));
+  $("#cxtermsbtn").addEventListener("click", act(() => api("POST", "/v1/kiorly-connect/terms", { version: v?.termsVersion })));
   $("#cxrequest").addEventListener("submit", async (ev) => {
     ev.preventDefault(); say("");
     const f = ev.currentTarget; if (!f.reportValidity()) return;
     if (!(await confirm({ title: "cxSendTitle", body: "cxSendBody", confirmKey: "cxSend", danger: false }))) return;
     try {
-      const r = await api("POST", "/v1/kiorex-connect/request", { ...(f.enrolmentCode.value.trim() ? { enrolmentCode: f.enrolmentCode.value.trim() } : {}), ...(f.contactEmail.value.trim() ? { contactEmail: f.contactEmail.value.trim() } : {}) });
+      const r = await api("POST", "/v1/kiorly-connect/request", { ...(f.enrolmentCode.value.trim() ? { enrolmentCode: f.enrolmentCode.value.trim() } : {}), ...(f.contactEmail.value.trim() ? { contactEmail: f.contactEmail.value.trim() } : {}) });
       v = r; render(); f.reset();
-      // the credentials Kiorex issued, shown once: they are not stored readable here and are never shown again
+      // the credentials Kiorly issued, shown once: they are not stored readable here and are never shown again
       const c = r.credentials; const out = $("#cxcreds");
       if (c) { out.replaceChildren(el("p", tr("cxCredsOnce"), "banner warn"), ...[["cxClientKey", c.clientKey], ["cxClientSecret", c.clientSecret], ["cxWebhookSecret", c.webhookSecret]].map(([k, val]) => { const row = el("div", undefined, "row"); const code = el("code", val, "mono"); row.append(el("span", tr(k)), code); return row; })); out.hidden = false; }
       say(tr("cxSent"));

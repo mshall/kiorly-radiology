@@ -3,7 +3,7 @@
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { signKiorlyRequest, verifySurveyToken } from "@kiorex/contracts";
+import { signKiorlyRequest, verifySurveyToken } from "@kiorly/contracts";
 import { buildRequest } from "../src/comms.ts";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";

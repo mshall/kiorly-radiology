@@ -1,5 +1,5 @@
 // GA readiness (4 Dec 2026, founder: Radiology "available like the other verticals"): a new centre signs up on its own (Lite), its owner is invited by phone
-// for the Kiorex Passport sign-in, the base product and its modules are ON by default, gated flags stay OFF and only a Kiorly administrator switches one on,
+// for the Kiorly Passport sign-in, the base product and its modules are ON by default, gated flags stay OFF and only a Kiorly administrator switches one on,
 // and the centre can see and activate a paid plan once Kiorly has priced it (no price = refused, never free).
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";

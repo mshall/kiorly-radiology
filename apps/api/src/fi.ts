@@ -1,11 +1,11 @@
-// Radiology's side of the shared Financial Intelligence and Business Action Center contract (@kiorex/engines). Read only over the ledger and the
+// Radiology's side of the shared Financial Intelligence and Business Action Center contract (@kiorly/engines). Read only over the ledger and the
 // operational tables; money in integer minor units. A source is complete only when every record of that kind is answered with an amount, otherwise
 // partial or not given, never zero. Record ids only: no patient names, no clinical content. Launch-locked flag, OFF.
 // Every amount keeps the currency it was recorded in; days are the organisation's local days; every record of a period is read, inside one
 // snapshot, with no row limit.
 import type { FiThresholds } from "./fi-settings.ts";
 import { randomUUID } from "node:crypto";
-import { fiActionCenter, fiActionStore, fiCommandCenter, fiDetectors, type fiMetrics } from "@kiorex/engines";
+import { fiActionCenter, fiActionStore, fiCommandCenter, fiDetectors, type fiMetrics } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { localDate, zonedTime } from "@kiorly/vertical-framework";
 import type { Principal } from "./auth.ts";

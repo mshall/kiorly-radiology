@@ -1,5 +1,5 @@
 export * from "./orthanc.ts";
-export * from "./kiorex-pay.ts";
+export * from "./kiorly-pay.ts";
 export * from "./inventory.ts";
 export * from "./dicom.ts";
 export * from "./dicomweb.ts";

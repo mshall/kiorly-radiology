@@ -17,7 +17,7 @@ const MODES = [
 for (const m of MODES) {
   test(`mode ${m.name}: full clinical flow, one engine, same outcome`, async () => {
     const s = await buildSite(w, { structure: m.structure, connected: m.connected, label: `m${m.name[0]}` });
-    // the patient linked their Kiorex account (Passport scan); only then can a Kiorex reader match the release, so only then is it queued (src/outbox.ts)
+    // the patient linked their Kiorly account (Passport scan); only then can a Kiorly reader match the release, so only then is it queued (src/outbox.ts)
     await w.db.system((c) => c.query("update patients set kiorex_passport_ref=$2 where org_id=$1", [s.orgId, `kxp_${s.orgId}`]));
     const f = await fullFlow(w, s);
 

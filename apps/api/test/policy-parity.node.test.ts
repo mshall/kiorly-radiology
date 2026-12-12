@@ -9,14 +9,14 @@ import { radiologyManifest } from "@kiorly/radiology-domain";
 import { DEV_ROLES, MOBILE_MODULES } from "../src/mobile.ts";
 import { requirePermission } from "../src/auth.ts";
 import type { Principal } from "../src/auth.ts";
-import { policy } from "@kiorex/engines";
+import { policy } from "@kiorly/engines";
 
 const PERMS = radiologyManifest.permissions.map((p) => p.key);
 const roleTable = Object.fromEntries(Object.entries(DEV_ROLES).map(([role, r]) => [role, new Set(r.permissions)]));
 const principal = (role: string): Principal => ({ userId: `u-${role}`, orgId: "t1", role: "STAFF", permissions: DEV_ROLES[role]!.permissions, departmentIds: "*" });
 const live = (p: Principal, perm: string) => { try { requirePermission(p, perm); return true; } catch { return false; } };
 
-test("shared policy engine (@kiorex/engines policy.parityMismatches): the role table and the engine agree for every role x permission, unknown permissions are denied, another tenant is always denied", () => {
+test("shared policy engine (@kiorly/engines policy.parityMismatches): the role table and the engine agree for every role x permission, unknown permissions are denied, another tenant is always denied", () => {
   assert.deepEqual(policy.parityMismatches(roleTable, PERMS), []);
   assert.ok(Object.keys(roleTable).length * PERMS.length >= 40);
 });

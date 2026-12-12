@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { APPEALABLE, workQueues } from "./insurance-queues.ts";
-import { insuranceCore } from "@kiorex/engines";
+import { insuranceCore } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { VERTICAL_AGGREGATES, emitOutboxEvent } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
@@ -12,7 +12,7 @@ import { requireFeature, flagOn } from "./pacs-integration.ts";
 import { contractPort, verticalRoutedWhen, FLAG_VERTICAL_EVENTS } from "./wire.ts";
 
 /**
- * S06 insurance (Radiology side) on @kiorex/engines `insuranceCore`: payer and plan registry, contracted price lists (plan beats payer; no price is never
+ * S06 insurance (Radiology side) on @kiorly/engines `insuranceCore`: payer and plan registry, contracted price lists (plan beats payer; no price is never
  * zero), eligibility (MANUAL entry or deterministic MOCK), pre-authorisation, the claim lifecycle (draft, submit once, review, payer decision per item,
  * remittance, cancel, corrected resubmission), patient share, and denial tracking. Payers are MANUAL or MOCK only: a REAL payer is refused until sandbox
  * evidence exists. The claim rules are the engine's own (its ClaimBook, loaded with one stored claim per call); this file is storage and permissions.

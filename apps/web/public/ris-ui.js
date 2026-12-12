@@ -419,7 +419,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     }
     out.replaceChildren(grid);
   }
-  // The shared Financial Intelligence view (@kiorex/engines), the same blocks in every product. Hidden while its flag is off. Read only here.
+  // The shared Financial Intelligence view (@kiorly/engines), the same blocks in every product. Hidden while its flag is off. Read only here.
   // the briefing as it would read (nothing is sent) and a what-if estimate over the period's records (nothing changes)
   async function briefingCard(ar, card) {
     const c = card(tr("plBriefing"), true), body = el("div"), pick = el("select"); pick.setAttribute("aria-label", tr("plCadence"));
@@ -551,7 +551,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     for (const m of catalog?.equipment ?? []) { const f = el("form", undefined, "row item"); f.addEventListener("submit", (e) => e.preventDefault()); const l = el("label", undefined, "grow"); l.append(el("span", `${m.name} · ${tr("aeTitle")}`)); const i = el("input"); i.value = m.ae_title ?? ""; i.dir = "ltr"; i.maxLength = 16; l.append(i); f.append(l, btn("saveSettings", guard(async () => { await api("PUT", `/v1/equipment/${encodeURIComponent(m.id)}/dicom`, { aeTitle: i.value }); toast(tr("saved")); }), "primary")); ml.append(f); }
     licences();
   }
-  // facility licence evidence per branch (contracts 1.39.0), shown to Kiorex on the partner Facility; recorded, not verified
+  // facility licence evidence per branch (contracts 1.39.0), shown to Kiorly on the partner Facility; recorded, not verified
   function licences() {
     const box = $("#liclist"); box.replaceChildren(); const branches = catalog?.branches ?? [];
     if (!branches.length) { showEmpty(box, "noBranches"); return; }

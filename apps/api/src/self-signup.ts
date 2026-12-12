@@ -9,7 +9,7 @@ import type { Db } from "./db.ts";
  * GA self-serve sign-up (4 Dec 2026, founder: "available like the other verticals"): a new imaging centre creates its own organisation without a Kiorly
  * administrator, on Lite (the commerce-kernel subscription; a paid plan is activated later from the Subscription screen once a price exists).
  *  - The same onboarding as the Kiorly administrator's (organisation, branch, department, a service and a machine per chosen modality, built-in templates).
- *  - The owner is invited as the centre's administrator by phone: the first Kiorex Passport sign-in with that verified number binds the account (KVF
+ *  - The owner is invited as the centre's administrator by phone: the first Kiorly Passport sign-in with that verified number binds the account (KVF
  *    staffAccess). Nothing is granted to an unverified caller: the sign-up itself gives no session.
  *  - No launch-locked flag is switched on; the base product and its modules are ON by default (GA manifest).
  *  - RM_SELF_SIGNUP=off closes it; the HTTP route is rate limited per address.

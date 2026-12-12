@@ -1,5 +1,5 @@
 // KVF 1.5 /vertical/v1: one router for every vertical (contracts 1.57.0 kiorly-verticals fragment 0.2.0). Signature (here the real marketplace HMAC from
-// @kiorex/contracts), organisation reach, flag per route family with the contract's FEATURE_DISABLED {key, scope}, input checks, declared fields only,
+// @kiorly/contracts), organisation reach, flag per route family with the contract's FEATURE_DISABLED {key, scope}, input checks, declared fields only,
 // routes a product does not serve answer ROUTE_NOT_SERVED.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { handleVerticalRequest } from "../src/index.ts";
 import type { VerticalPorts, VerticalRequest } from "../src/index.ts";
 
-const contracts = createRequire(import.meta.url)("@kiorex/contracts") as { signKiorlyRequest(i: Record<string, unknown>): { headers: Record<string, string> }; verifyKiorlyRequest(i: Record<string, unknown>): { ok: boolean } };
+const contracts = createRequire(import.meta.url)("@kiorly/contracts") as { signKiorlyRequest(i: Record<string, unknown>): { headers: Record<string, string> }; verifyKiorlyRequest(i: Record<string, unknown>): { ok: boolean } };
 const SECRET = "vertical-test-secret-0123456789";
 const off = new Set<string>(); const holds: string[] = []; const answered = new Map<string, string>(); const ratings = new Set<string>();
 const ports: VerticalPorts = {

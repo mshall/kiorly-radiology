@@ -1,4 +1,4 @@
-import { auditChain } from "@kiorex/engines";
+import { auditChain } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { DEFAULT_SEAL_MARGIN_MS, DomainError as VfError, SqlAuditChainStore, sealAuditChainWith, verifyAuditChainWith } from "@kiorly/vertical-framework";
 import { requirePermission } from "./auth.ts";
@@ -7,7 +7,7 @@ import { verifyAuditChain } from "./db.ts";
 import type { Db, Tx } from "./db.ts";
 
 /**
- * E48 on the shared engine: sealing and verification are @kiorex/engines `auditChain` (sealAudit, verifyAudit). This file is only the storage adapter for the
+ * E48 on the shared engine: sealing and verification are @kiorly/engines `auditChain` (sealAudit, verifyAudit). This file is only the storage adapter for the
  * audit_log and audit_chain_seals tables and the permission gate. A seal covers rows older than the margin (default 5 minutes), so a transaction still in flight is never sealed.
  * Before sealing, the per-row hash chain written by audit() is checked too: a broken chain is never sealed.
  */

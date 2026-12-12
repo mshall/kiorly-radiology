@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { credentialEvent } from "./credential-events.ts";
-import { credentialExpiry } from "@kiorex/engines";
+import { credentialExpiry } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -11,7 +11,7 @@ import { featureOn } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
 
 /**
- * S12 staff credential register (wave 2 wc-radiology), modelled on Kiorly Clinic PRVER, on the shared @kiorex/engines `credentialExpiry` rule.
+ * S12 staff credential register (wave 2 wc-radiology), modelled on Kiorly Clinic PRVER, on the shared @kiorly/engines `credentialExpiry` rule.
  * - A centre admin enters a credential (licence, syndicate registration, specialty certificate, radiation safety...); a DIFFERENT admin verifies it against
  *   the issuer (four eyes; the engine also refuses self-verification and verifying an expired document). Suspend and revoke need a reason.
  * - The register, not the session token, decides who may sign a report or approve a screening rule (ADR-029 / KA-13: Passport carries no licence). A

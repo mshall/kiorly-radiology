@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { reconcile } from "@kiorex/engines";
+import { reconcile } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -8,7 +8,7 @@ import type { Tx } from "./db.ts";
 import type { Deps } from "./deps.ts";
 
 /**
- * E32 reconciliation and settlement on the shared @kiorex/engines `reconcile`:
+ * E32 reconciliation and settlement on the shared @kiorly/engines `reconcile`:
  *  - finance imports Kiorly Pay payout lines or bank statement lines (signed amounts in minor units, reference, value date); a line is recorded once per
  *    source and external id, so a re-import changes nothing;
  *  - a run matches the period's unmatched ledger postings of online payments (captures through Kiorly Pay = +, refunds = -; reference = the intent or

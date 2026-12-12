@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { providers } from "@kiorex/engines";
+import { providers } from "@kiorly/engines";
 import { DomainError, paymentMachine } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -9,7 +9,7 @@ import { flagOn } from "./pacs-integration.ts";
 import type { Deps } from "./deps.ts";
 
 /**
- * Provider wiring on the shared provider layer (@kiorex/engines `providers`, hosted by @kiorly/provider-host). Everything here is OFF until the organisation switches the launch-locked flag on
+ * Provider wiring on the shared provider layer (@kiorly/engines `providers`, hosted by @kiorly/provider-host). Everything here is OFF until the organisation switches the launch-locked flag on
  * and FIXTURE_TESTED only: no real PACS, scanner, payer or push service was contacted. The old paths (the tenant DICOMweb adapter, manual upload, the notification port) are unchanged with the flags off.
  *   E45 PACS study query and viewer link   radiology.provider_pacs
  *   E47 upload malware scan (fail closed)  radiology.upload_scan

@@ -1,4 +1,4 @@
-// Staff sign-in through Kiorex Passport for Kiorly Radiology (4 Dec 2026), over HTTP against a fake Passport (discovery, JWKS, token endpoint, real RSA key).
+// Staff sign-in through Kiorly Passport for Kiorly Radiology (4 Dec 2026), over HTTP against a fake Passport (discovery, JWKS, token endpoint, real RSA key).
 // Invite by phone and role -> first Passport sign-in with that VERIFIED phone binds the subject -> later sign-ins by subject -> revoke ends access.
 import { test, after, before } from "node:test";
 import assert from "node:assert/strict";

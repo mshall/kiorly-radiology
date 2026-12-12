@@ -4,7 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { generateKeyPairSync, sign as signRaw, randomBytes } from "node:crypto";
-import { auditChain } from "@kiorex/engines";
+import { auditChain } from "@kiorly/engines";
 import { staffAccess, SqlAuditChainStore, verifyAuditChainWith, sealAuditChainWith, emitOutboxEvent, contractPortFrom, VERTICAL_AGGREGATES, DomainError } from "../src/index.ts";
 import type { SqlClient, SqlDb } from "../src/index.ts";
 
@@ -113,7 +113,7 @@ test("audit chain: the shared adapter seals with the real engine, verifies, catc
 });
 
 // ---------------------------------------------------------------------------------------------------------------- outbox emit with contracts 1.56.0
-const contracts = createRequire(import.meta.url)("@kiorex/contracts");
+const contracts = createRequire(import.meta.url)("@kiorly/contracts");
 test("outbox emit: strict contract check, queued only when connected and routed, local otherwise, idempotent insert, no SQL injection through the conflict target", async () => {
   const rows: unknown[][] = []; let kiorex = "CONNECTED";
   const c: SqlClient = { async query(sql: string, p: unknown[] = []) { if (sql.startsWith("select kiorex")) return res([{ kiorex }]); if (sql.startsWith("insert into outbox")) { rows.push([sql, ...p]); return res([]); } throw new Error(sql); } };
