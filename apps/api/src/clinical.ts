@@ -211,6 +211,11 @@ export function clinicalApi(d: Deps) {
     const now = d.now();
     return db.tenant(p.orgId, async (c) => {
       const b = nf((await c.query("select * from bookings where id=$1", [bookingId])).rows[0], "booking");
+      // K2: a retried reschedule (double click, lost response) with the same new booking id is a replay. It used to fail on the primary key after the first one had moved the booking.
+      if (b.state === "RESCHEDULED") {
+        const prior = (await c.query("select 1 from bookings where id=$1 and patient_key=$2 and service_id=$3", [i.newBookingId, b.patient_key, b.service_id])).rowCount;
+        if (prior) return { newBookingId: i.newBookingId, replayed: true };
+      }
       const eq = await loadEquipment(c, i.equipmentId);
       const svc = await loadService(c, b.service_id);
       const blockers = checkSlot(eq, svc.modality, { start: i.start, end: i.end }, [], eq.requiredQualification ? [eq.requiredQualification] : [], svc.branch_id);
