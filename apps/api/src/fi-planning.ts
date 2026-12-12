@@ -1,4 +1,4 @@
-import { fiBriefing, fiTwin, type fiActionCenter, type fiCommandCenter, type fiMetrics } from "@kiorex/engines";
+import { fiBriefing, fiTwin, type fiActionCenter, type fiCommandCenter, type fiMetrics } from "@kiorly/engines";
 
 /**
  * What sits on top of the shared Financial Intelligence records (V4.3 sections 38, 40 and 41): no double counting of verified value,

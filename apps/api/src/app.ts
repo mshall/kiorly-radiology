@@ -24,7 +24,7 @@ import { passportVerifier } from "./passport-token.ts";
 import { safetyRulesApi } from "./safety-rules.ts";
 import { queueApi } from "./queue.ts";
 import { providerWiring } from "./providers.ts";
-import { marketplaceConnectApi } from "./kiorex-connect.ts";
+import { marketplaceConnectApi } from "./kiorly-connect.ts";
 import type { Deps } from "./deps.ts";
 import { staffSignIn } from "./staff-signin.ts";
 import { credentialsApi } from "./credentials.ts";
@@ -80,7 +80,7 @@ export function buildApp(d0: Deps) {
   // S02: a cancellation offers the freed slot to the waitlist (never fails the cancellation)
   const bookingEvent: typeof clinical.bookingEvent = async (p, bookingId, event, key) => { const r = await clinical.bookingEvent(p, bookingId, event, key); if (["cancel", "reject", "mark_no_show"].includes(event)) await online.onlinePaymentCancelOpen(p.orgId, bookingId).catch(() => undefined); if (event === "cancel" && !r.replayed) await engagement?.offerFreedSlot(p.orgId, bookingId).catch(() => undefined); return r; };
   engagement = engagementApi(d, { createBooking: clinical.createBooking as never, bookingEvent: clinical.bookingEvent as never });
-  // G-XP-01: the partner API for Kiorex, authenticated only by a Passport client-credentials token (fails closed when d.partnerTrust is absent)
+  // G-XP-01: the partner API for Kiorly, authenticated only by a Passport client-credentials token (fails closed when d.partnerTrust is absent)
   const holds = holdsApi(d);
   const partner = partnerApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, createBooking: clinical.createBooking, bookingEvent: bookingEvent as never, acceptReferralIntake: inbox.acceptReferralIntake as never, deliverInbound: inbox.deliverInbound as never, patientReport: (p, id) => ris.patientReport(p, id) as never }, d.partnerVerify ?? passportVerifier(d.partnerTrust ?? null));
   const mobile = mobileApi(d.db, d.now);
@@ -88,7 +88,7 @@ export function buildApp(d0: Deps) {
   const queue = queueApi(d);
   const checkin = selfCheckinApi(d, { bookingEvent: bookingEvent as never, queueJoin: queue.queueJoin as never });
   const forms = formsApi(d); const ins = insuranceApi(d);
-  // contracts 1.57.0 /vertical/v1 (KVF router): Kiorex's patient-side reads and holds, forms and insurance status
+  // contracts 1.57.0 /vertical/v1 (KVF router): Kiorly's patient-side reads and holds, forms and insurance status
   const vertical = verticalApi(d, { placeBookingHold: holds.placeBookingHold as never, releaseBookingHold: holds.releaseBookingHold, getBookingHold: holds.getBookingHold as never, createBooking: clinical.createBooking as never,
     bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never, recordSurveyResponse: (o, s, r) => engagement!.recordSurveyResponse(o, s, r), recordProviderRating: (o, r) => engagement!.recordProviderRating(o, r) });
   return { ...vertical, ...setup, passportSubOf: (orgId: string, userId: string): Promise<string | null> => d.db.tenant(orgId, async (c) => (await c.query("select passport_sub from staff_links where org_id=$1 and id=$2 and status<>'REVOKED'", [orgId, userId])).rows[0]?.passport_sub ?? null), ...clinical, bookingEvent, ...online, payCallback, ...subscription, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...reviewsApi(d), ...terminologyApi(d), ...referenceApi(d), ...selfSignupApi(d, (p, i) => ris!.onboardOrganization(p, i as never)), features: async (p: import("./auth.ts").Principal) => { needPerm(p, "radiology.view"); return { flags: await d.db.tenant(p.orgId, (c) => effectiveFlags(c, p.orgId)) }; }, ...reconciliationApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,

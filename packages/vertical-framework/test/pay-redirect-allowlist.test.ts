@@ -5,7 +5,7 @@ import { guardCheckoutUrl, payRedirectAllowed, payRedirectHosts } from "../src/p
 const prod = (o: Record<string, string> = {}) => ({ NODE_ENV: "production", ...o }) as NodeJS.ProcessEnv;
 
 test("production: only the listed hosts and the configured pay hosts; https only; no credentials in the URL", () => {
-  const env = prod({ PAY_REDIRECT_HOSTS: "accept.psp.example, *.pay.example", KIOREX_PAY_URL: "https://api.kiorex.example/pay" });
+  const env = prod({ PAY_REDIRECT_HOSTS: "accept.psp.example, *.pay.example", KIORLY_PAY_URL: "https://api.kiorex.example/pay" });
   assert.deepEqual(payRedirectHosts(env), ["accept.psp.example", "*.pay.example", "api.kiorex.example"]);
   assert.equal(payRedirectAllowed("https://accept.psp.example/checkout?id=1", env), true);
   assert.equal(payRedirectAllowed("https://eu.pay.example/x", env), true);

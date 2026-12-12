@@ -26,7 +26,7 @@ export interface ConfigSchemaDef { key: string; description: string; fields: Rec
 export interface EventDef { name: string; version: string; description: string }
 export interface DependencyDef { vertical: string; range: string }
 /**
- * KVF 1.1 (ADR-074 addendum): binds the two framework roles to flag keys that already exist in the Kiorex control-plane
+ * KVF 1.1 (ADR-074 addendum): binds the two framework roles to flag keys that already exist in the Kiorly control-plane
  * catalogue (`kiorex-contracts/flags/catalogue.json`, ADR-023), so a live product never needs a second flag naming scheme.
  * Defaults: `<id>.enabled` and `<id>.marketplace`. `enabled: null` means the vertical has no master flag (a base product
  * gated by entitlement only); allowed only for BETA and GA verticals.

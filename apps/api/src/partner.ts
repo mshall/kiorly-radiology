@@ -7,11 +7,11 @@ import { flagOn } from "./pacs-integration.ts";
 import type { ServiceCaller } from "./passport-token.ts";
 
 /**
- * G-XP-01 (decision 2a-A): the signed partner API Kiorex calls, contract `@kiorex/contracts` 1.35.0 openapi/kiorly-radiology-partner.v1.openapi.json.
+ * G-XP-01 (decision 2a-A): the signed partner API Kiorly calls, contract `@kiorly/contracts` 1.35.0 openapi/kiorly-radiology-partner.v1.openapi.json.
  * Every call is authenticated by a Passport client-credentials token (passport-token.ts, decision 2b-A) and every organisation is gated by the launch-locked
- * flag `radiology.partner_api` (default off), the CONNECTED Kiorex dimension and the four marketplace switches. Booking reuses the engine: the referral the centre
+ * flag `radiology.partner_api` (default off), the CONNECTED Kiorly dimension and the four marketplace switches. Booking reuses the engine: the referral the centre
  * received through its inbox is accepted with the patient's consent token (MANUALLY_CONFIRMED, never attested), then booked as channel KIOREX and confirmed.
- * Ids and closed codes only: the patient is the per-centre Kiorex reference, never the Passport subject or any contact data.
+ * Ids and closed codes only: the patient is the per-centre Kiorly reference, never the Passport subject or any contact data.
  */
 export const FLAG_PARTNER = "radiology.partner_api";
 type Verify = (authorization: string | undefined, scope: string) => Promise<ServiceCaller>;
@@ -24,7 +24,7 @@ interface Engine {
   placeBookingHold: (p: Principal, i: Record<string, unknown>) => Promise<{ holdId: string; holdExpiresAt: string; startsAt: string; endsAt: string; depositRequiredMinor?: number; currency?: string }>;
   releaseBookingHold: (p: Principal, holdId: string) => Promise<unknown>;
 }
-/** Fields of the sealed document Kiorex may show the patient (contract 1.36.0 ReportRead): never the name, date of birth or contact Radiology holds. */
+/** Fields of the sealed document Kiorly may show the patient (contract 1.36.0 ReportRead): never the name, date of birth or contact Radiology holds. */
 const DOC_FIELDS = ["centreName", "accession", "modality", "procedure", "language", "technique", "findings", "impression", "versionNo", "kind", "signedBy", "signedAt", "contentHash", "verificationCode", "verifyUrl", "state"];
 const SLOT_MIN = 30;
 const svcPrincipal = (orgId: string, clientId: string): Principal => ({ userId: `kiorex:${clientId}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
@@ -34,7 +34,7 @@ const STATUS: Record<string, string> = { REQUESTED: "REQUESTED", CONFIRMED: "CON
 
 export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, verify: Verify) {
   const { db } = d;
-  /** The organisation and branch behind a facility, only when it is open to Kiorex (flag, connected, organisation and branch switches). */
+  /** The organisation and branch behind a facility, only when it is open to Kiorly (flag, connected, organisation and branch switches). */
   async function facility(facilityId: string) {
     const r = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, o.kiorex, o.marketplace_enabled org_on, b.marketplace_enabled br_on from branches b join organizations o on o.id=b.org_id where b.id=$1`, [facilityId]))).rows[0];
     if (!r || r.kiorex !== "CONNECTED" || !r.org_on || !r.br_on) throw new DomainError("NOT_FOUND", "facility");
@@ -130,7 +130,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     return { status: 201, body: accepted((await bookingBySource(f.org_id, sourceRef))!, sourceRef, true) };
   }
 
-  /** S01: Kiorex holds a free slot for the patient while they finish booking in the app (radiology.online_booking, ON); 10 minutes unless asked for less. */
+  /** S01: Kiorly holds a free slot for the patient while they finish booking in the app (radiology.online_booking, ON); 10 minutes unless asked for less. */
   async function hold(auth: string | undefined, body: Record<string, any>) {
     const caller = await verify(auth, "radiology.partner.book"); const f = await facility(str(body?.facilityId, "facilityId"));
     const serviceId = str(body?.serviceId, "serviceId"); const at = iso(body?.slotStartsAt, "slotStartsAt");
@@ -146,7 +146,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const caller = await verify(auth, "radiology.partner.book"); const f = await facility(facilityId);
     return engine.releaseBookingHold(svcPrincipal(f.org_id, caller.clientId), str(holdId, "holdId"));
   }
-  /** Finds the organisation that holds a Kiorex booking id among the organisations open to the partner API. */
+  /** Finds the organisation that holds a Kiorly booking id among the organisations open to the partner API. */
   async function orgOfSource(sourceRef: string) {
     const r = (await db.system((c) => c.query("select org_id from bookings where kiorex_source_ref=$1", [sourceRef]))).rows;
     for (const x of r) if (await db.tenant(x.org_id, (c) => flagOn(c, x.org_id, FLAG_PARTNER))) return x.org_id as string;
@@ -200,9 +200,9 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     return { document: Object.fromEntries(DOC_FIELDS.filter((k) => out.document[k] !== undefined).map((k) => [k, out.document[k]])), imagesAvailable: false };
   }
   /**
-   * OB-29 live Passport handshake (G-XP-01): Kiorex pings this with its client-credentials token while it checks a Connect request. The answer
+   * OB-29 live Passport handshake (G-XP-01): Kiorly pings this with its client-credentials token while it checks a Connect request. The answer
    * proves the token, the audience and the scope are accepted here and says nothing about any centre except, when asked for one, whether it is
-   * reachable through the partner API (connected to Kiorex and radiology.partner_api ON). No name, no data. Without a configured Passport trust
+   * reachable through the partner API (connected to Kiorly and radiology.partner_api ON). No name, no data. Without a configured Passport trust
    * the verifier answers 503 PARTNER_API_NOT_CONFIGURED, as every partner route.
    */
   async function handshake(auth: string | undefined, orgRef?: string | null) {

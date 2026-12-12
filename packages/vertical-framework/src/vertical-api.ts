@@ -1,8 +1,8 @@
 /**
- * The `/vertical/v1` API Kiorex (patient app, web widget) calls on every vertical product (contracts 1.56.0 + 1.57.0, openapi kiorly-verticals.v1, fragment
+ * The `/vertical/v1` API Kiorly (patient app, web widget) calls on every vertical product (contracts 1.56.0 + 1.57.0, openapi kiorly-verticals.v1, fragment
  * 0.2.0), built once here (KVF 1.5) so Dental, Radiology and the Clinic's nurse and physio packs serve the same routes the same way: routing, input checks,
  * the organisation header, the flag check per route, response shapes limited to the declared fields, and the contract's error shape. The product supplies
- * the signature check (marketplace HMAC from @kiorex/contracts), which organisations a client may reach, its flags and one port per route it serves; a
+ * the signature check (marketplace HMAC from @kiorly/contracts), which organisations a client may reach, its flags and one port per route it serves; a
  * route without a port answers 404 ROUTE_NOT_SERVED (for example plans in Radiology). Organisation-local patient keys only; never names or contacts.
  */
 import { DomainError } from "./errors.ts";
@@ -45,7 +45,7 @@ export interface VerticalPorts {
   logAdherence?(orgRef: string, programmeRef: string, body: Record<string, unknown>, idempotencyKey: string, caller: VerticalCaller): Promise<unknown>;
   familyView?(orgRef: string, patientRef: string, grantRef: string, caller: VerticalCaller): Promise<unknown>;
   /**
-   * 1.63.0: an answer from the shared Kiorex survey page for the product's own survey (`surveyRef` from the sv1 token the product signed). The product checks
+   * 1.63.0: an answer from the shared Kiorly survey page for the product's own survey (`surveyRef` from the sv1 token the product signed). The product checks
    * the survey belongs to the organisation, records it once (the same responseId replays as success; another answer throws ALREADY_ANSWERED) and keeps the
    * comment like any patient-written text.
    */
@@ -150,7 +150,7 @@ export async function handleVerticalRequest(req: VerticalRequest, ports: Vertica
     if (m === "POST" && p1 && REF.test(p1) && p2 === "confirm" && parts.length === 3) return run(async () => { if (!ports.confirmHold) return notServed(); const o = await org("online_booking", false, body.orgRef); if (typeof o !== "string") return o; return { status: 200, body: pick(await ports.confirmHold!(o, p1, caller), HOLD_KEYS) }; });
     if (m === "DELETE" && p1 && REF.test(p1) && parts.length === 2) return run(async () => { if (!ports.releaseHold) return notServed(); const o = await org("online_booking", false); if (typeof o !== "string") return o; await ports.releaseHold!(o, p1, caller); return { status: 200, body: { holdId: p1, status: "RELEASED" } }; });
   }
-  // ---- 1.67.0 public rating from Kiorex (organisation header required)
+  // ---- 1.67.0 public rating from Kiorly (organisation header required)
   if (p0 === "ratings" && parts.length === 1 && m === "POST") return run(async () => {
     if (!ports.recordProviderRating) return notServed();
     const o = await org("feedback", true); if (typeof o !== "string") return o;

@@ -58,7 +58,7 @@ export const who = {
 
 export interface Site { orgId: string; branchId: string; deptId: string; ctService: string; usService: string; ct: string; us: string; patientKey: string }
 
-/** Builds a complete tenant through the real API. `connected` toggles the Kiorex dimension, `structure` the organisation dimension. */
+/** Builds a complete tenant through the real API. `connected` toggles the Kiorly dimension, `structure` the organisation dimension. */
 export async function buildSite(w: World, o: { structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; connected: boolean; label?: string }): Promise<Site> {
   const id = `${o.label ?? "org"}_${randomUUID().slice(0, 8)}`; const code = id.replace(/[^a-z0-9]/gi, "").slice(-5).toUpperCase().padStart(3, "X");
   const A = who.kiorly(id), adm = who.admin(id);
@@ -122,7 +122,7 @@ export async function fullFlow(w: World, s: Site, o: { hh?: string; until?: "acq
 }
 
 import assert from "node:assert/strict";
-process.env.KX_CONTRACT_STRICT ??= "1"; // every emitted event is validated against @kiorex/contracts in the tests (src/outbox.ts)
+process.env.KX_CONTRACT_STRICT ??= "1"; // every emitted event is validated against @kiorly/contracts in the tests (src/outbox.ts)
 /** Asserts a promise rejects with a DomainError of the given code. */
 export async function rejectsCode(p: Promise<unknown>, code: string): Promise<Record<string, unknown>> {
   try { await p; } catch (e) { assert.equal((e as { code?: string }).code, code, `expected ${code}, got ${(e as Error).message}`); return e as Record<string, unknown>; }

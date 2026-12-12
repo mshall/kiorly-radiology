@@ -3,7 +3,7 @@ import type { JsonWebKey } from "node:crypto";
 import { DomainError } from "@kiorly/radiology-domain";
 
 /**
- * G-XP-01 decision 2b-A: the only credential the partner API accepts is a Kiorex Passport client-credentials access token: an RS256 JWT signed by a key in
+ * G-XP-01 decision 2b-A: the only credential the partner API accepts is a Kiorly Passport client-credentials access token: an RS256 JWT signed by a key in
  * the Passport JWKS, with iss = the configured issuer, aud containing the configured audience, a client-credentials grant marker, an allow-listed client and
  * the scope the operation needs. Anything else, including a missing configuration, fails closed. No dependency: node:crypto verifies the signature.
  */

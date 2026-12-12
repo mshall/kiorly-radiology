@@ -1,4 +1,4 @@
-import { pdfDocument } from "@kiorex/engines";
+import { pdfDocument } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 
 /** Everything a sealed report document shows. No more than the report itself: no internal ids except the accession and the public verification code. */
@@ -70,7 +70,7 @@ export function sealedPdf(d: SealedDoc): Buffer {
   return Buffer.from(out, "latin1");
 }
 
-// ---------- S17: shaped Arabic and Latin PDF through the shared @kiorex/engines document engine (font from the centre's licensed TrueType file) ----------
+// ---------- S17: shaped Arabic and Latin PDF through the shared @kiorly/engines document engine (font from the centre's licensed TrueType file) ----------
 /**
  * A real PDF in the report's language: Arabic shaping and right-to-left layout, the sealed content, and the verification code with its QR (engine seal).
  * Needs the TrueType font the deployment supplies (RM_PDF_FONT_PATH, a licensed or OFL Arabic font; a human/infrastructure step). Without it the API keeps the

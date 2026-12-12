@@ -1,5 +1,5 @@
 /**
- * ADR-101 (single communication layer), product side: one Postgres adapter for the `CommsOutboxStore` port of `@kiorex/engines` commsClient, shared by the
+ * ADR-101 (single communication layer), product side: one Postgres adapter for the `CommsOutboxStore` port of `@kiorly/engines` commsClient, shared by the
  * Radiology and Dental APIs. Structural types only (no dependency). Table: `comms_outbox` from the engines `COMMS_OUTBOX_DDL` (each product's migration),
  * plus the additive `final_status` / `final_at` columns that status callbacks fill. `purgeFinal` is the 7-day contact-data purge the DDL asks for. Times are epoch milliseconds on the port and timestamptz in the table.
  */

@@ -21,6 +21,6 @@
     "pack:kvf": "node scripts/pack-kvf.ts"
   },
   "devDependencies": {
-    "@kiorex/engines": "file:vendor/kiorex-engines-0.25.0.tgz"
+    "@kiorly/engines": "file:vendor/kiorly-engines-0.26.0.tgz"
   }
 }

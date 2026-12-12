@@ -1,4 +1,4 @@
-// Kiorly/Kiorex card kit, framework-free helpers (Radiology, Dental, static pages). Styles: cards.css. No dependencies, no inline script needed.
+// Kiorly/Kiorly card kit, framework-free helpers (Radiology, Dental, static pages). Styles: cards.css. No dependencies, no inline script needed.
 export const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 export const easeOutCubic = (t) => 1 - (1 - t) ** 3;
 const plain = (n) => new Intl.NumberFormat("en-US").format(n);

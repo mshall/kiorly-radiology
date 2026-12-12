@@ -7,7 +7,7 @@
 5. GitHub Actions `ci` is the gate — push without a full local Orthanc/browser suite. Fix known-red tests you touched. Optional laptop mirror when debugging CI: `KX_REQUIRE_BROWSER=1 KX_REQUIRE_ORTHANC=1 npm test`.
 
 <!-- kiorex-handoff:begin -->
-## Kiorex and Kiorly: read the workspace handoff first
+## Kiorly and Kiorly: read the workspace handoff first
 - Start with `_docs/LLM_HANDOFF.md` in the workspace repo `mshall/kiorex-workspace` (canonical handoff), then its `AGENT_ONBOARDING_PROMPT.md`, and the engine, event and flow registries in `platform/traceability/`.
 - This repo: Kiorly Radiology and KVF (Dental is `mshall/kiorly-dental`, ADR-107; pack KVF with `npm run pack:kvf`). Push to `main` → green `ci` → **Deploy to kx-test**; if dark-axe CI is red, **workflow_dispatch**. Do not run full local Orthanc/browser as a push tax. Map: workspace `_docs/environments/GITHUB_ACTIONS_KX_TEST_DEPLOY.md`.
 - Rules: no laptop AWS deploy polls, no real credentials or PHI, providers stay mock, never touch Dr Ahmed's live data, additive migrations, evidence labels only, fetch and rebase before pushing, never force-push.

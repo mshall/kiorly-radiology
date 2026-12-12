@@ -1,4 +1,4 @@
-// WS5 Kiorly Pay for Radiology (G5), end to end over HTTP: the real @kiorex/pay-contract 1.2.0 client, signed with @kiorex/contracts signControlPlaneRequest, talks to a
+// WS5 Kiorly Pay for Radiology (G5), end to end over HTTP: the real @kiorly/pay-contract 1.2.0 client, signed with @kiorly/contracts signControlPlaneRequest, talks to a
 // stand-in of the WS2 product API that checks the product-key HMAC and the Idempotency-Key exactly as the platform does; the stand-in answers with signed product
 // callbacks (signWebhook) whose envelopes are validated against the published contract events before they are sent. Synthetic data only; no real gateway.
 import test, { before, after } from "node:test";
@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
-import { signControlPlaneRequest, signWebhook, validateEvent, verifyControlPlaneRequest, verifyWebhook } from "@kiorex/contracts";
-import { createPayClient } from "@kiorex/pay-contract/client";
+import { signControlPlaneRequest, signWebhook, validateEvent, verifyControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
+import { createPayClient } from "@kiorly/pay-contract/client";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";
@@ -23,7 +23,7 @@ const pay = createServer((req, res) => {
     const send = (s: number, o: unknown) => { res.statusCode = s; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(o)); };
     if (!payUp) return send(503, { code: "INTERNAL", message: "down" });
     const v = verifyControlPlaneRequest({ secret: PRODUCT_SECRET, method: req.method!, path: req.url!, body, headers: req.headers as never });
-    if (!v.ok || req.headers["x-kiorex-product-key"] !== PRODUCT_KEY) return send(401, { code: "UNKNOWN_PRODUCT_KEY", message: "bad signature" });
+    if (!v.ok || (req.headers["x-kiorly-product-key"] ?? req.headers["x-kiorex-product-key"]) !== PRODUCT_KEY) return send(401, { code: "UNKNOWN_PRODUCT_KEY", message: "bad signature" });
     calls.push({ path: req.url!, body });
     const key = req.headers["idempotency-key"] as string | undefined; if (req.method === "POST" && !key) return send(400, { code: "IDEMPOTENCY_KEY_REQUIRED" });
     if (key && byKey.has(`${req.url}|${key}`)) return send(201, byKey.get(`${req.url}|${key}`));

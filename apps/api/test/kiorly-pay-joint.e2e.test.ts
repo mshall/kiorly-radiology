@@ -1,14 +1,14 @@
 // Kiorly Pay WS5 JOINT RUN (opt-in, Radiology): this Radiology API against a running kiorex-platform product API (KX_PAY_ORCHESTRATION=true, SIMULATED synthetic
 // provider, pay-core's fixtures). Skipped unless JOINT_DIR is set. This side writes rad-url and rad-org; the platform side registers a STANDALONE (model A) merchant
 // for the organisation and a product callback to this API, writes platform-url, plays the patient (confirms each pay link's intent and captures it with a signed
-// synthetic webhook) and delivers its signed product callbacks here. Model B (bookings through Kiorex) stays refused locally (FD-R05): no marketplace merchant exists.
+// synthetic webhook) and delivers its signed product callbacks here. Model B (bookings through Kiorly) stays refused locally (FD-R05): no marketplace merchant exists.
 // Synthetic data only; no real provider, account or credential.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
-import { signControlPlaneRequest, verifyWebhook } from "@kiorex/contracts";
-import { createPayClient } from "@kiorex/pay-contract/client";
+import { signControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
+import { createPayClient } from "@kiorly/pay-contract/client";
 import { buildSite, createWorld, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 import { buildServer } from "../src/http.ts";

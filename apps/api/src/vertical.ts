@@ -1,4 +1,4 @@
-import { verifyKiorlyRequest } from "@kiorex/contracts";
+import { verifyKiorlyRequest } from "@kiorly/contracts";
 import { DomainError, selfBookingAllowed } from "@kiorly/radiology-domain";
 import type { ModalityId } from "@kiorly/radiology-domain";
 import { depositFor, handleVerticalRequest } from "@kiorly/vertical-framework";
@@ -10,8 +10,8 @@ import { getConfig } from "./setup.ts";
 
 /**
  * Radiology on the shared `/vertical/v1` API (contracts 1.57.0; the router is KVF `handleVerticalRequest`, the same one Kiorly Dental serves). This file
- * binds the router to Radiology: the client registry and marketplace HMAC (@kiorex/contracts verifyKiorlyRequest, nonce replay refused), which centres a
- * client may reach (connected to Kiorex and open to the marketplace), the catalogue flags (featureOn), and one port per route Radiology serves: providers,
+ * binds the router to Radiology: the client registry and marketplace HMAC (@kiorly/contracts verifyKiorlyRequest, nonce replay refused), which centres a
+ * client may reach (connected to Kiorly and open to the marketplace), the catalogue flags (featureOn), and one port per route Radiology serves: providers,
  * services, free 30-minute slots, booking holds (S01), forms due, form templates and submissions (S03), eligibility and claim status (S06). Plans,
  * programmes and the family view are not Radiology's (ROUTE_NOT_SERVED). Organisation-local patient keys only.
  */

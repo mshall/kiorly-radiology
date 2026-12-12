@@ -1,4 +1,4 @@
-// S21 referrer accounts through Kiorex Passport: a referrer who opened a consent-gated link signs in with Passport (verified phone) and is bound to their
+// S21 referrer accounts through Kiorly Passport: a referrer who opened a consent-gated link signs in with Passport (verified phone) and is bound to their
 // referrer identity at this centre; later sign-ins list their consented referrals and open released reports only; a revoked link hides the referral; a
 // revoked account cannot sign in; a Passport account bound to one referrer cannot claim another's link; the session has no staff permissions.
 import test, { before, after } from "node:test";

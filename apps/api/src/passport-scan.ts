@@ -3,13 +3,13 @@ import { audit } from "./db.ts";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
-import { MockMarketplacePassportClient, PASSPORT_REQUEST_FIELDS, PassportClientError } from "./kiorex-passport.client.ts";
-import type { MarketplacePassportClient, PassportFields, PassportResult } from "./kiorex-passport.client.ts";
+import { MockMarketplacePassportClient, PASSPORT_REQUEST_FIELDS, PassportClientError } from "./kiorly-passport.client.ts";
+import type { MarketplacePassportClient, PassportFields, PassportResult } from "./kiorly-passport.client.ts";
 import type { IdentityMatchResponse, IdentityQuery } from "./patient-identity.ts";
 
 export const PASSPORT_REF_RE = /^kxpr_[A-Za-z0-9_-]{8,64}$/;
 
-/** The staff-facing meaning of a Kiorex refusal. Closed codes only: nothing from the token or the person is ever echoed. */
+/** The staff-facing meaning of a Kiorly refusal. Closed codes only: nothing from the token or the person is ever echoed. */
 const REFUSAL: Record<string, string> = {
   PASSPORT_TOKEN_INVALID: "PASSPORT_TOKEN_INVALID", PASSPORT_TOKEN_EXPIRED: "PASSPORT_TOKEN_EXPIRED", PASSPORT_TOKEN_REPLAYED: "PASSPORT_TOKEN_REPLAYED", PASSPORT_TOKEN_REVOKED: "PASSPORT_TOKEN_REVOKED",
   PASSPORT_WRONG_SCOPE: "PASSPORT_WRONG_SCOPE", PASSPORT_WRONG_PURPOSE: "PASSPORT_WRONG_PURPOSE", PASSPORT_GRANT_REQUIRED: "PASSPORT_GRANT_REQUIRED", PASSPORT_SUBJECT_UNAVAILABLE: "PASSPORT_SUBJECT_UNAVAILABLE",
@@ -35,7 +35,7 @@ export function draftFromFields(f: PassportFields): PassportDraft | null {
 type RegisterCore = (p: Principal, i: { fullName: string; dob: string; phone?: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string }, o: { passportRef?: string; noReuse?: boolean }) => Promise<{ patientKey: string }>;
 type Matcher = (p: Principal, i: IdentityQuery & { workflow?: string }) => Promise<IdentityMatchResponse>;
 
-/** Provider-side Kiorex Passport scan for Radiology: redeem a scanned code, poll the patient's approval, then (staff decision) link an existing patient or create a new one. */
+/** Provider-side Kiorly Passport scan for Radiology: redeem a scanned code, poll the patient's approval, then (staff decision) link an existing patient or create a new one. */
 export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
   const { db } = d;
   const fallback: MarketplacePassportClient = new MockMarketplacePassportClient();

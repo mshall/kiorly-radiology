@@ -1,14 +1,14 @@
 /**
- * S24 merge (M1, wire and outbox): the contract port that Dental and Radiology `wire.ts` built identically from @kiorex/contracts, and the transactional
- * emit both `outbox.ts` files carried. The event row commits with the business change; it is queued for Kiorex (PENDING) only when the organisation is
- * connected AND the Kiorex receiver accepts the type, otherwise it is the local audit trail of domain events (SENT, LOCAL_ONLY). In test suites
+ * S24 merge (M1, wire and outbox): the contract port that Dental and Radiology `wire.ts` built identically from @kiorly/contracts, and the transactional
+ * emit both `outbox.ts` files carried. The event row commits with the business change; it is queued for Kiorly (PENDING) only when the organisation is
+ * connected AND the Kiorly receiver accepts the type, otherwise it is the local audit trail of domain events (SENT, LOCAL_ONLY). In test suites
  * (strict) every emission is validated against the published contract first. The contracts package is passed in, so this file has no dependency.
  * Table contract: outbox(org_id, idempotency_key, event jsonb, status, last_error) and organizations(id, kiorex).
  */
 import type { SqlClient } from "./inbox-store.ts";
 import { toWireEnvelope, type AggregateMap, type ContractPort, type LocalOutboxEvent } from "./outbox-wire.ts";
 
-/** The three @kiorex/contracts exports a ContractPort needs. */
+/** The three @kiorly/contracts exports a ContractPort needs. */
 export interface ContractsModule {
   EVENT_SCHEMAS: unknown;
   validateEvent(type: string, envelope: unknown): unknown;
@@ -26,7 +26,7 @@ export function contractPortFrom(m: ContractsModule): ContractPort {
 export interface EmitOptions {
   aggregates: AggregateMap; contract: ContractPort; routed: ReadonlySet<string>;
   /** Validate against the contract before writing (test suites: KX_CONTRACT_STRICT=1). */ strict: boolean;
-  /** Extra reason to keep an event local (Radiology: a release without the patient's Kiorex reference). */ keepLocal?: (ev: LocalOutboxEvent) => boolean;
+  /** Extra reason to keep an event local (Radiology: a release without the patient's Kiorly reference). */ keepLocal?: (ev: LocalOutboxEvent) => boolean;
   /** Fills fields a local-only event legitimately lacks before the strict check (never written). */ strictFill?: (ev: LocalOutboxEvent, data: Record<string, unknown>) => void;
   /** Unique key of the outbox table ("idempotency_key" or "org_id, idempotency_key"). */ conflictTarget?: string;
 }

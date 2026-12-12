@@ -1,6 +1,6 @@
 /**
  * E46 outbound for every vertical API in this repository (G-P1-04). The outbox state machine (claim lease, capped backoff, dead letter after maxAttempts,
- * org-scoped replay) is @kiorex/engines outboxRunner (0.10.0), injected as a port because this layer imports nothing outside itself. This file is only the SQL
+ * org-scoped replay) is @kiorly/engines outboxRunner (0.10.0), injected as a port because this layer imports nothing outside itself. This file is only the SQL
  * store adapter for it plus the operator view. Table contract: outbox(id bigserial, org_id, idempotency_key, event jsonb, status PENDING|SENT|DEAD, attempts,
  * next_attempt_at, last_error); the engine's FAILED is stored as DEAD. Emission stays in each product's emit() (its local-only routing is product-specific).
  * A PermanentDeliveryError (contract mismatch, 4xx refusal) is dead at once: the sender wrapper marks the row and the adapter stores it as DEAD on that failure.
@@ -12,7 +12,7 @@ import type { SqlClient, SqlDb } from "./inbox-store.ts";
 export interface DispatchResult { sent: number; failed: number; dead: number }
 interface DueRow { id: string; orgId: string; type: string; payload: unknown; attempts: number }
 interface Policy { maxAttempts: number; leaseMs: number; backoffMs: (attempts: number) => number; claim: boolean }
-/** The two @kiorex/engines outboxRunner functions this adapter drives (pass the `outboxRunner` namespace). Method syntax keeps the port structural. */
+/** The two @kiorly/engines outboxRunner functions this adapter drives (pass the `outboxRunner` namespace). Method syntax keeps the port structural. */
 export interface OutboxRunnerPort {
   deliverDue(store: never, send: (row: DueRow) => Promise<void>, opts: { policy?: Partial<Policy>; now?: () => Date; limit?: number }): Promise<unknown>;
   replayFailed(store: never, orgId: string, ids: string[], now?: () => Date): Promise<{ reset: number; requested: number }>;

@@ -1,9 +1,9 @@
-// S08 replies to Kiorex reviews from Radiology: the manager's list and reply go to Kiorex signed with the real marketplace HMAC (verified here with
-// contracts verifyKiorlyRequest) for this centre (X-Kiorly-Org-Ref); a reply is audited locally by review id only; Kiorex's refusals keep their codes;
+// S08 replies to Kiorly reviews from Radiology: the manager's list and reply go to Kiorly signed with the real marketplace HMAC (verified here with
+// contracts verifyKiorlyRequest) for this centre (X-Kiorly-Org-Ref); a reply is audited locally by review id only; Kiorly's refusals keep their codes;
 // staff without radiology.admin are refused; unconfigured is NOT_CONFIGURED.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { verifyKiorlyRequest } from "@kiorex/contracts";
+import { verifyKiorlyRequest } from "@kiorly/contracts";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 

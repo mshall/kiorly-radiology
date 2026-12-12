@@ -2,7 +2,7 @@
 // fail-closed upload scanning, insurance that only a sandbox or live payer answer can move, push as an extra channel, isolation. No real provider is contacted.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { providers } from "@kiorex/engines";
+import { providers } from "@kiorly/engines";
 import { buildSite, createWorld, dicomLike, fullFlow, integrity, rejectsCode, who } from "./helpers.ts";
 import type { Site, World } from "./helpers.ts";
 

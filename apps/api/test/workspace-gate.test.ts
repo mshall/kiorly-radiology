@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { verifyControlPlaneRequest } from "@kiorex/contracts";
+import { verifyControlPlaneRequest } from "@kiorly/contracts";
 import { workspaceGateOn, workspaceStale } from "../src/workspace-gate.ts";
 
-const env = { KIOREX_WORKSPACE_CHECK_URL: "http://passport.test/", KIOREX_WORKSPACE_CHECK_KEY: "synthetic-check-key" };
+const env = { KIORLY_WORKSPACE_CHECK_URL: "http://passport.test/", KIORLY_WORKSPACE_CHECK_KEY: "synthetic-check-key" };
 const input = (contextId: string) => ({ sub: "s1", localOrgId: "o1", contextId });
 const answer = (status: number) => (async () => new Response("{}", { status })) as unknown as typeof fetch;
 
@@ -24,11 +24,11 @@ test("workspace gate: off makes no call; only a 409 is stale; failures never blo
 });
 
 test("workspace gate: authorize is observe-only, signed, and carries local ids", async () => {
-  const on = { KIOREX_AUTHZ_OBSERVE: "true", KIOREX_IDENTITY_URL: "http://registry.test", KIOREX_IDENTITY_PRODUCT_KEY: "k", KIOREX_IDENTITY_PRODUCT_SECRET: "synthetic-secret" };
+  const on = { KIORLY_AUTHZ_OBSERVE: "true", KIORLY_IDENTITY_URL: "http://registry.test", KIORLY_IDENTITY_PRODUCT_KEY: "k", KIORLY_IDENTITY_PRODUCT_SECRET: "synthetic-secret" };
   let body = "";
   const send = (async (url: URL, init: RequestInit) => {
     body = String(init.body);
-    assert.ok(verifyControlPlaneRequest({ headers: init.headers as Record<string, string>, method: "POST", path: url.pathname, body: Buffer.from(body), secret: on.KIOREX_IDENTITY_PRODUCT_SECRET }).ok);
+    assert.ok(verifyControlPlaneRequest({ headers: init.headers as Record<string, string>, method: "POST", path: url.pathname, body: Buffer.from(body), secret: on.KIORLY_IDENTITY_PRODUCT_SECRET }).ok);
     return Response.json({ allowed: false, reasons: ["UNMAPPED"] });
   }) as unknown as typeof fetch;
   assert.equal(await workspaceStale({ sub: "s2", localOrgId: "o1" }, on, send), false);

@@ -1,4 +1,4 @@
-// KVF 1.11 Kiorex review replies client: signed GET and PUT with the organisation header, page and unreplied query, reply bounds, Kiorex's codes kept
+// KVF 1.11 Kiorly review replies client: signed GET and PUT with the organisation header, page and unreplied query, reply bounds, Kiorly's codes kept
 // (REPLY_NEEDS_REPHRASE with its categories, REVIEW_NOT_FOUND, PARTNER_ORG_MISMATCH), unreachable and unconfigured fail cleanly, no text in messages.
 import test from "node:test";
 import assert from "node:assert/strict";

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { commsClient } from "@kiorex/engines";
-import { checkTemplateVariables, templateKeyFor } from "@kiorex/contracts";
+import { commsClient } from "@kiorly/engines";
+import { checkTemplateVariables, templateKeyFor } from "@kiorly/contracts";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { NotificationPort } from "@kiorly/radiology-domain";
 import { SqlCommsOutboxStore, commsOutboxRow, receiveHubStatus } from "@kiorly/vertical-framework";
@@ -15,7 +15,7 @@ import { flagOn } from "./pacs-integration.ts";
  * `dryRun` request in the durable `comms_outbox`; mode `primary` = the request is queued for the hub and the legacy notifier is skipped.
  * Safety: critical findings are written locally (finding row, worklist flag, escalation ladder) BEFORE anything is queued (clinical.ts), and a queued SAFETY_ALERT is
  * never reported as delivered, so the escalation and the phone fallback carry on exactly as without the hub. Nothing waits on the hub inside a request.
- * Contact data: Radiology stores no patient phone or e-mail; a patient is reachable only through their Kiorex link (`subjectRef`), staff through registered push devices.
+ * Contact data: Radiology stores no patient phone or e-mail; a patient is reachable only through their Kiorly link (`subjectRef`), staff through registered push devices.
  */
 export const FLAG_COMMS = "radiology.comms_via_hub";
 export type CommsMode = "off" | "shadow" | "primary";

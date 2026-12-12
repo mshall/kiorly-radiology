@@ -1,16 +1,17 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
+import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
- * Kiorex Digital Health Passport, provider side: the adapter to the Kiorex partner routes
+ * Kiorly Digital Health Passport, provider side: the adapter to the Kiorly partner routes
  *   POST {kiorex}/api/v1/partner/passport/redeem        { token, providerProduct, requestedFields?, providerName? }
  *   GET  {kiorex}/api/v1/partner/passport/approvals/:id
- * MODE mock | real (KIOREX_PASSPORT_MODE, default mock). The mock runs the same code path (same result shapes, same refusal codes) and needs no network.
- * Real signs the request exactly like every other Kiorly -> Kiorex call (X-Kiorly-Client-Key, -Timestamp, -Nonce, -Signature) with this tenant's integration client.
+ * MODE mock | real (KIORLY_PASSPORT_MODE, default mock). The mock runs the same code path (same result shapes, same refusal codes) and needs no network.
+ * Real signs the request exactly like every other Kiorly -> Kiorly call (X-Kiorly-Client-Key, -Timestamp, -Nonce, -Signature) with this tenant's integration client.
  * Nothing here ever logs or stores the token or a returned value.
  */
 
 export type PassportMode = "mock" | "real";
-export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (env.KIOREX_PASSPORT_MODE === "real" ? "real" : "mock");
+export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (withKiorlyEnv(env).KIORLY_PASSPORT_MODE === "real" ? "real" : "mock");
 
 export const PASSPORT_PRODUCT = "RADIOLOGY";
 export const PASSPORT_REQUEST_FIELDS = ["name", "dob", "sex", "phone", "nationalIdLast4"] as const;
@@ -22,7 +23,7 @@ export type PassportResult =
   | { kind: "GRANTED"; kiorexPatientRef: string; subjectKind: "SELF" | "DEPENDANT"; contactIsGuardian: boolean; grantedFields: string[]; notGrantedFields: string[]; fields: PassportFields }
   | { kind: "DENIED" | "EXPIRED" | "REVOKED" | "ALREADY_DELIVERED" };
 
-/** Refusal from Kiorex (or the mock): `code` is the stable Kiorex code, e.g. PASSPORT_TOKEN_EXPIRED. */
+/** Refusal from Kiorly (or the mock): `code` is the stable Kiorly code, e.g. PASSPORT_TOKEN_EXPIRED. */
 export class PassportClientError extends Error {
   readonly status: number; readonly code: string;
   constructor(status: number, code: string, message?: string) { super(message ?? code); this.status = status; this.code = code; }
@@ -68,7 +69,7 @@ export class MockMarketplacePassportClient implements MarketplacePassportClient 
   private seq = 0;
   reset() { this.used.clear(); this.approvals.clear(); this.seq = 0; }
 
-  /** Per provider organisation pseudonym, exactly like Kiorex: the same person gets a different ref in every organisation. */
+  /** Per provider organisation pseudonym, exactly like Kiorly: the same person gets a different ref in every organisation. */
   static refOf(orgId: string, personKey: string) { return "kxpr_" + createHash("sha256").update(`mock-passport|${PASSPORT_PRODUCT}|${orgId}|${personKey}`).digest("base64url").slice(0, 32); }
 
   private granted(orgId: string, person: (typeof MOCK_PEOPLE)[number], requested: string[], allow: readonly string[]): PassportResult {
@@ -110,7 +111,7 @@ export class MockMarketplacePassportClient implements MarketplacePassportClient 
 }
 
 /**
- * Kiorly partner request signature, the same scheme as @kiorex/contracts signKiorlyRequest (radiology does not vendor the contracts package):
+ * Kiorly partner request signature, the same scheme as @kiorly/contracts signKiorlyRequest (radiology does not vendor the contracts package):
  * X-Kiorly-Signature = base64url(HMAC-SHA256(secret, timestamp \n nonce \n METHOD \n path-without-query \n sha256hex(body))). The secret only signs and is never sent.
  */
 export function signKiorlyRequest(conn: PassportConn, method: string, path: string, body: string, o: { timestamp?: string; nonce?: string } = {}): Record<string, string> {

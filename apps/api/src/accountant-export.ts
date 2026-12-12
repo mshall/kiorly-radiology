@@ -1,4 +1,4 @@
-import { ledgerExport, xlsxWriter } from "@kiorex/engines";
+import { ledgerExport, xlsxWriter } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -6,7 +6,7 @@ import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
 
 /**
- * S18 accountant export on the shared @kiorex/engines `ledgerExport`: one monthly file per branch in the same columns as every Kiorly product, with the
+ * S18 accountant export on the shared @kiorly/engines `ledgerExport`: one monthly file per branch in the same columns as every Kiorly product, with the
  * centre's own VAT categories (config `ledger_vat`, nothing ships: a line without a configured category is reported as a problem, never as zero VAT),
  * tax numbers as the centre recorded them, voided invoices as a negative credit note against the original. CSV (formula-safe, BOM) or .xlsx (engines
  * xlsxWriter, money exact from minor units). Records only: Kiorly files nothing with any tax authority (ADR-011). Ids, codes and amounts; no names.

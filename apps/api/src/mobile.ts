@@ -15,7 +15,7 @@ export const MOBILE_MODULES: readonly { key: string; permission: string; screens
   { key: "radiology.technician", permission: "radiology.acquire", screens: ["/radiology/worklist"] },
   { key: "radiology.reporting", permission: "radiology.report", screens: ["/radiology/worklist", "/radiology/report"] },
   { key: "radiology.critical", permission: "radiology.view", screens: ["/radiology/critical"] },
-  // referrals announced by another product (Clinic through Kiorex): only when the launch-locked inbound inbox is on
+  // referrals announced by another product (Clinic through Kiorly): only when the launch-locked inbound inbox is on
   { key: "radiology.intake", permission: "radiology.register", screens: ["/radiology/intake"], flag: "radiology.inbound_inbox" },
 ];
 

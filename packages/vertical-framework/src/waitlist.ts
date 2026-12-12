@@ -1,7 +1,7 @@
 /**
  * S02 waitlist and cancellation backfill, KVF `waitlist` (KVF 1.4). When a slot is freed, the next suitable waiting patients are offered it; the first
  * acceptance books it, later acceptances are told it has gone, unanswered offers lapse. Pure: the product stores entries and offers and sends the
- * offer through the Kiorex MessagingHub (ADR-101) only when the patient consented to messages (the consent-aware send plan is @kiorex/engines engagement).
+ * offer through the Kiorly MessagingHub (ADR-101) only when the patient consented to messages (the consent-aware send plan is @kiorly/engines engagement).
  * Order: priority (clinical urgency set by staff, never by the patient), then the time the patient joined. Nobody is offered a slot outside their window.
  */
 import { DomainError } from "./errors.ts";

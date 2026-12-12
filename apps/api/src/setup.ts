@@ -10,12 +10,12 @@ import { checkCodeMap } from "./terminology.ts";
 import { createHash, randomUUID } from "node:crypto";
 import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest } from "@kiorly/radiology-domain";
 import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
-import type { OperatingContext, OrganizationType, KiorexConnectivity } from "@kiorly/vertical-framework";
+import type { OperatingContext, OrganizationType, KiorlyConnectivity } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
 import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
-import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type PatientRecord } from "@kiorex/patient-identity";
+import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type PatientRecord } from "@kiorly/patient-identity";
 import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThrow } from "./patient-identity.ts";
 import type { Deps } from "./deps.ts";
 
@@ -33,7 +33,7 @@ export function setupApi(d: Deps) {
   const ident = identityApi(d);
 
   /** Kiorly staff provisioning of a tenant. Entitlements start empty: nothing is on until explicitly granted. */
-  async function provisionOrganization(p: Principal, i: { id: string; name: string; orgCode: string; structure: OrganizationType; kiorex: KiorexConnectivity; hostVerticals?: string[]; country?: string }) {
+  async function provisionOrganization(p: Principal, i: { id: string; name: string; orgCode: string; structure: OrganizationType; kiorex: KiorlyConnectivity; hostVerticals?: string[]; country?: string }) {
     requireRole(p, "KIORLY_ADMIN");
     return db.system(async (c) => {
       await c.query("insert into organizations(id,name,org_code,structure,kiorex,host_verticals,country) values($1,$2,$3,$4,$5,$6,$7)", [i.id, i.name, i.orgCode, i.structure, i.kiorex, i.hostVerticals ?? [], i.country ?? "EG"]);
@@ -226,7 +226,7 @@ export function setupApi(d: Deps) {
   }
 
   /**
-   * contracts 1.39.0: the branch's facility and radiation licence numbers and last valid days, as the centre records them (shown to Kiorex on the partner
+   * contracts 1.39.0: the branch's facility and radiation licence numbers and last valid days, as the centre records them (shown to Kiorly on the partner
    * Facility). Each field is optional; null clears it. Never verified with a regulator here; every change is audited with a reason.
    */
   async function setBranchLicences(p: Principal, branchId: string, i: { licenceNo?: unknown; licenceValidUntil?: unknown; radiationLicenceNo?: unknown; radiationLicenceValidUntil?: unknown; reason?: unknown }) {
@@ -281,7 +281,7 @@ export function setupApi(d: Deps) {
   async function registerPatient(p: Principal, i: RegisterInput) { return registerPatientCore(p, i, {}); }
 
   /**
-   * Same intake, with two INTERNAL options for the Kiorex Passport scan (never reachable from a request body):
+   * Same intake, with two INTERNAL options for the Kiorly Passport scan (never reachable from a request body):
    * `passportRef` is stored on the new patient; `noReuse` refuses the silent reuse (PATIENT_ALREADY_EXISTS) because the staff member chose to CREATE after seeing the candidates.
    */
   async function registerPatientCore(p: Principal, i: RegisterInput, o: { passportRef?: string; noReuse?: boolean }) {

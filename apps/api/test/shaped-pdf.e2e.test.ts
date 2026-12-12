@@ -3,7 +3,7 @@
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { pdfDocument } from "@kiorex/engines";
+import { pdfDocument } from "@kiorly/engines";
 import { buildSite, createWorld, draftFlow, rejectsCode, who } from "./helpers.ts";
 import type { World } from "./helpers.ts";
 

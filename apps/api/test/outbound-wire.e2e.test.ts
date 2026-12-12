@@ -1,11 +1,11 @@
 // E46 outbound, G-P1-03 producer evidence: every domain event a full clinical flow emits is a published contract event (1.19.0 / 1.26.0) with a real emission
-// site in the transactional outbox; only the types the Kiorex receiver accepts are queued, signed (Kiorly webhook HMAC) and delivered; refusals dead-letter at
+// site in the transactional outbox; only the types the Kiorly receiver accepts are queued, signed (Kiorly webhook HMAC) and delivered; refusals dead-letter at
 // once; replay is permissioned, needs a reason and is audited.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { verifyWebhook, validateEvent } from "@kiorex/contracts";
+import { verifyWebhook, validateEvent } from "@kiorly/contracts";
 import { signedWebhookSender, toWireEnvelope } from "@kiorly/vertical-framework";
 import { buildSite, createWorld, fullFlow, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
@@ -29,7 +29,7 @@ before(async () => {
 after(async () => { await w.close(); srv.close(); });
 
 test("every Radiology domain event is a published contract event with an aggregate mapping", () => {
-  for (const name of Object.keys(RADIOLOGY_EVENTS)) { assert.ok(contractPort.dataFields(name), `${name} is in @kiorex/contracts`); assert.ok(RADIOLOGY_AGGREGATES[name], `${name} has an aggregate`); }
+  for (const name of Object.keys(RADIOLOGY_EVENTS)) { assert.ok(contractPort.dataFields(name), `${name} is in @kiorly/contracts`); assert.ok(RADIOLOGY_AGGREGATES[name], `${name} has an aggregate`); }
 });
 
 test("a full flow emits contract-valid events through the outbox; only the release (patient linked to Kiorly) is queued and it is delivered signed, without the local key", async () => {

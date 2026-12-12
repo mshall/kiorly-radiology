@@ -7,7 +7,7 @@
     "EndColumn": 53,
     "Match": "secret = \"REDACTED\"",
     "Secret": "REDACTED",
-    "File": "apps/api/test/kiorex-connect.logic.test.ts",
+    "File": "apps/api/test/kiorly-connect.logic.test.ts",
     "SymlinkFile": "",
     "Commit": "fda0d0d69b0f84bda825b96c8e1de71cd898ed3f",
     "Entropy": 4.6072645,
@@ -17,7 +17,7 @@
     "Message": "fix(connect): Kiorex Connect fails closed in production without INTEGRATION_KEK, and the intake key is now encrypted at rest\n\n- RM_MODE=production with INTEGRATION_KEK unset, shorter than 32 characters or equal to the public development key: Connect answers SECRETS_NOT_CONFIGURED (503) before anything is generated or sent. Development keeps the fallback.\n- Startup refuses a set but weak, or development, INTEGRATION_KEK. An unset key still starts (kx-test today) with Connect closed.\n- The sealed intake key was base64 plus an HMAC tag (integrity only, readable from the database and backups). It is now AES-256-GCM (v2) under the key; existing v1 values can still be read and are never written again.\n- Found in the kx-test deploy review of a2e3cb0.\n\nCo-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>",
     "Tags": [],
     "RuleID": "generic-api-key",
-    "Fingerprint": "fda0d0d69b0f84bda825b96c8e1de71cd898ed3f:apps/api/test/kiorex-connect.logic.test.ts:generic-api-key:51"
+    "Fingerprint": "fda0d0d69b0f84bda825b96c8e1de71cd898ed3f:apps/api/test/kiorly-connect.logic.test.ts:generic-api-key:51"
   },
   {
     "Description": "Detected a Generic API Key, potentially exposing access to various services and sensitive operations.",

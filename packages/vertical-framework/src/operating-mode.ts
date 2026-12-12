@@ -6,16 +6,16 @@ import { enabledFlagKey, marketplaceFlagKey } from "./manifest.ts";
 /**
  * The two independent operating dimensions (spec 3.3):
  *   A: structure  = INDEPENDENT_ORGANIZATION | INTEGRATED_DEPARTMENT
- *   B: connectivity = CONNECTED | DISCONNECTED (to Kiorex)
+ *   B: connectivity = CONNECTED | DISCONNECTED (to Kiorly)
  * All four combinations go through THIS resolver; there is no per-mode code path in the domain engines.
  */
-export type KiorexConnectivity = "CONNECTED" | "DISCONNECTED";
+export type KiorlyConnectivity = "CONNECTED" | "DISCONNECTED";
 
 export interface MarketplaceSwitches { organization: boolean; branch: boolean; department: boolean; service: boolean }
 
 export interface OperatingContext {
   structure: OrganizationType;
-  kiorex: KiorexConnectivity;
+  kiorex: KiorlyConnectivity;
   country: string;
   /** Entitlements granted by the subscription kernel. */
   grantedEntitlements: string[];
@@ -38,7 +38,7 @@ export interface ResolvedMode {
   billing: "OWN" | "HOST_CONSOLIDATABLE";
   staffAdministration: "OWN" | "HOST_SHARED";
   marketplaceActive: boolean;
-  /** Always false: no Kiorly workflow has a hard Kiorex dependency. Asserted by tests across the four combinations. */
+  /** Always false: no Kiorly workflow has a hard Kiorly dependency. Asserted by tests across the four combinations. */
   hardKiorexDependency: false;
 }
 

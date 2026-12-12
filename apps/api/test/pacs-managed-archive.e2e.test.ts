@@ -1,7 +1,7 @@
 // ADR-105 real image storage, end to end against REAL containers (scripts/orthanc-test-env.sh up | managed): an Orthanc archive with the DICOMweb plugin
 // storing every object in S3-compatible object storage with client-side encryption, and a second Orthanc acting as the modality that sends a real DICOM C-STORE.
 // Synthetic DICOM only. The suite skips when the containers are down unless KX_REQUIRE_ORTHANC=1 (then it fails), like the other real-archive suites.
-//   store (C-STORE / manual upload) -> background index (QIDO-RS) -> report -> release -> patient and Kiorex read-through, plus the failure paths:
+//   store (C-STORE / manual upload) -> background index (QIDO-RS) -> report -> release -> patient and Kiorly read-through, plus the failure paths:
 //   archive down, duplicate study, wrong patient, expired viewer token, and a deployment's managed archive refused to every other organisation.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -18,7 +18,7 @@ const PHI = { name: "KXSENTINEL^MANAGED^PATIENT" };
 const env = { KX_SECRET_ORTHANC_USER: "kx", KX_SECRET_ORTHANC_PASS: PW };
 const FLAGS = ["radiology.enabled", "radiology.marketplace", "radiology.pacs.dicomweb", "radiology.partner_api"];
 
-// a stand-in Passport for the Kiorex read-through (real RS256 tokens, JWKS served in process)
+// a stand-in Passport for the Kiorly read-through (real RS256 tokens, JWKS served in process)
 const ISS = "https://passport.test", CLIENT = "kiorex-platform-service";
 const kp = generateKeyPairSync("rsa", { modulusLength: 2048 }); const jwk = { ...kp.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" };
 const fakeFetch = (async (url: string) => { if (url !== `${ISS}/jwks`) throw new Error("down"); return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 }); }) as unknown as typeof fetch;
@@ -95,7 +95,7 @@ t("modality C-STORE -> background index -> report -> release -> patient and Kior
     w.clock.t += 6 * 60_000; await rejectsCode(w.app.proxyDicomweb(token, "GET", `/studies/${studyUid}/metadata`, new URLSearchParams()), "UNAUTHENTICATED");
     const pixels = await w.app.proxyDicomweb(second, "GET", `/studies/${studyUid}/series/${ct.seriesInstanceUid}/instances/${ct.sopInstanceUid}/frames/1`, new URLSearchParams()).catch((e) => e);
     assert.equal((pixels as any).code, "UNAUTHENTICATED", "the second token is past its 5 minutes too");
-    // report, release, read-through: the patient sees the released report; Kiorex reads it through and never gets images
+    // report, release, read-through: the patient sees the released report; Kiorly reads it through and never gets images
     const rep = await w.app.assignReport(f.rad, f.examId, f.rad.userId);
     await w.app.saveReportDraft(f.rad, rep.reportId, { language: "en", technique: "CT", findings: "no acute abnormality (synthetic)", impression: "normal (synthetic)" });
     await w.app.signReport(f.rad, rep.reportId); await w.app.releaseReport(f.rad, rep.reportId);

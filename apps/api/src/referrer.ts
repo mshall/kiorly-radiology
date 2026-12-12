@@ -86,7 +86,7 @@ export function referrerApi(d: Deps, x: { releasedReportDocument: Doc }) {
     if (!referral.releasedResults.some((r) => r.resultRef === reportId)) throw new DomainError("NOT_FOUND", "report");
     return { document: await x.releasedReportDocument(orgId, reportId, `referrer-link:${linkId}`) };
   }
-  // ---------------------------------------------------------------- referrer accounts through Kiorex Passport
+  // ---------------------------------------------------------------- referrer accounts through Kiorly Passport
   type SignIn = { code?: unknown; codeVerifier?: unknown; redirectUri?: unknown; nonce?: unknown };
   async function passportIdentity(i: SignIn) {
     if (!d.referrerPassport) throw new DomainError("NOT_CONFIGURED", "referrer sign-in through Kiorly Passport is not configured");

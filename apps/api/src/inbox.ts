@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { eventInbox, inboxRunner } from "@kiorex/engines";
+import { eventInbox, inboxRunner } from "@kiorly/engines";
 import { DomainError, acceptAnnouncedReferral, safeEq } from "@kiorly/radiology-domain";
 import { DomainError as VfError, PermanentError, SqlInboxStore, inboxApi as kvfInboxApi, parseInboundEnvelope } from "@kiorly/vertical-framework";
 import type { InboundEnvelope } from "@kiorly/vertical-framework";
@@ -16,7 +16,7 @@ import type { Deps } from "./deps.ts";
  * E46 Event and Messaging, inbound side. Idempotent consumer: a delivery is recorded by (organisation, source, eventId) in the same transaction as the handler's effect,
  * so a redelivery never applies twice and a crash never leaves an effect without its record. A failing handler is retried with full-jitter backoff and then dead-lettered;
  * only an audited, permissioned replay revives a dead event. A malformed event is a permanent failure (dead at once: retrying cannot fix it).
- * The state machine (dedupe, backoff, retry, dead letter, replay) is the shared engine @kiorex/engines inboxRunner; this file holds only the Postgres store adapter, the permission and flag gates, and the referral handlers.
+ * The state machine (dedupe, backoff, retry, dead letter, replay) is the shared engine @kiorly/engines inboxRunner; this file holds only the Postgres store adapter, the permission and flag gates, and the referral handlers.
  * Off until the organisation enables the launch-locked flag `radiology.inbound_inbox` with gate evidence.
  */
 export const FLAG_INBOX = "radiology.inbound_inbox";
@@ -84,7 +84,7 @@ export const HANDLERS: Record<string, Handler> = {
     const d = e.data; const patientId = s(d.patientId, "patientId", 128); s(d.consentId, "consentId", 128); const purpose = s(d.purposeCode, "purposeCode", 64);
     await audit(c, orgId, `inbox:${source}`, "CONSENT_GRANTED_NOTED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose });
   },
-  /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals) and the patient's Kiorex reference (shares). */
+  /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals) and the patient's Kiorly reference (shares). */
   async PatientConsentRevoked(c, orgId, source, e, now) {
     const d = e.data; const patientId = s(d.patientId, "patientId", 128); const purpose = s(d.purposeCode, "purposeCode", 64); s(d.consentId, "consentId", 128);
     if (NON_CLINICAL_PURPOSES.includes(purpose.toUpperCase())) return;

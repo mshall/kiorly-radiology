@@ -4,7 +4,7 @@
 import test, { before } from "node:test";
 import assert from "node:assert/strict";
 import net from "node:net";
-import { providers } from "@kiorex/engines";
+import { providers } from "@kiorly/engines";
 import { tcpStreamTransport } from "../src/index.ts";
 
 const HOST = "127.0.0.1", PORT = Number(process.env.KX_CLAMAV_PORT ?? 13310);

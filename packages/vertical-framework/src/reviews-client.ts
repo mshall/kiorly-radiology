@@ -1,18 +1,18 @@
 /**
- * KVF 1.11: provider replies to Kiorex patient reviews, from the product (kiorex-platform 3c397cce, tag "partner" of the Kiorex API: GET
+ * KVF 1.11: provider replies to Kiorly patient reviews, from the product (kiorex-platform 3c397cce, tag "partner" of the Kiorly API: GET
  * /api/v1/vertical/reviews and PUT /api/v1/vertical/reviews/{id}/reply). Signed with the marketplace HMAC by the product's signer (KVF imports no
- * contracts code), with X-Kiorly-Org-Ref = the organisation the staff member acts for. One reply per review, editable (last write wins); Kiorex strips
+ * contracts code), with X-Kiorly-Org-Ref = the organisation the staff member acts for. One reply per review, editable (last write wins); Kiorly strips
  * personal data, refuses offensive wording (REPLY_NEEDS_REPHRASE) and audits every create and edit. Nothing about the patient is kept by the product:
- * the list is fetched for display only. Errors keep Kiorex's codes; messages never carry the review or reply text.
+ * the list is fetched for display only. Errors keep Kiorly's codes; messages never carry the review or reply text.
  */
 import { DomainError } from "./errors.ts";
 
 export interface KiorexReview { id: string; providerType: string; providerRef: string; overall: number; dimensions: Record<string, number>; tags: string[]; comment: string | null; commentPending: boolean; author: string | null; createdAt: string; reply: { text: string; at: string } | null }
 export interface ReviewPage { page: number; total: number; items: KiorexReview[] }
 export interface ReviewsClientConfig {
-  /** Kiorex API origin, e.g. https://api.test.kiorex.com (no trailing slash). */
+  /** Kiorly API origin, e.g. https://api.test.kiorly.com (no trailing slash). */
   baseUrl: string;
-  /** Signs one request (the product passes @kiorex/contracts signKiorlyRequest with its client key and webhook secret); returns the headers. */
+  /** Signs one request (the product passes @kiorly/contracts signKiorlyRequest with its client key and webhook secret); returns the headers. */
   sign(i: { method: string; path: string; body?: string }): Record<string, string>;
   fetch?: typeof fetch;
   timeoutMs?: number;
@@ -21,7 +21,7 @@ const CODES: Record<number, string> = { 401: "KIOREX_UNAUTHENTICATED", 403: "FOR
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export function reviewsClient(cfg: ReviewsClientConfig | null) {
-  const need = () => { if (!cfg?.baseUrl) throw new DomainError("NOT_CONFIGURED", "replies to Kiorly reviews are not configured (KIOREX_API_URL)"); return cfg; };
+  const need = () => { if (!cfg?.baseUrl) throw new DomainError("NOT_CONFIGURED", "replies to Kiorly reviews are not configured (KIORLY_API_URL)"); return cfg; };
   async function call<T>(method: "GET" | "PUT", pathAndQuery: string, orgRef: string, body?: unknown): Promise<T> {
     const c = need(); const raw = body === undefined ? undefined : JSON.stringify(body);
     const path = pathAndQuery.split("?")[0]!;

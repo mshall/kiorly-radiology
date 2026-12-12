@@ -1,5 +1,5 @@
 /**
- * Kiorly Radiology — Connect to Kiorex (ADR-040 Mode B). Pure step model.
+ * Kiorly Radiology — Connect to Kiorly (ADR-040 Mode B). Pure step model.
  * Shared kinds with Clinic/Pharmacy/Lab/Dental; no second onboarding engine.
  */
 export type ConnectStatus = "STANDALONE" | "CONSENTED" | "REQUESTED" | "CHANGES_REQUESTED" | "REJECTED" | "APPROVED" | "PAUSED";
@@ -15,7 +15,7 @@ export interface RadiologyConnectFacts {
   branchesMissingRadiationLicence: number;
   termsAccepted: boolean;
   payoutLabel: boolean;
-  liveOnKiorex: boolean;
+  liveOnKiorly: boolean;
 }
 
 export function computeRadiologySteps(f: RadiologyConnectFacts): ConnectStep[] {
@@ -34,7 +34,7 @@ export function computeRadiologySteps(f: RadiologyConnectFacts): ConnectStep[] {
   const prereq = s.filter((x) => !x.optional).every((x) => x.status === "done");
   const requested: StepStatus = f.status === "APPROVED" ? "done" : ["REQUESTED", "PAUSED"].includes(f.status) ? "waiting_kiorex" : prereq ? "action_needed" : "blocked";
   s.push({ key: "request", status: f.status === "CHANGES_REQUESTED" || f.status === "REJECTED" ? (prereq ? "action_needed" : "blocked") : requested, detail: { connectStatus: f.status } });
-  s.push({ key: "live", status: f.status === "APPROVED" && f.liveOnKiorex ? "done" : "blocked", detail: {} });
+  s.push({ key: "live", status: f.status === "APPROVED" && f.liveOnKiorly ? "done" : "blocked", detail: {} });
   return s;
 }
 

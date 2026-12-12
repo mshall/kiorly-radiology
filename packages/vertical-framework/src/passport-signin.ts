@@ -3,7 +3,7 @@ import type { JsonWebKey } from "node:crypto";
 import { DomainError } from "./errors.ts";
 
 /**
- * Staff sign-in through Kiorex Passport for the Kiorly staff web apps (Radiology, Dental; 4 Dec 2026). The same pattern as Kiorly Lab and Pharmacy:
+ * Staff sign-in through Kiorly Passport for the Kiorly staff web apps (Radiology, Dental; 4 Dec 2026). The same pattern as Kiorly Lab and Pharmacy:
  * the browser runs the OIDC authorization-code flow with PKCE against Passport (public client, e.g. `kiorly-dental-web`), and the product API exchanges the
  * code server-side, verifies the ID token (RS256, Passport JWKS, issuer, audience = the web client, expiry, nonce) and then decides who the person is IN THE
  * PRODUCT: an active staff link for that Passport subject, or (first sign-in) an invitation for the same verified phone number. Passport proves identity;

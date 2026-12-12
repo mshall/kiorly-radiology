@@ -1,4 +1,4 @@
-/* Kiorex Passport sign-in for the Kiorly staff web apps (Radiology, Dental): OIDC authorization code with PKCE (S256), run in the browser.
+/* Kiorly Passport sign-in for the Kiorly staff web apps (Radiology, Dental): OIDC authorization code with PKCE (S256), run in the browser.
    The code is exchanged and the ID token verified by the product API, never here. Shared file: keep the copies in both apps identical. */
 (function () {
   var KEY = "kiorly_pkce";

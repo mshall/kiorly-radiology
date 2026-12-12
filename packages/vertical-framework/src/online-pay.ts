@@ -2,8 +2,8 @@
  * Kiorly Pay online payments for a vertical (WS5, mandate sections 18, 32, 33): the product side of the WS2 product payment API.
  *
  * The product never moves money and never trusts a redirect: an intent is created through the signed product API (the app injects the
- * @kiorex/pay-contract client), and its state changes ONLY when the platform's signed product callback arrives (contract events
- * PaymentIntentStatusChanged and PaymentRefundStatusChanged, @kiorex/contracts 1.46+, signWebhook with the product's callback secret).
+ * @kiorly/pay-contract client), and its state changes ONLY when the platform's signed product callback arrives (contract events
+ * PaymentIntentStatusChanged and PaymentRefundStatusChanged, @kiorly/contracts 1.46+, signWebhook with the product's callback secret).
  *
  * Correctness rules enforced here, each covered by the apps' tests:
  *  - every callback is authenticated (any of the configured secrets, so a rotation does not drop events) and applied at most once (event id);
@@ -23,7 +23,7 @@ export type IntentStatus = "REQUIRES_METHOD" | "REQUIRES_ACTION" | "PROCESSING" 
 const INTENT_STATUSES: readonly string[] = ["REQUIRES_METHOD", "REQUIRES_ACTION", "PROCESSING", "AUTHORIZED", "SUCCEEDED", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELED", "FAILED", "UNKNOWN"];
 export const FINAL_INTENT: readonly IntentStatus[] = ["SUCCEEDED", "PARTIALLY_REFUNDED", "REFUNDED", "CANCELED", "FAILED"];
 
-/** The subset of the @kiorex/pay-contract product client a vertical uses (structural, so this layer does not import it). */
+/** The subset of the @kiorly/pay-contract product client a vertical uses (structural, so this layer does not import it). */
 export interface PayClientPort {
   createIntent(x: { merchantRef: { orgId: string; merchantId?: string }; subject: { type: string; id: string }; amount: { amountMinor: number; currency: string }; captureMode?: "AUTO" | "MANUAL"; method?: string; country?: string; channel?: "web" | "ios" | "android" | "pos"; returnUrl?: string; metadata?: Record<string, string> }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; nextAction?: ({ type: string; url?: string } & Record<string, unknown>) | null }>;
   /** Pay link (kiorex-platform c4f93d02, pay-contract 1.3.0 body: merchantRef, subject, amount, method, expiresInSec only): the link's intent is created up front (REQUIRES_METHOD); the server returns its id as `intentId` (read with linkIntentId), so every callback names an intent the product recorded. */
@@ -32,7 +32,7 @@ export interface PayClientPort {
   cancelIntent(id: string, x: { orgId: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string }>;
   createRefund(intentId: string, x: { orgId: string; amountMinor?: number; reason: string }, c?: { idempotencyKey?: string }): Promise<{ id: string; status: string; amountMinor: number }>;
 }
-/** Verifies a callback signature (the app passes @kiorex/contracts verifyWebhook). */
+/** Verifies a callback signature (the app passes @kiorly/contracts verifyWebhook). */
 export type CallbackVerifier = (i: { secret: string; body: string; timestamp: string; signature: string }) => { ok: boolean };
 
 export interface OnlinePaymentRow { org_id: string; intent_id: string; subject_type: string; subject_id: string; purpose: string; model: OperatingModel; merchant_id: string; amount_minor: string | number; currency: string; status: string; captured_minor: string | number; refunded_minor: string | number; last_sequence: number }

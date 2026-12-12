@@ -70,7 +70,7 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   assert.equal((await deliver(revoked("pt-ext-9", "CARE_COORDINATION"))).outcome, "APPLIED"); assert.equal((await intake("cr-4")).status, "CONSENT_REVOKED");
   await rejectsCode(accept("cr-4", "ct-cr-4-1"), "REFERRAL_WITHDRAWN");
   await deliver(issued("cr-4", 1, "pt-ext-9")); assert.equal((await intake("cr-4")).status, "CONSENT_REVOKED", "a redelivered issue never revives a revoked consent");
-  // a share of a released report for a patient linked to that Kiorex reference is revoked
+  // a share of a released report for a patient linked to that Kiorly reference is revoked
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   await w.db.system(async (c) => {
     await c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,state,state_version) values('bk-cr4',$1,$2,$3,$4,'CT',$5,'COMPLETED',0)", [S.orgId, S.branchId, S.deptId, S.ctService, S.patientKey]);

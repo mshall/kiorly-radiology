@@ -1,21 +1,22 @@
 /**
- * Mode B: standalone Radiology asks to join the Kiorex marketplace (ADR-040).
- * Intake signing is `@kiorex/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
+ * Mode B: standalone Radiology asks to join the Kiorly marketplace (ADR-040).
+ * Intake signing is `@kiorly/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
  * State lives in config_versions key `kiorex_connect` (versioned, audited).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
-import { INTAKE_PATH, enrolmentIdOf, newIntakeNonce, signIntakeRequest } from "@kiorex/contracts";
-import { providerOnboarding } from "@kiorex/engines";
+import { INTAKE_PATH, enrolmentIdOf, newIntakeNonce, signIntakeRequest } from "@kiorly/contracts";
+import { providerOnboarding } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { Principal } from "./auth.ts";
 import { requirePermission } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
-import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorex-connect.logic.ts";
+import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorly-connect.logic.ts";
+import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
  * Provider policy advice from the shared engines helper (engines 0.14.0 providerOnboarding.adviceFor, OB-06): no local copy of the policy mapping. The
- * applicant's own statements are the organisation type and operating mode; `verification` holds only what Kiorex records (FIXTURE here: advice is display
+ * applicant's own statements are the organisation type and operating mode; `verification` holds only what Kiorly records (FIXTURE here: advice is display
  * only and never activates anything). An unknown market fails closed in the engine; the screen then shows no advice instead of a wrong one.
  */
 function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus; termsAccepted: boolean }): providerOnboarding.ProviderPolicyAdvice | null {
@@ -81,7 +82,7 @@ export const unseal = (enc: string): string | undefined => {
   return tag === p[3] ? s : undefined;
 };
 const isEnrolment = (code: unknown): code is string => typeof code === "string" && !!enrolmentIdOf(code);
-const marketplaceHost = () => (process.env.KIOREX_BASE_URL ?? process.env.KIOREX_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+const marketplaceHost = () => (withKiorlyEnv(process.env).KIORLY_BASE_URL ?? withKiorlyEnv(process.env).KIORLY_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
 const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhost:${process.env.PORT ?? "3300"}`).replace(/\/+$/, "");
 const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorex-connect-status:${orgId}`).digest("base64url");
 const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
@@ -118,7 +119,7 @@ export function marketplaceConnectApi(d: Deps) {
       branchesMissingRadiationLicence: rows.branches.filter((b) => !String(b.radiation_licence_no ?? "").trim()).length,
       termsAccepted: !!doc.terms,
       payoutLabel: !!doc.payoutLabel,
-      liveOnKiorex: status === "APPROVED",
+      liveOnKiorly: status === "APPROVED",
     };
   }
 
@@ -163,7 +164,7 @@ export function marketplaceConnectApi(d: Deps) {
     return get(p);
   }
 
-  /** Submit signed connection request to Kiorex (enrolment code first time; intake key thereafter). */
+  /** Submit signed connection request to Kiorly (enrolment code first time; intake key thereafter). */
   async function request(p: Principal, o: { enrolmentCode?: string; contactEmail?: string } = {}) {
     requirePermission(p, "radiology.admin");
     kek(); // fail closed before anything is generated or sent
@@ -227,5 +228,5 @@ export function marketplaceConnectApi(d: Deps) {
     return { ...(await get(p)), credentials: { clientKey, clientSecret, webhookSecret, shownOnce: true } };
   }
 
-  return { kiorexConnectGet: get, kiorexConnectAcceptTerms: acceptTerms, kiorexConnectSetPayout: setPayout, kiorexConnectRequest: request };
+  return { kiorlyConnectGet: get, kiorlyConnectAcceptTerms: acceptTerms, kiorlyConnectSetPayout: setPayout, kiorlyConnectRequest: request };
 }

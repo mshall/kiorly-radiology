@@ -20,7 +20,7 @@ export interface Principal {
 }
 const b64 = (b: Buffer | string) => Buffer.from(b).toString("base64url");
 
-/** Short-lived dev token (HS256-like). Production uses Kiorex Passport OIDC tokens behind the same `Principal` shape (FD pending: Passport client). */
+/** Short-lived dev token (HS256-like). Production uses Kiorly Passport OIDC tokens behind the same `Principal` shape (FD pending: Passport client). */
 export class TokenService {
   private readonly secret: string;
   constructor(secret: string | undefined) {

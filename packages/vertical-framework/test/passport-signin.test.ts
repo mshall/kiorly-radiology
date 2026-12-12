@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as signRaw, randomBytes } from "node:crypto";
 import { choiceTicket, normalizePhone, orgsForProduct, passportSignIn, pickStaffLink, pkceChallenge, type StaffLinkRow } from "../src/passport-signin.ts";
 
-// Staff sign-in through Kiorex Passport (4 Dec 2026): a fake Passport (discovery, JWKS, token endpoint) with a real RSA key; every rejection is tested.
+// Staff sign-in through Kiorly Passport (4 Dec 2026): a fake Passport (discovery, JWKS, token endpoint) with a real RSA key; every rejection is tested.
 const ISS = "https://passport.example.test", CLIENT = "kiorly-dental-web";
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" };

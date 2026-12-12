@@ -1,5 +1,5 @@
 /**
- * E46 inbound side, one Postgres storage adapter for the shared inbox runner (@kiorex/engines inboxRunner.InboxStore) used by every vertical API in this
+ * E46 inbound side, one Postgres storage adapter for the shared inbox runner (@kiorly/engines inboxRunner.InboxStore) used by every vertical API in this
  * repository. Structural types only (no dependency): any database wrapper with tenant(org, fn) and system(fn) over a client with query() fits.
  * Table contract (each product's migration): inbound_events(org_id, source, event_id, event_type, state PROCESSED|FAILED|DEAD|IGNORED, attempts,
  * next_attempt_at, last_error, payload jsonb, received_at, processed_at, unique(org_id, source, event_id)). The consumer is the source system.

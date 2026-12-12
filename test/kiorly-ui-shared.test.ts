@@ -30,7 +30,7 @@ test("the dark theme is the Kiorly navy (Unified Brand Identity V1.0), light ind
 });
 
 test("brand fonts are served locally with their licence", () => {
-  // Kiorly type (_brand, founder 28 Nov 2026): Jost + IBM Plex Sans Arabic; Plus Jakarta Sans is the Kiorex face and is not shipped here
+  // Kiorly type (_brand, founder 28 Nov 2026): Jost + IBM Plex Sans Arabic; Plus Jakarta Sans is the Kiorly face and is not shipped here
   for (const u of [rad]) for (const f of ["ibm-plex-sans-arabic-400", "ibm-plex-sans-arabic-600"]) assert.ok(existsSync(u(`fonts/${f}.woff2`)), f);
   for (const u of [rad]) for (const f of ["Jost_400Regular", "Jost_500Medium", "Jost_600SemiBold"]) assert.ok(existsSync(u(`brand/fonts/${f}.ttf`)), f);
   for (const u of [rad]) { assert.ok(existsSync(u("fonts/OFL.txt"))); assert.ok(existsSync(u("brand/fonts/OFL.txt"))); }

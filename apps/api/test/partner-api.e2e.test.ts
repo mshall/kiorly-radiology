@@ -1,4 +1,4 @@
-// G-XP-01 (decisions 2a-A, 2b-A): the Radiology partner API Kiorex calls, contract @kiorex/contracts 1.35.0. Real RS256 tokens signed by a test key and verified
+// G-XP-01 (decisions 2a-A, 2b-A): the Radiology partner API Kiorly calls, contract @kiorly/contracts 1.35.0. Real RS256 tokens signed by a test key and verified
 // against a JWKS served by a stand-in Passport; everything over HTTP. Fails closed without configuration; launch-locked flag radiology.partner_api; ids only.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -150,7 +150,7 @@ test("1.36.0 read-through: released reports of the linked patient only, no name 
 test("1.39.0 licence evidence: absent until recorded; an admin records it with a reason (audited, validated); the facility then carries it and matches the contract", async () => {
   await flags(true);
   const { readFileSync } = await import("node:fs"); const { createRequire } = await import("node:module");
-  const doc = JSON.parse(readFileSync(createRequire(import.meta.url).resolve("@kiorex/contracts/openapi/kiorly-radiology-partner.v1.openapi.json"), "utf8"));
+  const doc = JSON.parse(readFileSync(createRequire(import.meta.url).resolve("@kiorly/contracts/openapi/kiorly-radiology-partner.v1.openapi.json"), "utf8"));
   const facilityProps = Object.keys(doc.components.schemas.Facility.properties);
   const list = async () => (await call(base, "GET", "/partner/v1/facilities", token())).body as Record<string, unknown>[];
   const f0 = (await list())[0]!; for (const k of ["licenceNo", "licenceValidUntil", "radiationLicenceNo", "radiationLicenceValidUntil"]) assert.ok(!(k in f0), `${k} absent when not recorded`);

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { inventoryCore } from "@kiorex/engines";
+import { inventoryCore } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
@@ -10,7 +10,7 @@ import { requireFeature } from "./pacs-integration.ts";
 import { getConfig } from "./setup.ts";
 
 /**
- * S10 consumables (Radiology side: contrast media, syringes, needles, film) on @kiorex/engines `inventoryCore`. The rules are the engine's: lot and expiry
+ * S10 consumables (Radiology side: contrast media, syringes, needles, film) on @kiorly/engines `inventoryCore`. The rules are the engine's: lot and expiry
  * required when an item tracks them, FEFO picking, expired and quarantined lots never consumed (a safety control), kits per procedure all-or-nothing,
  * adjustments with a reason, expiry write-off, near-expiry list, min/max reorder suggestions, usage per procedure. This file stores items, lots and the
  * append-only movement ledger and replays them into the engine for each operation (the ledger is the only truth for stock on hand; no running balance).

@@ -1,10 +1,10 @@
-// E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorex reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK). Signed pages only, the whole
+// E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorly reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK). Signed pages only, the whole
 // snapshot in one transaction (a bad page keeps the previous version), "being licensed" while the platform publishes nothing, searchable as LOINC.
 // Synthetic TEST_FIXTURE rows only (no licensed content in this repository).
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
-import { signReferenceFeedPage } from "@kiorex/contracts";
-import type { ReferenceFeedItem, ReferenceFeedPage } from "@kiorex/contracts";
+import { signReferenceFeedPage } from "@kiorly/contracts";
+import type { ReferenceFeedItem, ReferenceFeedPage } from "@kiorly/contracts";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 

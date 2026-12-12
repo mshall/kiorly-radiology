@@ -5,7 +5,7 @@ import type { Principal, TokenService } from "./auth.ts";
 import { DEV_ROLES } from "./mobile.ts";
 
 /**
- * Kiorly Radiology staff sign-in through Kiorex Passport: since KVF 1.4 (S24 merge) the flow is the shared KVF `staffAccess`, the same one Kiorly Dental uses.
+ * Kiorly Radiology staff sign-in through Kiorly Passport: since KVF 1.4 (S24 merge) the flow is the shared KVF `staffAccess`, the same one Kiorly Dental uses.
  * Passport proves who the person is (web client kiorly-radiology-web, or the shared staff-app client with its nonce); the centre decides access through
  * staff_links (invite by phone and role, first sign-in binds the Passport subject, revoke ends it). Configuration: RM_PASSPORT_ISSUER (shared with the
  * partner API trust), optional RM_PASSPORT_WEB_CLIENT_ID, RM_PASSPORT_JWKS_URL and RM_PASSPORT_MOBILE_CLIENT_ID (default "kiorly", "none" turns it off).

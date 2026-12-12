@@ -1,4 +1,4 @@
-// E48 Audit and Compliance on the shared engine (@kiorex/engines auditChain): seal, verify, tamper detection, refusal to seal a broken chain, scheduled tick, permission, isolation.
+// E48 Audit and Compliance on the shared engine (@kiorly/engines auditChain): seal, verify, tamper detection, refusal to seal a broken chain, scheduled tick, permission, isolation.
 import test, { before, after } from "node:test";
 import assert from "node:assert/strict";
 import { buildSite, createWorld, rejectsCode, who, fullFlow } from "./helpers.ts";

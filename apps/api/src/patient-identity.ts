@@ -3,7 +3,7 @@ import {
   DEFAULT_ONBOARDING_POLICIES, assessCompleteness, decodeEgyptianNationalId, getCountryAdapter, hasArabicLetters, hasSufficientInfo, maskName, matchRecords,
   normalizeArabicName, normalizePhone, rankCandidates, tokenizeName, transliterationKeys,
   type MatchOutcome, type MatchReason, type PatientRecord, type RequirementField,
-} from "@kiorex/patient-identity";
+} from "@kiorly/patient-identity";
 import { DomainError } from "@kiorly/radiology-domain";
 import { audit } from "./db.ts";
 import type { Tx } from "./db.ts";
@@ -12,7 +12,7 @@ import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
 
 /**
- * Patient identity for the radiology-local registry (@kiorex/patient-identity 0.1.0). Radiology keeps `patient_key`, `dob` and `phone_hash`;
+ * Patient identity for the radiology-local registry (@kiorly/patient-identity 0.1.0). Radiology keeps `patient_key`, `dob` and `phone_hash`;
  * this file decides whether an inbound person may be attached to an EXISTING patient. Rule (never weaker):
  *   1. externalPatientKey equality (and the same date of birth)                          -> reuse
  *   2. national-id blind index equality with no date-of-birth / sex conflict             -> reuse

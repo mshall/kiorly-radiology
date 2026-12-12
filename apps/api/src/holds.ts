@@ -12,11 +12,11 @@ import { getConfig } from "./setup.ts";
 import { contractPort, verticalRoutedWhen, FLAG_VERTICAL_EVENTS } from "./wire.ts";
 
 /**
- * S01 online self-booking (Radiology side), on the shared KVF `scheduling` core: a short hold on a slot while the patient (Kiorex app, web widget) or the
+ * S01 online self-booking (Radiology side), on the shared KVF `scheduling` core: a short hold on a slot while the patient (Kiorly app, web widget) or the
  * front desk finishes booking. The hold occupies the machine through an equipment_slots row ('hold:<id>'), so the database exclusion constraint keeps
  * holds and bookings from overlapping; confirming turns the hold's slot into the booking's slot in the same transaction; an expired hold stops blocking at
  * the next sweep (every placement and booking sweeps the machine first). A deposit is recorded from the centre's policy, never charged here.
- * Events VerticalBookingHeld / VerticalBookingHoldResolved (contracts 1.56.0) stay in the local outbox (no Kiorex receiver accepts them yet).
+ * Events VerticalBookingHeld / VerticalBookingHoldResolved (contracts 1.56.0) stay in the local outbox (no Kiorly receiver accepts them yet).
  */
 export const FLAG_ONLINE_BOOKING = "radiology.online_booking";
 const slotKey = (holdId: string) => `hold:${holdId}`;
