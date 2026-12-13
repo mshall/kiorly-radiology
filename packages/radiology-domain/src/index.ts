@@ -6,6 +6,7 @@ export * from "./modalities.ts";
 export * from "./screening.ts";
 export * from "./scheduling.ts";
 export * from "./reporting.ts";
+export * from "./report-share.ts";
 export * from "./guards.ts";
 export * from "./events.ts";
 export * from "./pacs.ts";
