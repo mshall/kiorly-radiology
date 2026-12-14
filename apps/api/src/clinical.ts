@@ -11,9 +11,9 @@ import { checkStructured, followupFor, contrastSafety,
   evaluateScreening, recordScreeningDecision, selfBookingAllowed, nextAccession, ingestInstance, reconcileStudy, integrity,
   createReport, saveDraft, submitForReview, confirmAiReviewed, signReport, releaseReport, verifySeal, startRevision, applySignedRevision,
   raiseCriticalFinding, acknowledgeCritical, escalationDue, newTracked,
-  REQUIRED_QUESTIONS, checkKeyImages } from "@kiorly/radiology-domain";
+  REQUIRED_QUESTIONS, checkKeyImages, checkRoomSlot } from "@kiorly/radiology-domain";
 import { postLedger } from "@kiorly/vertical-framework";
-import type { FollowupRule, ContrastFacts, ContrastPolicy, ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
+import type { FollowupRule, ContrastFacts, ContrastPolicy, RoomBooking, ReferralDocument, ReferralRecord, ReportVersion, ReportContent, CriticalFinding, Channel, ScreeningRule, Equipment, Answer, Signer, ModalityId } from "@kiorly/radiology-domain";
 import { audit, transitionRow } from "./db.ts";
 import type { Tx } from "./db.ts";
 import { emit } from "./outbox.ts";
@@ -131,18 +131,27 @@ export function clinicalApi(d: Deps) {
 
   // ================= Bookings and equipment slots =================
   async function loadService(c: Tx, serviceId: string) { return nf((await c.query("select s.*, d.branch_id from services s join departments d on d.id=s.department_id where s.id=$1", [serviceId])).rows[0], "service"); }
-  async function loadEquipment(c: Tx, id: string): Promise<Equipment> {
+  type RoomedEquipment = Equipment & { roomId: string | null };
+  async function loadEquipment(c: Tx, id: string): Promise<RoomedEquipment> {
     const e = nf((await c.query("select * from equipment where id=$1", [id])).rows[0], "equipment");
-    return { id: e.id, branchId: e.branch_id, modalities: e.modalities, status: e.status, maintenanceWindows: e.maintenance, requiredQualification: e.required_qualification, turnaroundMinutes: e.turnaround_minutes };
+    return { roomId: e.room_id ?? null, id: e.id, branchId: e.branch_id, modalities: e.modalities, status: e.status, maintenanceWindows: e.maintenance, requiredQualification: e.required_qualification, turnaroundMinutes: e.turnaround_minutes };
   }
-  async function reserveSlot(c: Tx, orgId: string, eq: Equipment, bookingId: string, start: string, end: string) {
+  async function reserveSlot(c: Tx, orgId: string, eq: RoomedEquipment, bookingId: string, start: string, end: string) {
     // Serialise reservations of one machine. Without this, two overlapping requests each insert a tentative row, each waits for the other inside the exclusion
     // constraint check, and PostgreSQL aborts one with a deadlock (a 500 for the user). With it the loser simply finds the winner's row and is told the slot is taken.
     await c.query("select pg_advisory_xact_lock(hashtext($1))", [`equip:${orgId}:${eq.id}`]);
     await sweepHolds(c, orgId, d.now(), eq.id); // S01: a run-out hold stops blocking the machine before anyone books it
     const half = (eq.turnaroundMinutes * 60000) / 2;
     const lo = new Date(Date.parse(start) - half).toISOString(), hi = new Date(Date.parse(end) + half).toISOString();
-    await c.query("insert into equipment_slots(id,org_id,equipment_id,booking_id,during) values($1,$2,$3,$4,tstzrange($5,$6,'[)'))", [randomUUID(), orgId, eq.id, bookingId, lo, hi]);
+    if (eq.roomId) {
+      // §29: the room is occupied by whichever machine is in it. Serialise per room, then apply the domain rule against every active slot in that room.
+      await c.query("select pg_advisory_xact_lock(hashtext($1))", [`room:${orgId}:${eq.roomId}`]);
+      const rows = (await c.query("select booking_id, lower(during) s, upper(during) e from equipment_slots where active and room_id=$1 and during && tstzrange($2,$3,'[)')", [eq.roomId, lo, hi])).rows;
+      const roomBookings: RoomBooking[] = rows.map((r) => ({ id: r.booking_id as string, roomId: eq.roomId!, start: new Date(r.s).toISOString(), end: new Date(r.e).toISOString(), active: true }));
+      const blockers = checkRoomSlot({ id: eq.roomId, branchId: eq.branchId }, { start: lo, end: hi }, roomBookings, eq.branchId);
+      if (blockers.length) throw new DomainError("ROOM_UNAVAILABLE", blockers.join(","));
+    }
+    await c.query("insert into equipment_slots(id,org_id,equipment_id,booking_id,during,room_id) values($1,$2,$3,$4,tstzrange($5,$6,'[)'),$7)", [randomUUID(), orgId, eq.id, bookingId, lo, hi, eq.roomId]);
   }
   const releaseSlot = (c: Tx, bookingId: string) => c.query("update equipment_slots set active=false where booking_id=$1", [bookingId]);
 
