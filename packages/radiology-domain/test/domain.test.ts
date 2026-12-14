@@ -380,10 +380,12 @@ test("radiology manifest passes the framework conformance suite across all four 
   // GA (4 Dec 2026): a launch-locked flag (human, regulator or vendor gate) never defaults ON; the base product (master switch, queue, referral inbox,
   // tenant PACS) and the world-class modules default ON and are unlocked; screening-rule approval is the centre's own choice (unlocked, OFF)
   const BASE = new Set(["radiology.enabled", "radiology.queue", "radiology.inbound_inbox", "radiology.pacs.dicomweb"]);
+  /** V6 founder enable (14 Dec 2026): reading proposals default ON; never auto-assigns. */
+  const V6_ON = new Set(["radiology.reading_assignment"]);
   assert.equal(radiologyManifest.status, "GA");
   for (const f of radiologyManifest.featureFlags) {
     if (f.launchLocked) assert.equal(f.defaultOn, false, `${f.key}: gated, so OFF`);
-    else if (BASE.has(f.key) || WORLD_CLASS.has(f.key.replace(/^radiology\./, "")) || WORLD_CLASS.has(f.key)) assert.equal(f.defaultOn, true, `${f.key}: base or module, ON`);
+    else if (BASE.has(f.key) || V6_ON.has(f.key) || WORLD_CLASS.has(f.key.replace(/^radiology\./, "")) || WORLD_CLASS.has(f.key)) assert.equal(f.defaultOn, true, `${f.key}: base or module, ON`);
     else assert.equal(f.key, "radiology.safety.rule_approval", `${f.key}: unexpected unlocked flag`);
   }
   assert.ok(radiologyManifest.integrations.every((i) => i.validationStatus === "NOT_VALIDATED"));
