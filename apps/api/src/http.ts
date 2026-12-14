@@ -148,6 +148,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
   add("POST", "/v1/reports/:id/critical", ({ p, params, body }) => app.raiseCritical(p, params[0]!, body));
   add("POST", "/v1/critical/:id/acknowledge", ({ p, params }) => app.acknowledgeCritical(p, params[0]!));
   add("GET", "/v1/worklists/:kind", ({ p, params }) => app.worklist(p, params[0]!.toUpperCase() as any));
+  add("GET", "/v1/exams/:id/reading-assignment-proposal", ({ p, params }) => app.readingAssignmentProposal(p, params[0]!));
   add("GET", "/v1/me/reports", ({ p }) => app.patientReports(p));
   // ---- RIS completion: templates, peer review, sealed documents, sharing, patient app, billing, modality, KPIs, notifications, onboarding
   add("GET", "/v1/templates", ({ p, query }) => app.listTemplates(p, query.get("modality") ?? undefined));

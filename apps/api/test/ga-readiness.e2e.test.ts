@@ -7,7 +7,7 @@ import { radiologyManifest } from "@kiorly/radiology-domain";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World } from "./helpers.ts";
 
-const GATED = ["radiology.kiorly_pay", "radiology.dictation", "radiology.ai", "radiology.teleradiology", "radiology.vertical_events", "radiology.marketplace", "radiology.drive_sync", "radiology.comms_via_hub", "radiology.partner_api", "radiology.edge_gateway", "radiology.upload_scan", "radiology.provider_insurance", "radiology.provider_pacs", "radiology.provider_push", "radiology.pacs.managed", "radiology.portable_home", "radiology.enterprise_imaging"];
+const GATED = ["radiology.kiorly_pay", "radiology.dictation", "radiology.ai", "radiology.teleradiology", "radiology.vertical_events", "radiology.marketplace", "radiology.drive_sync", "radiology.comms_via_hub", "radiology.partner_api", "radiology.edge_gateway", "radiology.upload_scan", "radiology.provider_insurance", "radiology.provider_pacs", "radiology.provider_push", "radiology.pacs.managed", "radiology.portable_home", "radiology.enterprise_imaging", "radiology.reading_assignment"];
 const BASE_ON = ["radiology.enabled", "radiology.queue", "radiology.inbound_inbox", "radiology.pacs.dicomweb", "radiology.online_booking", "radiology.structured_reporting", "radiology.equipment", "radiology.analytics", "radiology.self_checkin"];
 let w: World;
 before(async () => { w = await createWorld(); });
