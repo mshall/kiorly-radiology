@@ -101,7 +101,7 @@ if (env.RM_KIORLY_WEBHOOK_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIO
 }
 const identityEnabled = identityFeatureEnabled(env);
 if (!identityEnabled) console.warn("RM_IDENTITY_KEY is missing or shorter than 16 characters: patient identity is switched off (503 IDENTITY_NOT_CONFIGURED); the service keeps running");
-buildServer(app, tokens, { staff: staffSignIn(db, tokens, env), metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
+buildServer(app, tokens, { db, staff: staffSignIn(db, tokens, env), metricsToken: env.RM_METRICS_TOKEN, identityEnabled, devLogin: env.NODE_ENV !== "production" }).listen(Number(env.PORT ?? 4600), () => console.log(`kiorly-radiology api (${mode}) listening`));
 
 /** Kiorly Passport scan: KIORLY_PASSPORT_MODE=mock (default outside production) or real (always in production). Real needs the registered RADIOLOGY partner: KIORLY_BASE_URL, KIORLY_PARTNER_CLIENT_KEY and KIORLY_PARTNER_CLIENT_SECRET (its webhook secret). */
 function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {

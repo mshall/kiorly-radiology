@@ -4,6 +4,8 @@ import { extname, join, normalize, resolve } from "node:path";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
+import type { Db } from "./db.ts";
+import { handlePartnerMarketplaceRead } from "./partner-marketplace-reads.ts";
 import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
 import { requestStats } from "@kiorly/engines";
@@ -40,7 +42,7 @@ async function staffWorkspaceStale(app: App, p: Principal, contextId: string | s
   return !!sub && workspaceStale({ sub, localOrgId: p.orgId, contextId });
 }
 
-export function buildServer(app: App, tokens: TokenService, opts: { staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const stats = opts.stats ?? new requestStats.ApiStats(); const AVAILABILITY = { name: "api-availability", target: 0.999 };
   const sloReport = () => ({ ...requestStats.availabilityReport(stats, AVAILABILITY), latency: stats.summary(() => true, 60) });
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
@@ -488,6 +490,11 @@ export function buildServer(app: App, tokens: TokenService, opts: { staff?: impo
       const url = new URL(req.url ?? "/", "http://x");
       if (req.method === "GET" && (url.pathname === "/app" || url.pathname.startsWith("/app/"))) return await serveStatic(url.pathname, res);
       if (opts.identityEnabled === false && url.pathname.startsWith("/v1/patients/identity/")) return send(res, 503, { error: "IDENTITY_NOT_CONFIGURED", message: "patient identity is switched off until RM_IDENTITY_KEY is configured" });
+      if (url.pathname.startsWith("/api/v1/marketplace/v1/")) {
+        if (!opts.db) return send(res, 404, { error: "NOT_FOUND" });
+        const partner = await handlePartnerMarketplaceRead(opts.db, { method: req.method ?? "GET", path: url.pathname, headers: req.headers, query: url.searchParams });
+        if (partner) { bump(`${Math.floor(partner.status / 100)}xx`); return send(res, partner.status, partner.body); }
+      }
       if (url.pathname.startsWith("/vertical/v1/")) { // contracts 1.57.0: signed over the raw bytes, answered in the contract's own error shape
         counted = true; const chunks: Buffer[] = []; let size = 0;
         for await (const ch of req) { size += (ch as Buffer).length; if (size > 2 * 1024 * 1024) return send(res, 413, { code: "TOO_LARGE", message: "body too large" }); chunks.push(ch as Buffer); }
