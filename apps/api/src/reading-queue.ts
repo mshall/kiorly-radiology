@@ -52,7 +52,7 @@ export function readingQueueApi(d: Deps) {
         };
       });
       const proposal = proposeFromRegister({ examId, orgRef: p.orgId, modality, day, startMin, endMin }, readers);
-      return { examId, modality, examState: exam.state, ...proposal, note: "A proposal only. A person accepts it; qualification is never overridden by workload." };
+      return { ...proposal, modality, examState: exam.state, note: "A proposal only. A person accepts it; qualification is never overridden by workload." };
     });
   }
 
