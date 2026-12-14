@@ -8,7 +8,7 @@ import { getConfig } from "./setup.ts";
 import { rowToCredential } from "./credentials.ts";
 import { proposeFromRegister, type RegisterReader } from "./reading-eligibility.ts";
 
-/** V6 Wave 3: radiologist reading assignment proposals (flag radiology.reading_assignment, launch-locked OFF). */
+/** V6 Wave 3: radiologist reading assignment proposals (flag radiology.reading_assignment, default ON). */
 export const FLAG_READING_ASSIGNMENT = "radiology.reading_assignment";
 
 const RAD_ROLE = /radiologist/i;
