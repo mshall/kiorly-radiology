@@ -32,3 +32,9 @@ export function openShareDocument(
   if (!serve) throw Object.assign(new Error("NOT_FOUND"), { code: "NOT_FOUND" });
   return { versionNo: serve.versionNo, kind: serve.kind };
 }
+
+/** Idempotent revoke: a share with revokedAt set must never serve content again. */
+export function revokeShare(share: ReportShare, now: string): ReportShare {
+  if (share.revokedAt) return share;
+  return { ...share, revokedAt: now };
+}
