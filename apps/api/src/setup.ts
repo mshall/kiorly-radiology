@@ -63,10 +63,10 @@ export function setupApi(d: Deps) {
       await audit(c, p.orgId, p.userId, "SERVICE_ADDED", "service", i.id); return i;
     });
   }
-  async function addEquipment(p: Principal, i: { id: string; branchId: string; name: string; modalities: string[]; requiredQualification?: string; turnaroundMinutes?: number }) {
+  async function addEquipment(p: Principal, i: { id: string; branchId: string; name: string; modalities: string[]; requiredQualification?: string; turnaroundMinutes?: number; roomId?: string }) {
     requirePermission(p, "radiology.equipment.manage");
     return db.tenant(p.orgId, async (c) => {
-      await c.query("insert into equipment(id,org_id,branch_id,name,modalities,required_qualification,turnaround_minutes) values($1,$2,$3,$4,$5,$6,$7)", [i.id, p.orgId, i.branchId, i.name, i.modalities, i.requiredQualification ?? null, i.turnaroundMinutes ?? 10]);
+      await c.query("insert into equipment(id,org_id,branch_id,name,modalities,required_qualification,turnaround_minutes,room_id) values($1,$2,$3,$4,$5,$6,$7,$8)", [i.id, p.orgId, i.branchId, i.name, i.modalities, i.requiredQualification ?? null, i.turnaroundMinutes ?? 10, i.roomId ?? null]);
       await audit(c, p.orgId, p.userId, "EQUIPMENT_ADDED", "equipment", i.id); return i;
     });
   }
