@@ -109,6 +109,14 @@ export function wireTabs(select) {
     });
     t.addEventListener("click", () => { if (location.hash !== `#${t.dataset.tab}`) history.pushState(null, "", `#${t.dataset.tab}`); sync(); });
   }
-  const fromHash = () => { const t = tabs().find((x) => `#${x.dataset.tab}` === location.hash); if (t && t.getAttribute("aria-selected") !== "true") select(t); sync(); };
+  // V4-P0-BRAND: `#kiorly-connect` (+ legacy `#kiorex-connect`) open the Integrations workspace where Connect lives.
+  const CONNECT_HASH = { "#kiorly-connect": "integrations", "#kiorex-connect": "integrations", "#/kiorly-connect": "integrations", "#/kiorex-connect": "integrations" };
+  const fromHash = () => {
+    const alias = CONNECT_HASH[location.hash];
+    const want = alias ? `#${alias}` : location.hash;
+    const t = tabs().find((x) => `#${x.dataset.tab}` === want);
+    if (t && t.getAttribute("aria-selected") !== "true") select(t);
+    sync();
+  };
   addEventListener("popstate", fromHash); fromHash(); sync();
 }
