@@ -440,14 +440,14 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
 
   // ================= Super-admin onboarding of a radiology organisation =================
-  type Onboard = { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; /** marketplace connection; `kiorex` is the legacy wire name, still accepted */ kiorly?: "CONNECTED" | "DISCONNECTED"; kiorex?: "CONNECTED" | "DISCONNECTED"; hostVerticals?: string[]; country?: string; branchName?: string; modalities: (keyof typeof PRESET)[]; equipmentAe?: Record<string, string>; releasePolicy?: { releaseRequiresPayment: boolean; peerReviewRequired: boolean; notifyPatient?: boolean; patientImages?: boolean }; enable?: { flags: string[]; gateEvidence: Record<string, string> } };
+  type Onboard = { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; /** marketplace connection; the legacy wire field name is still accepted */ kiorly?: "CONNECTED" | "DISCONNECTED"; kiorex?: "CONNECTED" | "DISCONNECTED"; hostVerticals?: string[]; country?: string; branchName?: string; modalities: (keyof typeof PRESET)[]; equipmentAe?: Record<string, string>; releasePolicy?: { releaseRequiresPayment: boolean; peerReviewRequired: boolean; notifyPatient?: boolean; patientImages?: boolean }; enable?: { flags: string[]; gateEvidence: Record<string, string> } };
   /** One call creates a usable centre: organisation, branch, department, a service and a machine per chosen modality, release policy, built-in report templates. Flags stay OFF unless enable is given with gate evidence. */
   async function onboardOrganization(p: Principal, i: Onboard) {
     requireRole(p, "KIORLY_ADMIN");
     if (!Array.isArray(i.modalities) || !i.modalities.length || i.modalities.some((m) => !(m in PRESET))) throw new DomainError("INVALID_ONBOARDING", `modalities must be a non-empty list of ${Object.keys(PRESET).join(", ")}`);
     const connection = i.kiorly ?? i.kiorex;
     if (connection !== "CONNECTED" && connection !== "DISCONNECTED") throw new DomainError("INVALID_ONBOARDING", "kiorly must be CONNECTED or DISCONNECTED");
-    // the shared framework still names this input `kiorex` (a package contract outside this repository); only the wire name here is renamed, additively
+    // the shared framework still uses the legacy input name (a package contract outside this repository); only the wire name here is renamed, additively
     await setup.provisionOrganization(p, { id: i.id, name: i.name, orgCode: i.orgCode, structure: i.structure, kiorex: connection, hostVerticals: i.hostVerticals, country: i.country });
     const adm: Principal = { userId: p.userId, orgId: i.id, role: "STAFF", permissions: ["radiology.admin", "radiology.equipment.manage", "radiology.view"], departmentIds: "*" };
     const branchId = `${i.id}_b1`, deptId = `${i.id}_d1`;

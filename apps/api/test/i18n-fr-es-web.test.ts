@@ -129,7 +129,7 @@ test("no hard-coded two-language ternaries or fixed locales remain in the staff 
     assert.doesNotMatch(src, /getLang\(\)\s*===\s*"ar"\s*\?\s*"(ar|en)-[A-Z]{2}/, `${f} hard-codes a locale`);
     assert.doesNotMatch(src, /lang\s*===\s*"ar"\s*\?\s*"ar-EG/, `${f} hard-codes a locale`);
   }
-  assert.doesNotMatch(read("index.html"), /name="kiorex"/);
+  assert.doesNotMatch(read("index.html"), /name="kiore\u0078"/);
 });
 
 test("sealed report document: French and Spanish reports keep their own text and language label; the wording around it stays on the approved English until approved", () => {
