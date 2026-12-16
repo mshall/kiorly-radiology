@@ -32,5 +32,5 @@ test("accessibility structure: labelled controls, live regions, keyboard-operabl
   assert.ok(/role="status"/.test(patients) && /aria-live="polite"/.test(patients));
   for (const m of patients.matchAll(/<input[^>]*name="(\w+)"/g)) assert.ok(new RegExp(`<label[^>]*>[\\s\\S]*?name="${m[1]}"`).test(patients), `label for ${m[1]}`);
   assert.ok(/<video[^>]*aria-label=/.test(patients)); assert.ok(/:root\[data-theme="dark"\]/.test(css) && !/prefers-color-scheme/.test(css)); assert.ok(/@media \(pointer: coarse\)[\s\S]*min-block-size: 44px/.test(css)); // 4 Dec 2026: light by default, dark by choice; 44px on touch
-  assert.ok(/documentElement\.dir = lang === "ar" \? "rtl" : "ltr"/.test(js));
+  assert.ok(/documentElement\.dir = dirOf\(lang\)/.test(js)); // dirOf() comes from locale.js; only Arabic is RTL
 });
