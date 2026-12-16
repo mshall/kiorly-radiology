@@ -1,3 +1,6 @@
+import { intl, legacy } from "./locale.js";
+/** Names of services and templates: the language's own column when the API carries one (name_fr, name_es), else Arabic or English. Never translated here. */
+const nameOf = (o, l) => (o["name_" + l] || (l === "ar" ? o.name_ar : "") || o.name_en);
 // Radiology workspaces: bookings calendar (drag and drop), technician, reporting, critical results, billing, templates, policy, machines, onboarding.
 // Presentation only: the API decides every rule. Server text is written with textContent only (strict CSP, no innerHTML).
 import { renderDocument } from "./sealed-view.js";
@@ -28,8 +31,8 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   const toast = (msg, bad) => { const t = $("#toast"); t.textContent = msg; t.className = bad ? "toast bad" : "toast"; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 5000); };
   const fail = (e) => toast(errText(e), true);
   const can = (p) => !!me?.permissions?.includes(p);
-  const money = (minor) => new Intl.NumberFormat(getLang() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { style: "currency", currency: "EGP" }).format(Number(minor) / 100);
-  const when = (iso) => new Intl.DateTimeFormat(getLang() === "ar" ? "ar-EG-u-nu-latn" : "en-GB", { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
+  const money = (minor) => new Intl.NumberFormat(intl(getLang(), "en-GB"), { style: "currency", currency: "EGP" }).format(Number(minor) / 100);
+  const when = (iso) => new Intl.DateTimeFormat(intl(getLang(), "en-GB"), { timeZone: tz, dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
   const state = (s) => tr("st_" + s) === "st_" + s ? s.replace(/_/g, " ").toLowerCase() : tr("st_" + s);
   const tone = (s) => (["COMPLETED", "RELEASED", "SIGNED", "PAID", "CHECKED_IN", "MATCHED", "ACQUIRED", "QC_PASSED"].includes(s) ? "ok" : ["NO_SHOW", "CANCELLED", "TRANSFER_FAILED", "INCOMPLETE", "QC_FAILED", "STUDY_HOLD", "REJECTED"].includes(s) ? "bad" : ["IN_REVIEW", "IN_PROGRESS", "DRAFT", "SCREENING_HOLD", "IDENTITY_HOLD"].includes(s) ? "warn" : "info");
   const tag = (s) => el("span", state(s), `tag ${tone(s)}`);
@@ -157,7 +160,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   $("#bknew").addEventListener("click", async () => {
     await loadCatalog(); const f = $("#bkform"); if (!catalog) return;
     const sv = f.elements.serviceId, eqs = f.elements.equipmentId; sv.replaceChildren(); eqs.replaceChildren();
-    for (const s of catalog.services) { const o = el("option", `${getLang() === "ar" && s.name_ar ? s.name_ar : s.name_en} (${s.modality})`); o.value = s.id; sv.append(o); }
+    for (const s of catalog.services) { const o = el("option", `${nameOf(s, getLang())} (${s.modality})`); o.value = s.id; sv.append(o); }
     for (const m of catalog.equipment) { const o = el("option", m.name); o.value = m.id; eqs.append(o); }
     f.elements.start.value = `${bk.date}T09:00`; $("#bkformerr").textContent = ""; dlg("bkdialog").showModal();
   });
@@ -304,7 +307,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   async function rad_marks() { for (const b of document.querySelectorAll("#radlist .item,#peerlist .item")) b.classList.toggle("sel", false); }
   async function fillServerTemplates() {
     const sel = $("#tplserver"); const keep = sel.value; sel.replaceChildren(); const none = el("option", tr("tplNone")); none.value = ""; sel.append(none);
-    try { for (const t of await api("GET", "/v1/templates")) { const o = el("option", `${getLang() === "ar" && t.name_ar ? t.name_ar : t.name_en} · ${t.modality} · ${t.language.toUpperCase()}`); o.value = t.id; sel.append(o); } } catch { /* optional */ }
+    try { for (const t of await api("GET", "/v1/templates")) { const o = el("option", `${nameOf(t, getLang())} · ${t.modality} · ${t.language.toUpperCase()}`); o.value = t.id; sel.append(o); } } catch { /* optional */ }
     sel.value = keep;
   }
   $("#tplserver").addEventListener("change", async (e) => { if (!e.target.value || !rep.id) return; try { const r = await api("POST", `/v1/reports/${encodeURIComponent(rep.id)}/apply-template`, { templateId: e.target.value }); const f = $("#radform"); f.elements.technique.value = r.content.technique; f.elements.content.value = r.content.findings; f.elements.impression.value = r.content.impression; f.elements.language.value = r.content.language; toast(tr("templateApplied")); } catch (err) { $("#rederr").textContent = errText(err); } e.target.value = ""; });
@@ -424,7 +427,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   async function briefingCard(ar, card) {
     const c = card(tr("plBriefing"), true), body = el("div"), pick = el("select"); pick.setAttribute("aria-label", tr("plCadence"));
     for (const v of ["daily", "weekly"]) { const o = el("option", tr(`pl_${v}`)); o.value = v; pick.append(o); }
-    const load = async () => { try { const b = await api("GET", `/v1/fi/briefing?cadence=${pick.value}&locale=${ar ? "ar" : "en"}`); body.dir = b.dir; body.replaceChildren(el("p", b.headline), ...b.lines.map((l) => el("p", l, "hint"))); } catch (e) { body.replaceChildren(el("p", errText(e), "hint")); } };
+    const load = async () => { try { const b = await api("GET", `/v1/fi/briefing?cadence=${pick.value}&locale=${legacy(getLang())}`); body.dir = b.dir; body.replaceChildren(el("p", b.headline), ...b.lines.map((l) => el("p", l, "hint"))); } catch (e) { body.replaceChildren(el("p", errText(e), "hint")); } };
     pick.addEventListener("change", () => void load()); c.append(pick, body, el("p", tr("plNotSent"), "hint")); await load(); return c;
   }
   function whatIfCard(card) {
@@ -481,11 +484,11 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   }
   async function sharedFinance() {
     const box = $("#sharedfi"), out = $("#sfout"); if (!box || !can("radiology.finance.view")) return;
-    const ar = getLang() === "ar", from = $("#fifrom").value;
-    let x; try { x = await api("GET", `/v1/fi/command-center?locale=${ar ? "ar" : "en"}${from ? `&from=${from}` : ""}`); }
+    const ar = getLang() === "ar", from = $("#fifrom").value; const apiLoc = legacy(getLang());
+    let x; try { x = await api("GET", `/v1/fi/command-center?locale=${apiLoc}${from ? `&from=${from}` : ""}`); }
     catch (e) { const off = ["FEATURE_DISABLED", "FORBIDDEN", "DEPARTMENT_FORBIDDEN"].includes(e?.data?.code); box.hidden = off; if (!off) out.replaceChildren(el("p", errText(e), "hint")); return; }
     box.hidden = false; box.dir = x.dir;
-    const s = x.sections, num = new Intl.NumberFormat(ar ? "ar-EG-u-nu-latn" : "en-GB");
+    const s = x.sections, num = new Intl.NumberFormat(intl(getLang(), "en-GB"));
     const refs = (list) => { const p = el("p", list.slice(0, 5).map((r) => `${r.sourceType}:${r.sourceId}`).join(", "), "hint"); p.dir = "ltr"; return p; };
     const card = (title, critical) => { const c = el("article", undefined, critical ? "kc-card kc-static" : "kc-card"); c.append(el("h4", title, "kc-label")); return c; };
     const board = el("div", undefined, "kc-board");
@@ -545,7 +548,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
     const box = $("#tpladmin"); box.replaceChildren();
     $("#onbblock").hidden = me.role !== "KIORLY_ADMIN";
     try { const rows = await api("GET", "/v1/templates"); if (!rows.length) showEmpty(box, "emptyTemplates", "emptyTemplatesHint");
-      for (const t of rows) { const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", getLang() === "ar" && t.name_ar ? t.name_ar : t.name_en), el("span", t.modality), el("span", t.language.toUpperCase(), "tag"), el("span", `v${t.version}`, "tag info"), el("span", t.active ? tr("active") : tr("inactive"), t.active ? "tag ok" : "tag")); it.append(h, btn(t.active ? "deactivate" : "activate", guard(async () => { if (t.active && !(await ask({ title: "cfDeactivate", body: "cfDeactivateBody", confirmKey: "deactivate" }))) return; await api("PUT", `/v1/templates/${encodeURIComponent(t.id)}`, { active: !t.active }); await admin(); }), "ghost")); box.append(it); } } catch (e) { box.append(el("p", errText(e), "err")); }
+      for (const t of rows) { const it = el("div", undefined, "item"); const h = el("div", undefined, "meta"); h.append(el("strong", nameOf(t, getLang())), el("span", t.modality), el("span", t.language.toUpperCase(), "tag"), el("span", `v${t.version}`, "tag info"), el("span", t.active ? tr("active") : tr("inactive"), t.active ? "tag ok" : "tag")); it.append(h, btn(t.active ? "deactivate" : "activate", guard(async () => { if (t.active && !(await ask({ title: "cfDeactivate", body: "cfDeactivateBody", confirmKey: "deactivate" }))) return; await api("PUT", `/v1/templates/${encodeURIComponent(t.id)}`, { active: !t.active }); await admin(); }), "ghost")); box.append(it); } } catch (e) { box.append(el("p", errText(e), "err")); }
     try { const h = await api("GET", "/v1/config/release_policy/history"); const cur = h[h.length - 1]?.value ?? {}; const f = $("#polform"); f.elements.peerReviewRequired.checked = !!cur.peerReviewRequired; f.elements.releaseRequiresPayment.checked = !!cur.releaseRequiresPayment; f.elements.notifyPatient.checked = cur.notifyPatient !== false; f.elements.patientImages.checked = !!cur.patientImages; } catch { /* needs admin */ }
     await loadCatalog(); const ml = $("#machlist"); ml.replaceChildren();
     for (const m of catalog?.equipment ?? []) { const f = el("form", undefined, "row item"); f.addEventListener("submit", (e) => e.preventDefault()); const l = el("label", undefined, "grow"); l.append(el("span", `${m.name} · ${tr("aeTitle")}`)); const i = el("input"); i.value = m.ae_title ?? ""; i.dir = "ltr"; i.maxLength = 16; l.append(i); f.append(l, btn("saveSettings", guard(async () => { await api("PUT", `/v1/equipment/${encodeURIComponent(m.id)}/dicom`, { aeTitle: i.value }); toast(tr("saved")); }), "primary")); ml.append(f); }
@@ -573,7 +576,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   }
   $("#tplform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#tplerr").textContent = ""; try { await api("POST", "/v1/templates", Object.fromEntries(["modality", "language", "nameEn", "nameAr", "technique", "findings", "impression"].map((k) => [k, f.elements[k].value]))); f.reset(); toast(tr("saved")); await admin(); } catch (err) { $("#tplerr").textContent = errText(err); } });
   $("#polform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#polerr").textContent = ""; try { await api("PUT", "/v1/config/release_policy", { value: { peerReviewRequired: f.elements.peerReviewRequired.checked, releaseRequiresPayment: f.elements.releaseRequiresPayment.checked, notifyPatient: f.elements.notifyPatient.checked, patientImages: f.elements.patientImages.checked }, reason: f.elements.reason.value }); toast(tr("saved")); f.elements.reason.value = ""; } catch (err) { $("#polerr").textContent = errText(err); } });
-  $("#onbform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#onberr").textContent = ""; $("#onbok").textContent = ""; try { const mods = [...f.querySelectorAll("input[name=m]:checked")].map((x) => x.value); const r = await api("POST", "/v1/admin/onboard", { id: f.elements.id.value, orgCode: f.elements.orgCode.value, name: f.elements.name.value, structure: "INDEPENDENT_ORGANIZATION", kiorex: f.elements.kiorex.value, modalities: mods }); $("#onbok").textContent = `${tr("onbDone")}: ${r.organizationId}`; } catch (err) { $("#onberr").textContent = errText(err); } });
+  $("#onbform").addEventListener("submit", async (e) => { e.preventDefault(); const f = e.target; $("#onberr").textContent = ""; $("#onbok").textContent = ""; try { const mods = [...f.querySelectorAll("input[name=m]:checked")].map((x) => x.value); const r = await api("POST", "/v1/admin/onboard", { id: f.elements.id.value, orgCode: f.elements.orgCode.value, name: f.elements.name.value, structure: "INDEPENDENT_ORGANIZATION", kiorly: f.elements.kiorly.value, modalities: mods }); $("#onbok").textContent = `${tr("onbDone")}: ${r.organizationId}`; } catch (err) { $("#onberr").textContent = errText(err); } });
 
   return { refresh: { overview: async () => { await Promise.all([overview(), commandCenter()]); }, reception: calendar, tech, rad, critical, billing: async () => { await Promise.all([billing(), intelligence()]); }, admin }, loadMe, can };
 }

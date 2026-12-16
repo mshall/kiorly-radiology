@@ -1,11 +1,13 @@
 import { pdfDocument } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
 import { toWinAnsiBytes } from "./pdf-winansi.ts";
+import { SEALED_ES, SEALED_FR, SEALED_LABELS_APPROVED } from "./sealed-labels-i18n.ts";
+import type { ReportLanguage } from "@kiorly/radiology-domain";
 
 /** Everything a sealed report document shows. No more than the report itself: no internal ids except the accession and the public verification code. */
 export interface SealedDoc {
   centreName: string; patientName: string; patientDob: string; accession: string; modality: string; procedure: string;
-  language: "en" | "ar"; technique: string; findings: string; impression: string;
+  language: ReportLanguage; technique: string; findings: string; impression: string;
   versionNo: number; kind: "ORIGINAL" | "ADDENDUM" | "AMENDMENT"; reason: string | null;
   signedBy: string; signedAt: string; contentHash: string; verificationCode: string; verifyUrl: string; state: string;
   /** R08: the key images the radiologist marked (labels and positions; the images open through the viewer link). */ keyImages?: { label: string; seriesInstanceUid: string; sopInstanceUid: string; frame?: number; annotations?: { kind: string; text?: string }[] }[];
@@ -17,9 +19,17 @@ const L = {
   ar: { title: "تقرير الأشعة", patient: "المريض", dob: "تاريخ الميلاد", accession: "رقم الفحص", modality: "نوع الفحص", procedure: "الإجراء", technique: "التقنية", findings: "النتائج", impression: "الانطباع", signed: "ختم إلكتروني من", on: "بتاريخ", version: "النسخة", addendum: "ملحق", amendment: "تعديل (يحل محل النسخة السابقة)", reason: "السبب", verify: "التحقق من هذا التقرير", code: "رمز التحقق", hash: "الختم", superseded: "تم استبدال هذه النسخة بنسخة أحدث.", keyImages: "الصور الرئيسية", image: "الصورة", frame: "الإطار", marks: "علامات", notice: "الختم هو SHA-256 للمحتوى الموقّع. يمكن لأي شخص فحص الرمز عبر العنوان أعلاه؛ يؤكد الفحص وجود التقرير وعدم تغييره دون إظهار محتواه." },
 } as const;
 
+/**
+ * Labels around the report text. English and Arabic as before. French and Spanish labels are held (clinical and legal copy, NEEDS_NATIVE_REVIEW): until approved the
+ * approved English labels are used, and the report text keeps the language its author wrote it in. The text itself is never translated or changed.
+ */
+type Labels = Record<keyof (typeof L)["en"], string>;
+export const labelsFor = (lang: ReportLanguage): Labels => (lang === "ar" ? L.ar : lang === "fr" && SEALED_LABELS_APPROVED.fr ? (SEALED_FR as Labels) : lang === "es" && SEALED_LABELS_APPROVED.es ? (SEALED_ES as Labels) : L.en);
+const dirFor = (lang: ReportLanguage) => (lang === "ar" ? "rtl" : "ltr");
+
 /** Self-contained printable HTML (the browser prints it to PDF, which gives full Arabic shaping and RTL). No script, no external resource; a strict CSP applies. */
 export function sealedHtml(d: SealedDoc): string {
-  const t = L[d.language]; const dir = d.language === "ar" ? "rtl" : "ltr";
+  const t = labelsFor(d.language); const dir = dirFor(d.language);
   const para = (s: string) => esc(s).split(/\n{2,}/).map((x) => `<p>${x.replace(/\n/g, "<br>")}</p>`).join("");
   const kind = d.kind === "ADDENDUM" ? `<p class="flag">${t.addendum}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : d.kind === "AMENDMENT" ? `<p class="flag">${t.amendment}${d.reason ? ` · ${t.reason}: ${esc(d.reason)}` : ""}</p>` : "";
   return `<!doctype html><html lang="${d.language}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${t.title} ${esc(d.accession)}</title>
@@ -85,7 +95,7 @@ export function sealedPdf(d: SealedDoc): Buffer {
  * Latin-only PDF and the printable HTML. A character the font cannot draw is refused (PDF_FONT_REQUIRED), never drawn as an empty box.
  */
 export function sealedPdfShaped(d: SealedDoc, font: pdfDocument.Font): Buffer {
-  const t = L[d.language];
+  const t = labelsFor(d.language);
   const blocks: pdfDocument.Block[] = [
     { kind: "title", text: `${d.centreName} · ${t.title}` },
     { kind: "fields", rows: [[t.patient, d.patientName], [t.dob, d.patientDob], [t.accession, d.accession], [t.modality, d.modality], [t.procedure, d.procedure],
@@ -101,7 +111,7 @@ export function sealedPdfShaped(d: SealedDoc, font: pdfDocument.Font): Buffer {
     { kind: "paragraph", text: t.notice, size: 8 },
   ];
   try {
-    return pdfDocument.renderPdf({ direction: d.language === "ar" ? "rtl" : "ltr", title: t.title, blocks, createdAt: d.signedAt }, font,
+    return pdfDocument.renderPdf({ direction: dirFor(d.language), title: t.title, blocks, createdAt: d.signedAt }, font,
       { seal: { verificationCode: d.verificationCode, verifyUrl: d.verifyUrl, labels: { code: t.code, verify: t.verify, seal: t.hash } }, documentId: d.accession });
   } catch (e) { if ((e as { code?: string }).code === "FONT_MISSING_GLYPHS") throw new DomainError("PDF_FONT_REQUIRED", "the configured font cannot draw every character of this report"); throw e; }
 }

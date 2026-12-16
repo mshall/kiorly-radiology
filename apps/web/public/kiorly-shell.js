@@ -17,7 +17,8 @@
     en: { collapse: "Collapse sidebar", expand: "Expand sidebar", search: "Go to a screen", type: "Type a screen name", none: "No matching screen", compact: "Use compact rows", comfortable: "Use comfortable rows" },
     ar: { collapse: "طي الشريط الجانبي", expand: "توسيع الشريط الجانبي", search: "الانتقال إلى شاشة", type: "اكتب اسم الشاشة", none: "لا توجد شاشة مطابقة", compact: "استخدام صفوف مضغوطة", comfortable: "استخدام صفوف مريحة" }
   };
-  var t = function () { return WORDS[root.lang === "ar" ? "ar" : "en"]; };
+  if (window.kxShellWords) { Object.assign(WORDS, window.kxShellWords); }
+  var t = function () { var w = WORDS[root.lang] || WORDS.en; return Object.assign({}, WORDS.en, w); };
   var read = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
   var write = function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage blocked */ } };
   var el = function (tag, cls) { var n = document.createElement(tag); if (cls) n.className = cls; return n; };

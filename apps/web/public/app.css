@@ -82,3 +82,9 @@ main.solo { display: block; max-inline-size: 52rem; margin: 0 auto; padding: 1.5
 .fitiles .kpi button { order: 4; align-self: start; }
 .studylist { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .4rem; }
 .studylist li { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; overflow-wrap: anywhere; }
+
+/* Language menu (design rules section 5): logical properties only, no flags; the autonyms keep their own script and direction. Only shown with more than two languages. */
+.langmenu { display: inline-flex; flex-wrap: wrap; gap: 4px; margin-inline-start: 8px; padding: 4px; border: 1px solid var(--line, #d6d9e8); border-radius: 8px; background: var(--card, #fff); position: relative; z-index: 5; }
+.langmenu button { min-block-size: 44px; min-inline-size: 44px; padding-inline: 12px; text-align: start; }
+.langmenu button[aria-current="true"] { font-weight: 700; outline: 2px solid var(--indigo, #3730A3); outline-offset: -2px; }
+.langmenu button:focus-visible, [data-lang-menu]:focus-visible { outline: 3px solid var(--indigo, #3730A3); outline-offset: 2px; }

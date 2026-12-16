@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import type { IncomingMessage, Server, ServerResponse } from "node:http";
 import { DomainError } from "@kiorly/radiology-domain";
 import type { App } from "./app.ts";
@@ -42,7 +43,7 @@ async function staffWorkspaceStale(app: App, p: Principal, contextId: string | s
   return !!sub && workspaceStale({ sub, localOrgId: p.orgId, contextId });
 }
 
-export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
+export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; staff?: import("./staff-signin.ts").StaffSignIn; metricsToken?: string; verifyLimiter?: RateLimiter; signupLimiter?: RateLimiter; webRoot?: string; devLogin?: boolean; /** rollout of the French and Spanish interface (platform.i18n_fr, platform.i18n_es); both OFF unless the environment turns them on */ i18n?: { fr?: boolean; es?: boolean }; /** false = RM_IDENTITY_KEY missing in production: the identity routes answer 503 (safe boot). Default true. */ identityEnabled?: boolean; /** request statistics for GET /v1/ops/slo (tests inject their own) */ stats?: requestStats.ApiStats } = {}): Server & { routeTable: { method: string; path: string; auth: boolean }[] } {
   const stats = opts.stats ?? new requestStats.ApiStats(); const AVAILABILITY = { name: "api-availability", target: 0.999 };
   const sloReport = () => ({ ...requestStats.availabilityReport(stats, AVAILABILITY), latency: stats.summary(() => true, 60) });
   const limiter = opts.verifyLimiter ?? new RateLimiter(30, 60_000);
@@ -65,7 +66,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   // Without opts.staff (tests, tools) the staff links still work and Passport reports NOT_CONFIGURED
   {
     const st = opts.staff ?? app.staffLinks;
-    add("GET", "/v1/auth/config", () => st.config(!!opts.devLogin), false);
+    add("GET", "/v1/auth/config", async () => ({ ...(await st.config(!!opts.devLogin) as object), i18n: { fr: opts.i18n?.fr === true, es: opts.i18n?.es === true } }), false);
     add("POST", "/v1/auth/passport", ({ body }) => st.signIn(body ?? {}), false);
     add("GET", "/v1/staff", ({ p }) => st.list(p));
     add("POST", "/v1/staff", ({ p, body }) => st.invite(p, body ?? {}));
@@ -473,10 +474,15 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   const WEB = resolve(opts.webRoot ?? join(import.meta.dirname, "../../web/public"));
   const MIME: Record<string, string> = { ".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".svg": "image/svg+xml", ".txt": "text/plain; charset=utf-8", ".woff2": "font/woff2", ".ttf": "font/ttf", ".png": "image/png", ".ico": "image/x-icon", ".json": "application/json" };
   /** Static UI: GET /app/* only, traversal-safe, strict CSP (no inline script, no third-party origins). */
+  // The four-language contract (@kiorly/contracts/i18n) is served from the installed package, never copied into the web folder (same pattern as the shared staff design system).
+  const I18N_DIR = resolve(fileURLToPath(new URL(".", import.meta.resolve("@kiorly/contracts/i18n"))));
+  const I18N_FILES = /^kiorly-i18n\/(i18n\.js|chunk-[A-Z0-9]+\.js)$/;
   const serveStatic = async (pathname: string, res: ServerResponse) => {
     const rel = pathname === "/app" || pathname === "/app/" ? "index.html" : pathname.slice("/app/".length);
-    const file = resolve(WEB, normalize(rel));
-    if (!file.startsWith(WEB + "/") || !MIME[extname(file)]) return send(res, 404, { error: "NOT_FOUND" });
+    const fromContract = I18N_FILES.test(rel);
+    const base = fromContract ? I18N_DIR : WEB;
+    const file = fromContract ? resolve(base, rel.slice("kiorly-i18n/".length)) : resolve(WEB, normalize(rel));
+    if (!file.startsWith(base + "/") || !MIME[extname(file)]) return send(res, 404, { error: "NOT_FOUND" });
     try {
       const data = await readFile(file);
       res.writeHead(200, { "content-type": MIME[extname(file)]!, "cache-control": "no-store", "content-security-policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "x-content-type-options": "nosniff" });
