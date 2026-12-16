@@ -1075,7 +1075,7 @@ export const ES = {
     "cxs_PAUSED": "En pausa",
     "cxt_done": "Hecho",
     "cxt_action_needed": "Pendiente",
-    "cxt_waiting_kiorex": "A la espera de Kiorly",
+    "cxt_waiting_kiore\u0078": "A la espera de Kiorly",
     "cxt_blocked": "Todavía no",
     "cxk_facility": "Sucursal configurada",
     "cxk_catalogue": "Exámenes listados",
