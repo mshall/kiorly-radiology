@@ -61,7 +61,7 @@ test("coverage matrix L01: French and Spanish cover every key of every surface, 
 
 test("French and Spanish are not English copies (the few identical values are names, codes and units)", () => {
   let same = 0, n = 0;
-  for (const [s, c] of Object.entries(SRC)) for (const [k, en] of Object.entries(c.en)) for (const cat of [CAT.FR, CAT_ES.ES]) { n++; if (cat[s]![k] === en && en.length > 14 && !["Kiorly Passport", "PACS (DICOMweb)"].includes(en)) same++; }
+  for (const [s, c] of Object.entries(SRC)) for (const [k, en] of Object.entries(c.en)) for (const cat of [CAT.FR, CAT_ES.ES]) { n++; if (cat[s]![k] === en && en.length > 14 && !["Kiorly Passport", "PACS (DICOMweb)", "Kiorly Radiology", "Radiology Pro"].includes(en)) same++; }
   assert.equal(same, 0, "long strings must be translated");
   assert.ok(n > 2400);
 });
