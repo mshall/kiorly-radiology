@@ -1,5 +1,6 @@
 import { pdfDocument } from "@kiorly/engines";
 import { DomainError } from "@kiorly/radiology-domain";
+import { toWinAnsiBytes } from "./pdf-winansi.ts";
 
 /** Everything a sealed report document shows. No more than the report itself: no internal ids except the accession and the public verification code. */
 export interface SealedDoc {
@@ -46,8 +47,15 @@ function wrap(text: string, max: number): string[] {
   return out;
 }
 export function sealedPdf(d: SealedDoc): Buffer {
-  const all = [d.centreName, d.patientName, d.technique, d.findings, d.impression, d.signedBy, d.procedure, d.reason ?? ""].join("");
-  if (d.language === "ar" || /[^\u0000-ÿ]/.test(all)) throw new DomainError("PDF_FONT_REQUIRED", "this report needs a shaped Arabic font: use the printable sealed document (HTML) instead");
+  // W1-ENG-1: characters WinAnsi can draw (’ œ € « » ¿ ¡ é ñ ...) are mapped to their byte; anything outside WinAnsi still needs the font path and fails safe.
+  const mapped: Record<string, string> = {};
+  let drawable = d.language !== "ar";
+  for (const k of ["centreName", "patientName", "patientDob", "accession", "modality", "procedure", "technique", "findings", "impression", "signedBy", "signedAt", "verifyUrl", "verificationCode", "contentHash", "reason"] as const) {
+    const m = toWinAnsiBytes(d[k] ?? "");
+    if (m == null) drawable = false; else mapped[k] = m;
+  }
+  if (!drawable) throw new DomainError("PDF_FONT_REQUIRED", "this report needs a shaped Arabic font: use the printable sealed document (HTML) instead");
+  d = { ...d, ...mapped, reason: d.reason == null ? null : mapped.reason! };
   const lines: { t: string; size: number; gap?: number }[] = [];
   const add = (t: string, size = 10, gap = 0) => { for (const l of wrap(t, size > 12 ? 60 : 92)) lines.push({ t: l, size }); if (gap) lines.push({ t: "", size: gap }); };
   add(`${d.centreName} - Radiology report`, 15, 8);
