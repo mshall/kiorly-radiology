@@ -1,0 +1,56 @@
+// KIORLY_I18N_FR_ES (W2-RD-API): French and Spanish labels of the sealed report document. MACHINE_DRAFT and NEEDS_NATIVE_REVIEW: sealed report wording is clinical and legal copy
+// (critical-keys.json, whole surface radiology-api), so it is held. The labels are used only for a language listed in SEALED_LABELS_APPROVED; until a native reviewer and the
+// clinical lead sign them off, a French or Spanish report is rendered with the approved English labels around its (untouched, author-language) text.
+export const SEALED_LABELS_APPROVED: Readonly<Record<"fr" | "es", boolean>> = { fr: false, es: false };
+export const SEALED_FR = {
+  "title": "Compte rendu de radiologie",
+  "patient": "Patient",
+  "dob": "Date de naissance",
+  "accession": "Numéro d'accession",
+  "modality": "Modalité",
+  "procedure": "Procédure",
+  "version": "Version",
+  "technique": "Technique",
+  "findings": "Constatations",
+  "impression": "Conclusion",
+  "signed": "Scellé électroniquement par",
+  "on": "le",
+  "verify": "Vérifier ce compte rendu",
+  "code": "Code de vérification",
+  "hash": "Sceau",
+  "addendum": "Addendum",
+  "amendment": "Rectificatif (remplace la version précédente)",
+  "reason": "Motif",
+  "superseded": "Cette version a été remplacée par une version plus récente.",
+  "keyImages": "Images clés",
+  "image": "Image",
+  "frame": "vue",
+  "marks": "annotations",
+  "notice": "Sceau = SHA-256 du contenu signé. Toute personne peut vérifier le code à l’adresse ci-dessus ; la vérification montre que le compte rendu existe et n’a pas été modifié, jamais son contenu."
+} as const;
+export const SEALED_ES = {
+  "title": "Informe de radiología",
+  "patient": "Paciente",
+  "dob": "Fecha de nacimiento",
+  "accession": "Número de acceso",
+  "modality": "Modalidad",
+  "procedure": "Procedimiento",
+  "version": "Versión",
+  "technique": "Técnica",
+  "findings": "Hallazgos",
+  "impression": "Impresión diagnóstica",
+  "signed": "Sellado electrónicamente por",
+  "on": "el",
+  "verify": "Verificar este informe",
+  "code": "Código de verificación",
+  "hash": "Sello",
+  "addendum": "Anexo",
+  "amendment": "Enmienda (sustituye la versión anterior)",
+  "reason": "Motivo",
+  "superseded": "Esta versión ha sido sustituida por una versión más reciente.",
+  "keyImages": "Imágenes clave",
+  "image": "Imagen",
+  "frame": "fotograma",
+  "marks": "marcas",
+  "notice": "Sello = SHA-256 del contenido firmado. Cualquiera puede comprobar el código en la dirección anterior; la comprobación muestra que el informe existe y no ha cambiado, nunca su contenido."
+} as const;

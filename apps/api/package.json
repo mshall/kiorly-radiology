@@ -9,7 +9,7 @@
     "start": "node src/main.ts"
   },
   "dependencies": {
-    "@kiorly/contracts": "file:../../vendor/kiorly-contracts-1.88.0.tgz",
+    "@kiorly/contracts": "file:../../vendor/kiorly-contracts-1.91.0.tgz",
     "@kiorly/engines": "file:../../vendor/kiorly-engines-0.26.0.tgz",
     "@kiorly/patient-identity": "file:../../vendor/kiorly-patient-identity-0.5.0.tgz",
     "@kiorly/pay-contract": "file:../../vendor/kiorly-pay-contract-1.4.0.tgz",

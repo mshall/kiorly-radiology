@@ -7,6 +7,7 @@ import { initRis } from "./ris-ui.js";
 import { initQuality } from "./quality-ui.js";
 import { initOps } from "./ops-ui.js";
 import { STRINGS, wireTabs, confirmAction } from "./ux.js";
+import { setRollout, initialLang, readDevice, choose, selectable, dirOf, autonym, intl, money as fmtMoney, buildCatalogue, mountLanguageMenu, legacy, langLabel } from "./locale.js";
 // Presentation only: every rule lives in the API. All server text is written with textContent only.
 const T = {
   en: { title: "Kiorly Radiology", notDiag: "Preview image viewer: not for diagnostic use", signin: "Session", token: "Access token", save: "Use token", reception: "Reception", tech: "Technician", rad: "Radiologist", admin: "Configuration",
@@ -838,16 +839,23 @@ Object.assign(T.ar, {
 });
 let lang = "en", token = "";
 try { const l = localStorage.getItem("rm_lang"); if (l === "ar" || l === "en") lang = l; } catch { /* storage may be blocked */ }
+// French and Spanish: catalogues load on demand and only while the server reports the rollout flag ON (both OFF by default). Held keys (clinical, consent, financial) stay in the approved source.
+const loadExtra = async (id) => {
+  if (id === "ar" || id === "en" || T[id]) return;
+  const m = await import(`./i18n/catalog-${id}.js`);
+  T[id] = buildCatalogue(id, T, m[id.toUpperCase()], m[`HELD_${id.toUpperCase()}`]);
+};
 try { token = sessionStorage.getItem("rm_token") ?? ""; } catch { /* storage may be blocked */ }
 const $ = (s, r = document) => r.querySelector(s);
 const out = $("#out");
 const show = (v) => { out.textContent = typeof v === "string" ? v : JSON.stringify(v, null, 2); };
 
 function applyLang() {
-  document.documentElement.lang = lang; document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
+  document.documentElement.lang = lang; document.documentElement.dir = dirOf(lang);
   for (const el of document.querySelectorAll("[data-i]")) { const t = T[lang][el.dataset.i]; if (t) el.textContent = t; }
   for (const el of document.querySelectorAll("[data-ia]")) { const t = T[lang][el.dataset.ia]; if (t) el.setAttribute("aria-label", t); }
-  for (const b of [$("#lang"), $("#loginlang")]) { b.textContent = lang === "ar" ? "English" : "العربية"; b.lang = lang === "ar" ? "en" : "ar"; }
+  for (const m of langMenus) m.render();
+
   syncTheme();
   document.dispatchEvent(new CustomEvent("kx-lang"));
 }
@@ -862,8 +870,9 @@ const run = async (fn) => { try { show(await fn()); note(T[lang].done ?? "Done")
 if (new URLSearchParams(location.search).get("debug") === "1") $("#techlog").hidden = false;
 const iso = (v) => new Date(v).toISOString();
 
-const setLang = () => { lang = lang === "en" ? "ar" : "en"; try { localStorage.setItem("rm_lang", lang); } catch { /* optional */ } applyLang(); };
-$("#lang").addEventListener("click", setLang); $("#loginlang").addEventListener("click", setLang);
+// Switching language re-labels the open screen in place: the token, the selected patient, study, form fields and drafts are not touched, and nothing is sent to the server.
+const switchTo = async (id) => { const v = choose(id); if (!v || v === lang) return; await loadExtra(v); lang = v; applyLang(); };
+const langMenus = [$("#lang"), $("#loginlang")].map((b) => mountLanguageMenu(b, { current: () => lang, onChoose: (id) => void switchTo(id), label: () => langLabel(lang), announce: true }));
 // Theme: light by default; dark only when the person chose it (theme.js applied the saved choice before the first paint)
 function syncTheme() { const dark = document.documentElement.dataset.theme === "dark"; const b = $("#themebtn"); b.setAttribute("aria-pressed", String(dark)); b.setAttribute("aria-label", T[lang][dark ? "themeLight" : "themeDark"]); }
 const toggleTheme = () => { const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("rm_theme", next); } catch { /* optional */ } syncTheme(); };
@@ -1404,8 +1413,8 @@ $("#signupform").addEventListener("submit", async (ev) => {
   const body = { centreName: f.centreName.value, ownerName: f.ownerName.value, ownerPhone: f.ownerPhone.value, modalities, ...(f.branchName.value.trim() ? { branchName: f.branchName.value } : {}) };
   try { await api("POST", "/v1/public/signup", body); f.reset(); $("#signupdone").textContent = tr("suDone"); } catch (e) { err.textContent = errText(e); }
 });
-const money = (minor, cur) => { try { return new Intl.NumberFormat(lang === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency: cur }).format(minor / 100); } catch { return `${(minor / 100).toFixed(2)} ${cur}`; } };
-const day = (v) => (v ? new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", { dateStyle: "medium" }).format(new Date(v)) : "—");
+const money = (minor, cur) => fmtMoney(lang, minor, cur, "en-EG");
+const day = (v) => (v ? new Intl.DateTimeFormat(intl(lang, "en-GB"), { dateStyle: "medium" }).format(new Date(v)) : "—");
 async function loadSubscription() {
   const box = $("#subbox"); let v;
   try { v = await api("GET", "/v1/subscription"); } catch (e) { box.replaceChildren(el("p", errText(e), "hint")); return; }
@@ -1447,4 +1456,6 @@ $("#helpbtn").addEventListener("click", () => void tour?.open());
 wireTabs((t) => t.click());
 document.addEventListener("kx-lang", () => { const sel = document.querySelector("[data-tab][aria-selected=true]"); void ris?.refresh[sel?.dataset.tab]?.(); });
 const ppReturn = window.kiorlyPassport?.pending();
+// Rollout flags come from the public config. A saved or linked French or Spanish choice applies only once its flag is ON; otherwise the saved Arabic or English choice stands.
+try { const r = await fetch("/v1/auth/config", { signal: AbortSignal.timeout(2000) }); if (r.ok) { const c = await r.json(); setRollout(c.i18n); const want = initialLang({ url: new URLSearchParams(location.search).get("lang"), device: readDevice(), system: navigator.languages }); if (want !== lang && selectable().includes(want)) { await loadExtra(want); lang = want; } } } catch { /* config unreachable: Arabic and English only */ }
 applyLang(); if (ppReturn) void finishPassport(ppReturn); else sessionUi(); if (token && !ppReturn) { $("#who").textContent = T[lang].ready; const sel = document.querySelector("[data-tab][aria-selected=true]"); if (sel?.dataset.tab === "overview") void ris.refresh.overview(); }

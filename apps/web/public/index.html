@@ -223,7 +223,7 @@
             <label class="grow"><span data-i="saCategory">Category</span><select name="saCategory"></select></label>
             <label class="grow"><span data-i="saSide">Side</span><select name="saSide"><option value="" data-i="saSideNA">Not applicable</option><option value="LEFT" data-i="saLeft">Left</option><option value="RIGHT" data-i="saRight">Right</option><option value="BILATERAL" data-i="saBoth">Both sides</option></select></label></div>
             <p class="hint" data-i="saHint">The code is sealed with the report. Follow-up is created only from your centre's own approved rules.</p></fieldset>
-          <label><span data-i="reportLang">Report language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option></select></label>
+          <label><span data-i="reportLang">Report language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option><option value="fr" hidden disabled>Français</option><option value="es" hidden disabled>Español</option></select></label>
           <p id="rederr" class="err" role="alert"></p>
           <div class="row"><button type="submit" data-i="saveDraft">Save draft</button><button type="button" data-act2="review" class="ghost" data-i="submitReview">Send for peer review</button><button type="button" data-act2="sign" data-i="sign">Sign</button><button type="button" data-act2="release" data-i="release">Release</button></div>
         </form>
@@ -321,7 +321,7 @@
     <p class="hint" data-i="tplAdminHint">Templates belong to your centre, are versioned and available in English and Arabic. They are starting points: the radiologist always edits and signs.</p>
     <div id="tpladmin" class="stack"></div>
     <form id="tplform" class="stack card"><h3 data-i="tplNew">New template</h3>
-      <div class="row"><label class="grow"><span data-i="modality">Modality</span><select name="modality"><option>XRAY</option><option>US</option><option>CT</option><option>MRI</option><option>MAMMO</option><option>DEXA</option></select></label><label class="grow"><span data-i="reportLang">Language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option></select></label></div>
+      <div class="row"><label class="grow"><span data-i="modality">Modality</span><select name="modality"><option>XRAY</option><option>US</option><option>CT</option><option>MRI</option><option>MAMMO</option><option>DEXA</option></select></label><label class="grow"><span data-i="reportLang">Language</span><select name="language"><option value="en">English</option><option value="ar">العربية</option><option value="fr" hidden disabled>Français</option><option value="es" hidden disabled>Español</option></select></label></div>
       <label><span data-i="tplName">Name</span><input name="nameEn" required></label><label><span data-i="tplNameAr">Arabic name</span><input name="nameAr" dir="rtl"></label>
       <label><span data-i="technique">Technique</span><textarea name="technique" rows="2"></textarea></label><label><span data-i="findings">Findings</span><textarea name="findings" rows="4"></textarea></label><label><span data-i="impression">Impression</span><textarea name="impression" rows="2"></textarea></label>
       <p id="tplerr" class="err" role="alert"></p><button type="submit" data-i="saveTemplate">Save template</button></form>
@@ -339,7 +339,7 @@
     <form id="onbform" class="stack card"><div class="row"><label class="grow"><span data-i="onbId">Organisation ID</span><input name="id" required dir="ltr" pattern="[a-z0-9_\-]{3,40}"></label><label class="grow"><span data-i="onbCode">Code (2-6 letters)</span><input name="orgCode" required dir="ltr" pattern="[A-Z0-9]{2,6}"></label></div>
       <label><span data-i="onbName">Centre name</span><input name="name" required></label>
       <fieldset class="row"><legend data-i="onbMods">Modalities</legend><label class="check"><input type="checkbox" name="m" value="XRAY" checked> X-ray</label><label class="check"><input type="checkbox" name="m" value="US" checked> US</label><label class="check"><input type="checkbox" name="m" value="CT"> CT</label><label class="check"><input type="checkbox" name="m" value="MRI"> MRI</label><label class="check"><input type="checkbox" name="m" value="MAMMO"> Mammography</label><label class="check"><input type="checkbox" name="m" value="DEXA"> DEXA</label></fieldset>
-      <label><span data-i="onbConn">Kiorly marketplace</span><select name="kiorex"><option value="DISCONNECTED">Not connected</option><option value="CONNECTED">Connected</option></select></label>
+      <label><span data-i="onbConn">Kiorly marketplace</span><select name="kiorly"><option value="DISCONNECTED">Not connected</option><option value="CONNECTED">Connected</option></select></label>
       <p class="hint" data-i="onbHint">Everything starts switched off. Enabling the service needs gate evidence from the founder.</p><p id="onberr" class="err" role="alert"></p><p id="onbok" class="ok" role="status"></p><button type="submit" data-i="onbCreate">Create centre</button></form>
     </div>
     <details><summary data-i="advanced">Advanced configuration</summary>
@@ -448,6 +448,7 @@
   <div class="row cf-actions"><button type="button" id="cfno" class="ghost">Keep it</button><button type="submit" id="cfok" class="danger">Confirm</button></div></form></dialog>
 <script src="passport-pkce.js"></script>
 <script src="app.js" type="module"></script>
+<script src="i18n/shell-words.js" defer></script>
 <script src="kiorly-shell.js" defer></script>
 </body>
 </html>

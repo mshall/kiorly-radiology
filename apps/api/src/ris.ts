@@ -1,7 +1,7 @@
 import { flagOn } from "./pacs-integration.ts";
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
-import { DomainError, MODALITIES, applyEvent, reportMachine, verifySeal } from "@kiorly/radiology-domain";
-import type { ReportVersion } from "@kiorly/radiology-domain";
+import { DomainError, MODALITIES, REPORT_LANGUAGES, applyEvent, reportMachine, verifySeal } from "@kiorly/radiology-domain";
+import type { ReportLanguage, ReportVersion } from "@kiorly/radiology-domain";
 import { buildWorklistItem, mppsToExamEvent } from "@kiorly/radiology-adapters";
 import type { MppsMessage } from "@kiorly/radiology-adapters";
 import { audit } from "./db.ts";
@@ -61,30 +61,30 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   const saveVersion = (c: Tx, orgId: string, v: ReportVersion) => c.query("insert into report_versions(report_id,version_no,org_id,state,data) values($1,$2,$3,$4,$5) on conflict (report_id,version_no) do update set state=excluded.state, data=excluded.data", [v.reportId, v.versionNo, orgId, v.state.state, JSON.stringify(v)]);
 
   // ================= Templates (per centre, versioned, EN and AR) =================
-  type TemplateIn = { modality: string; nameEn: string; nameAr?: string; language: "en" | "ar"; technique?: string; findings?: string; impression?: string };
+  type TemplateIn = { modality: string; nameEn: string; nameAr?: string; nameFr?: string; nameEs?: string; language: ReportLanguage; technique?: string; findings?: string; impression?: string };
   const validTemplate = (i: TemplateIn) => {
     if (!(i.modality in MODALITIES)) throw new DomainError("INVALID_TEMPLATE", "unknown modality");
-    if (!i.nameEn?.trim() || !["en", "ar"].includes(i.language)) throw new DomainError("INVALID_TEMPLATE", "name and language are required");
+    if (!i.nameEn?.trim() || !(REPORT_LANGUAGES as readonly string[]).includes(i.language)) throw new DomainError("INVALID_TEMPLATE", "name and language are required");
     if ([i.technique, i.findings, i.impression].some((x) => (x ?? "").length > 8000)) throw new DomainError("INVALID_TEMPLATE", "text too long");
   };
   async function createTemplate(p: Principal, i: TemplateIn) {
     requirePermission(p, "radiology.admin"); validTemplate(i);
     const id = randomUUID();
-    return db.tenant(p.orgId, async (c) => { await c.query("insert into report_templates(id,org_id,modality,name_en,name_ar,language,technique,findings,impression,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)", [id, p.orgId, i.modality, i.nameEn, i.nameAr ?? "", i.language, i.technique ?? "", i.findings ?? "", i.impression ?? "", p.userId]); await audit(c, p.orgId, p.userId, "TEMPLATE_CREATED", "template", id); return { id, version: 1 }; });
+    return db.tenant(p.orgId, async (c) => { await c.query("insert into report_templates(id,org_id,modality,name_en,name_ar,name_fr,name_es,language,technique,findings,impression,created_by) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)", [id, p.orgId, i.modality, i.nameEn, i.nameAr ?? "", i.nameFr ?? "", i.nameEs ?? "", i.language, i.technique ?? "", i.findings ?? "", i.impression ?? "", p.userId]); await audit(c, p.orgId, p.userId, "TEMPLATE_CREATED", "template", id); return { id, version: 1 }; });
   }
   async function updateTemplate(p: Principal, id: string, i: Partial<TemplateIn> & { active?: boolean }) {
     requirePermission(p, "radiology.admin");
     return db.tenant(p.orgId, async (c) => {
       const cur = nf((await c.query("select * from report_templates where id=$1 for update", [id])).rows[0], "template");
-      const m = { modality: i.modality ?? cur.modality, nameEn: i.nameEn ?? cur.name_en, nameAr: i.nameAr ?? cur.name_ar, language: (i.language ?? cur.language) as "en" | "ar", technique: i.technique ?? cur.technique, findings: i.findings ?? cur.findings, impression: i.impression ?? cur.impression };
+      const m = { modality: i.modality ?? cur.modality, nameEn: i.nameEn ?? cur.name_en, nameAr: i.nameAr ?? cur.name_ar, nameFr: i.nameFr ?? cur.name_fr ?? "", nameEs: i.nameEs ?? cur.name_es ?? "", language: (i.language ?? cur.language) as ReportLanguage, technique: i.technique ?? cur.technique, findings: i.findings ?? cur.findings, impression: i.impression ?? cur.impression };
       validTemplate(m);
-      await c.query("update report_templates set modality=$2,name_en=$3,name_ar=$4,language=$5,technique=$6,findings=$7,impression=$8,active=$9,version=version+1,updated_at=now() where id=$1", [id, m.modality, m.nameEn, m.nameAr, m.language, m.technique, m.findings, m.impression, i.active ?? cur.active]);
+      await c.query("update report_templates set modality=$2,name_en=$3,name_ar=$4,name_fr=$10,name_es=$11,language=$5,technique=$6,findings=$7,impression=$8,active=$9,version=version+1,updated_at=now() where id=$1", [id, m.modality, m.nameEn, m.nameAr, m.language, m.technique, m.findings, m.impression, i.active ?? cur.active, m.nameFr, m.nameEs]);
       await audit(c, p.orgId, p.userId, "TEMPLATE_UPDATED", "template", id, { version: cur.version + 1 }); return { id, version: cur.version + 1 };
     });
   }
   async function listTemplates(p: Principal, modality?: string) {
     requirePermission(p, "radiology.view");
-    return db.tenant(p.orgId, async (c) => (await c.query("select id, modality, name_en, name_ar, language, technique, findings, impression, version, active from report_templates where ($1::text is null or modality=$1) and ($2 or active) order by modality, name_en", [modality ?? null, p.permissions.includes("radiology.admin")])).rows);
+    return db.tenant(p.orgId, async (c) => (await c.query("select id, modality, name_en, name_ar, name_fr, name_es, language, technique, findings, impression, version, active from report_templates where ($1::text is null or modality=$1) and ($2 or active) order by modality, name_en", [modality ?? null, p.permissions.includes("radiology.admin")])).rows);
   }
   /** Copies a template into the open draft. The radiologist still edits and signs; a template never signs or releases anything. */
   async function applyTemplate(p: Principal, reportId: string, templateId: string) {
@@ -440,12 +440,15 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
 
   // ================= Super-admin onboarding of a radiology organisation =================
-  type Onboard = { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; kiorex: "CONNECTED" | "DISCONNECTED"; hostVerticals?: string[]; country?: string; branchName?: string; modalities: (keyof typeof PRESET)[]; equipmentAe?: Record<string, string>; releasePolicy?: { releaseRequiresPayment: boolean; peerReviewRequired: boolean; notifyPatient?: boolean; patientImages?: boolean }; enable?: { flags: string[]; gateEvidence: Record<string, string> } };
+  type Onboard = { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; /** marketplace connection; `kiorex` is the legacy wire name, still accepted */ kiorly?: "CONNECTED" | "DISCONNECTED"; kiorex?: "CONNECTED" | "DISCONNECTED"; hostVerticals?: string[]; country?: string; branchName?: string; modalities: (keyof typeof PRESET)[]; equipmentAe?: Record<string, string>; releasePolicy?: { releaseRequiresPayment: boolean; peerReviewRequired: boolean; notifyPatient?: boolean; patientImages?: boolean }; enable?: { flags: string[]; gateEvidence: Record<string, string> } };
   /** One call creates a usable centre: organisation, branch, department, a service and a machine per chosen modality, release policy, built-in report templates. Flags stay OFF unless enable is given with gate evidence. */
   async function onboardOrganization(p: Principal, i: Onboard) {
     requireRole(p, "KIORLY_ADMIN");
     if (!Array.isArray(i.modalities) || !i.modalities.length || i.modalities.some((m) => !(m in PRESET))) throw new DomainError("INVALID_ONBOARDING", `modalities must be a non-empty list of ${Object.keys(PRESET).join(", ")}`);
-    await setup.provisionOrganization(p, { id: i.id, name: i.name, orgCode: i.orgCode, structure: i.structure, kiorex: i.kiorex, hostVerticals: i.hostVerticals, country: i.country });
+    const connection = i.kiorly ?? i.kiorex;
+    if (connection !== "CONNECTED" && connection !== "DISCONNECTED") throw new DomainError("INVALID_ONBOARDING", "kiorly must be CONNECTED or DISCONNECTED");
+    // the shared framework still names this input `kiorex` (a package contract outside this repository); only the wire name here is renamed, additively
+    await setup.provisionOrganization(p, { id: i.id, name: i.name, orgCode: i.orgCode, structure: i.structure, kiorex: connection, hostVerticals: i.hostVerticals, country: i.country });
     const adm: Principal = { userId: p.userId, orgId: i.id, role: "STAFF", permissions: ["radiology.admin", "radiology.equipment.manage", "radiology.view"], departmentIds: "*" };
     const branchId = `${i.id}_b1`, deptId = `${i.id}_d1`;
     await setup.addBranch(adm, { id: branchId, name: i.branchName ?? "Main branch" });

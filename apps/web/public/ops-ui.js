@@ -1,9 +1,10 @@
+import { intl, legacy } from "./locale.js";
 // Wave 2 operations screens: digital forms (S03), insurance claims (S06), stock (S10) and data-subject requests (S19). Presentation only: the API decides
 // every rule (states, permissions, flags). Text is written with textContent only (strict CSP); every control has a visible label (axe).
 
 export function initOps({ api, tr, errText, el, $, toast, getLang }) {
   const fail = (e) => toast(errText(e), true);
-  const money = (m, cur) => new Intl.NumberFormat(getLang() === "ar" ? "ar-EG" : "en-GB", { style: "currency", currency: cur || "EGP" }).format((Number(m) || 0) / 100);
+  const money = (m, cur) => new Intl.NumberFormat(intl(getLang(), "en-GB"), { style: "currency", currency: cur || "EGP" }).format((Number(m) || 0) / 100);
   const btn = (label, fn, cls = "btn sm") => { const b = el("button", label, cls); b.type = "button"; b.addEventListener("click", async () => { b.disabled = true; try { await fn(); } catch (e) { fail(e); } finally { b.disabled = false; } }); return b; };
   const empty = (box, key) => box.replaceChildren(el("p", tr(key), "hint"));
 
@@ -14,7 +15,7 @@ export function initOps({ api, tr, errText, el, $, toast, getLang }) {
     if (!forms.length) return empty(box, "frmNone");
     const latest = new Map(); for (const f of forms) if (!latest.has(f.templateRef)) latest.set(f.templateRef, f);
     box.replaceChildren(...[...latest.values()].map((f) => {
-      const row = el("div", "", "item"); const title = f.title?.[getLang()] ?? f.title?.en ?? f.templateRef;
+      const row = el("div", "", "item"); const title = f.title?.[getLang()] ?? f.title?.[legacy(getLang())] ?? f.title?.en ?? f.templateRef;
       row.append(el("strong", `${title}`), el("span", ` · ${f.templateRef} v${f.version} · ${tr(`st_${f.status}`)}${f.requiresSignature ? ` · ${tr("frmSigned")}` : ""}`, "hint"));
       if (f.status === "DRAFT") row.append(btn(tr("frmPublish"), async () => { await api("POST", `/v1/forms/${encodeURIComponent(f.templateRef)}/publish`, {}); toast(tr("done")); await loadForms(); }));
       if (f.status === "PUBLISHED") row.append(btn(tr("frmRetire"), async () => { await api("POST", `/v1/forms/${encodeURIComponent(f.templateRef)}/retire`); toast(tr("done")); await loadForms(); }, "btn ghost sm"));
