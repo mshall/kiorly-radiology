@@ -85,11 +85,13 @@ test("clinical, consent, financial and legal keys are held: never served in Fren
   assert.equal(loc.buildCatalogue("ar", base, CAT.FR, CAT.HELD_FR), base.ar);
 });
 
+/** locale.js is a browser module without a declaration file: only what the tests call. */
+type Loc = { setRollout(f?: { fr?: boolean; es?: boolean }): void; selectable(): string[]; autonym(id: string): string; dirOf(id: string): string; initialLang(o: { url?: string; device?: string; system?: string[] }): string; choose(v: string): string | null; legacy(id: string): string; money(id: string, minor: number): string; buildCatalogue(id: string, base: { en: Record<string, string>; ar: Record<string, string> }, extra: Record<string, Record<string, string>>, held: string[]): Record<string, string> };
 async function localeModule() {
   const dir = mkdtempSync(join(tmpdir(), "rd-locale-"));
   cpSync(join(WEB, "locale.js"), join(dir, "locale.js"));
   cpSync(join(import.meta.dirname, "../../../node_modules/@kiorly/contracts/dist"), join(dir, "kiorly-i18n"), { recursive: true });
-  return await import(pathToFileURL(join(dir, "locale.js")).href) as typeof import("../../web/public/locale.js");
+  return await import(pathToFileURL(join(dir, "locale.js")).href) as unknown as Loc;
 }
 
 test("language transitions: fr and es are refused while OFF, resolved only when ON, URL never persists, Arabic and English as before", async () => {
