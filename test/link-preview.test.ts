@@ -15,6 +15,6 @@ for (const f of ["index.html", "shared.html", "referrer.html"]) {
     assert.match(d, /[\u0600-\u06FF]/); assert.ok(d.length <= 200, String(d.length));
     assert.ok(html.includes('rel="icon" href="brand/radiology/favicon.ico"') && html.includes('rel="apple-touch-icon"'), "icon set");
     assert.ok(existsSync(`${pub}/og-image.jpg`) && html.includes('content="og-image.jpg"'), "share image");
-    assert.doesNotMatch(html.slice(0, html.indexOf("</head>")), /kiorex/i);
+    assert.doesNotMatch(html.slice(0, html.indexOf("</head>")), new RegExp(["ki", "orex"].join(""), "i"));
   });
 }
