@@ -10,6 +10,9 @@ import { handlePartnerMarketplaceRead } from "./partner-marketplace-reads.ts";
 import type { TokenService, Principal } from "./auth.ts";
 import { RawResponse } from "./pacs-integration.ts";
 import { requestStats } from "@kiorly/engines";
+import { renderNotFound, renderPortal } from "./passport-portal/portal-render.ts";
+import { publicQrUrl } from "./passport-portal/portal-profile.core.ts";
+import { pickLocale } from "./passport-portal/portal-strings.ts";
 import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
 
 const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
@@ -464,6 +467,32 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   add("POST", "/partner/v1/inbound/events", partner(({ auth, body }) => app.partnerRelayEvent(auth, body)), false);
   add("GET", "/partner/v1/patients/:ref/reports", partner(({ auth, params, query }) => app.partnerPatientReports(auth, params[0]!, query.get("facilityId"))), false);
   add("GET", "/partner/v1/patients/:ref/reports/:id", partner(({ auth, params, query }) => app.partnerPatientReport(auth, params[0]!, params[1]!, query.get("facilityId"))), false);
+  // PASSPORT_SCALE_01 ps-09: staff side of the branded centre page (flag radiology.passport_portal_v1, launch-locked OFF; radiology.admin)
+  add("GET", "/v1/passport-portal", ({ p }) => app.getPortal(p));
+  add("PUT", "/v1/passport-portal", ({ p, body }) => app.upsertPortal(p, body ?? {}));
+  add("POST", "/v1/passport-portal/publish", ({ p }) => app.setPortalStatus(p, "PUBLISHED"));
+  add("POST", "/v1/passport-portal/unpublish", ({ p }) => app.setPortalStatus(p, "UNPUBLISHED"));
+  // Public branded page. No login and no patient data. An unknown slug, a draft, an unpublished portal and a flag-OFF organisation get the SAME 404 (same bytes), never indexed.
+  const portalLimiter = new RateLimiter(120, 60_000);
+  const PAGE_CSP = (frameAncestors: string[]) => `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors ${frameAncestors.length ? frameAncestors.join(" ") : "'none'"}`;
+  const pageHeaders = (extra: Record<string, string>) => ({ "content-type": "text/html; charset=utf-8", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", vary: "Accept-Language, Host", ...extra });
+  add("GET", "/p/:slug", async ({ params, query, headers }) => {
+    const locale = pickLocale(query.get("lang"), String(headers["accept-language"] ?? ""));
+    if (!portalLimiter.allow(`pp:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    let slug = ""; try { slug = decodeURIComponent(params[0]!).toLowerCase(); } catch { /* the same 404 */ }
+    const hit = await app.publicPortal(slug);
+    if (!hit) return new RawResponse(404, pageHeaders({ "cache-control": "no-store", "x-robots-tag": "noindex, nofollow", "content-security-policy": PAGE_CSP([]) }), Buffer.from(renderNotFound(locale)));
+    const host = String(headers.host ?? ""), proto = headers["x-forwarded-proto"] === "http" ? "http" : "https";
+    const base = /^[a-z0-9.-]{1,100}(:\d{1,5})?$/i.test(host) ? `${host.startsWith("localhost") || host.startsWith("127.") ? "http" : proto}://${host}` : "https://localhost";
+    return new RawResponse(200, pageHeaders({ "cache-control": "public, max-age=60", "x-robots-tag": "index, follow", "content-security-policy": PAGE_CSP(hit.widgetOrigins) }), Buffer.from(renderPortal(hit.portal, locale, publicQrUrl(base, hit.portal.slug, "qr"))));
+  }, false);
+  add("GET", "/v1/public/portal/:slug", async ({ params, headers }) => {
+    if (!portalLimiter.allow(`pj:${String(headers["x-forwarded-for"] ?? "local")}`)) throw new DomainError("RATE_LIMITED", "too many attempts");
+    let slug = ""; try { slug = decodeURIComponent(params[0]!).toLowerCase(); } catch { /* the same 404 */ }
+    const hit = await app.publicPortal(slug);
+    const h = { "content-type": "application/json", "x-robots-tag": hit ? "index, follow" : "noindex, nofollow", "cache-control": hit ? "public, max-age=60" : "no-store" };
+    return hit ? new RawResponse(200, h, Buffer.from(JSON.stringify(hit.portal))) : new RawResponse(404, h, Buffer.from(JSON.stringify({ error: "NOT_FOUND" })));
+  }, false);
   add("GET", "/healthz", async () => ({ ok: true }), false);
   add("GET", "/readyz", async () => { await app.ready(); return { ok: true }; }, false);
   add("GET", "/metrics", async ({ headers }) => {
