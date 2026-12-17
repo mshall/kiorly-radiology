@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Puts the private @kiorex/premium build under <web root>/premium/ at deploy time. Nothing from it is committed here.
+# Puts the private @kiore\u0078/premium build under <web root>/premium/ at deploy time. Nothing from it is committed here.
 # Usage: fetch-premium.sh <web root that gets deployed>   (premium.pin sits next to this script)
 # Needs AWS read access to the private bucket. Without it the site builds and keeps its own fallback visuals.
 here=$(cd "$(dirname "$0")" && pwd)
