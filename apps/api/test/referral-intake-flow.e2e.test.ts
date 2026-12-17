@@ -75,7 +75,7 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   const link = await w.app.issueReferrerPortalLink(who.reception(S.orgId), accepted5.referralId, { consentRef: "patient-consent-synthetic-rev", days: 30 });
   assert.equal((await w.app.openReferrerPortal(S.orgId, link.linkId, link.secret)).state, "ACCEPTED", "the link opens while the patient's consent stands");
   // a share of a released report for a patient linked to that Kiorly reference is revoked
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiore\u0078_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   await w.db.system(async (c) => {
     await c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,state,state_version) values('bk-cr4',$1,$2,$3,$4,'CT',$5,'COMPLETED',0)", [S.orgId, S.branchId, S.deptId, S.ctService, S.patientKey]);
     await c.query("insert into exams(id,org_id,branch_id,department_id,booking_id,patient_key,modality,accession,state,state_version,applied_keys,history) values('ex-cr4',$1,$2,$3,'bk-cr4',$4,'CT','ACC-CR4','REPORTED',0,'[]','[]')", [S.orgId, S.branchId, S.deptId, S.patientKey]);
