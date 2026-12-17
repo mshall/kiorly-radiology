@@ -12,3 +12,7 @@ scripts/ui-review/out/
 # Local scratch
 reports/
 dist-kvf/
+
+# licensed visuals are fetched at deploy time (scripts/fetch-premium.sh); only the empty manifest is committed
+apps/web/public/premium/*
+!apps/web/public/premium/manifest.json

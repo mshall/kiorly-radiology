@@ -6,6 +6,7 @@ const nameOf = (o, l) => (o["name_" + l] || (l === "ar" ? o.name_ar : "") || o.n
 import { renderDocument } from "./sealed-view.js";
 import { confirmAction, emptyState } from "./ux.js";
 import { enhanceCards } from "./kiorly-cards.js";
+import { mountTwinlit } from "./twinlit-ui.js";
 
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -71,6 +72,7 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
       if (run !== overview.run) return;
       cardsEl.replaceChildren(cards); attnEl.replaceChildren(...attn.childNodes);
       status.textContent = `${from} - ${to}`;
+      if (can("radiology.admin")) void mountTwinlit($("#twinlit"), { api, lang: getLang(), openCritical: open.length }).catch(() => {}); // licensed overview, only where the package is on the site
     } catch (e) { if (run === overview.run) status.textContent = errText(e); }
   }
   $("#ovrefresh").addEventListener("click", overview);

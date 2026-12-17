@@ -322,6 +322,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   add("GET", "/v1/gateway/listener-status", ({ p }) => app.gatewayListenerStatus(p)); // R07: the DICOM listener starts only when radiology.edge_gateway is on
   add("POST", "/v1/exams/:id/repeat", ({ p, params, body }) => app.repeatExam(p, params[0]!, String(body?.reason ?? "")));
   add("GET", "/v1/kpis", ({ p, query }) => app.kpis(p, query.get("from") ?? "", query.get("to") ?? ""));
+  add("GET", "/v1/kpis/daily", ({ p, query }) => app.kpisDaily(p, query.get("days") ?? undefined)); // dashboard chart: exams per local day, this centre only
   add("GET", "/v1/notifications/status", ({ p }) => app.notificationStatus(p));
   add("GET", "/v1/exams/:id/detail", ({ p, params }) => app.examDetail(p, params[0]!));
   add("GET", "/v1/exams", ({ p, query }) => app.listExams(p, query.get("state") ?? undefined));
