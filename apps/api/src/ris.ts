@@ -398,6 +398,26 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
     });
   }
 
+  /**
+   * Exams created per day in the centre's own time zone for the last `days` days and the same number of days before (the management dashboard chart).
+   * Read-only over existing rows, this organisation only, nothing estimated: a day with no exams is a real zero. Timestamps are converted from UTC to the
+   * centre's zone before the day is taken, so an exam at 23:30 local is counted on its local day.
+   */
+  async function kpisDaily(p: Principal, daysRaw?: string) {
+    requirePermission(p, "radiology.admin");
+    const days = Math.min(30, Math.max(7, Math.round(Number(daysRaw) || 14)));
+    return db.tenant(p.orgId, async (c) => {
+      const tz = ((await c.query("select timezone from organizations where id=$1", [p.orgId])).rows[0]?.timezone as string | undefined) || "Africa/Cairo";
+      const rows = (await c.query(
+        "with t as (select (now() at time zone $1)::date today), d as (select generate_series(t.today - ($2::int * 2 - 1), t.today, interval '1 day')::date dd from t) select to_char(d.dd,'YYYY-MM-DD') as day, (select count(*)::int from exams e where (e.created_at at time zone $1)::date = d.dd) as n from d order by d.dd",
+        [tz, days])).rows as { day: string; n: number }[];
+      const mod = (await c.query(
+        "with t as (select (now() at time zone $1)::date today) select e.modality, count(*)::int exams from exams e, t where (e.created_at at time zone $1)::date between t.today - ($2::int - 1) and t.today group by 1 order by 2 desc, 1",
+        [tz, days])).rows as { modality: string; exams: number }[];
+      return { days, timezone: tz, labels: rows.slice(days).map((r) => r.day), exams: rows.slice(days).map((r) => r.n), previous: rows.slice(0, days).map((r) => r.n), byModality: mod };
+    });
+  }
+
   // ================= Notifications (transactional queue, retry with backoff, dead letter) =================
   async function queueNotification(c: Tx, orgId: string, n: { key: string; recipient: string; template: string; channel: "PUSH" | "SMS" | "EMAIL"; data?: Record<string, string> }) {
     await c.query("insert into notifications_log(org_id,idempotency_key,recipient,template,channel,data) values($1,$2,$3,$4,$5,$6) on conflict (idempotency_key) do nothing", [orgId, n.key, n.recipient, n.template, n.channel, JSON.stringify(n.data ?? {})]);
@@ -537,6 +557,6 @@ export function risApi(d: Deps, hooks: { completeAcquisition: (p: Principal, exa
   }
 
   return { gatewayListenerStatus, reassignReport, whoami, sealedDocumentJson, examDetail, listExams, listBookings, listCritical, catalog, ready, opsGauges, createTemplate, updateTemplate, listTemplates, applyTemplate, reviewReport, peerReviewQueue, requireApprovedReview, verifyReportPublic, sealedDocument, createShare, patientShare, listShares, revokeShare, openShare,
-    patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis,
+    patientReport, patientDocument, patientImageAccess, patientReportList, listCharges, voidCharge, issueInvoice, listInvoices, exportChargesCsv, setAeTitle, modalityWorklist, applyMpps, kpis, kpisDaily,
     onReportReleased, releasedReportDocument, notifyTick, reminderTick, notificationStatus, onboardOrganization, queueNotification };
 }

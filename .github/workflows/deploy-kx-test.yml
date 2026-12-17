@@ -85,6 +85,9 @@ jobs:
           provenance: false
           tags: ${{ env.KX_ECR_REGISTRY }}/radiology-api:${{ steps.meta.outputs.short_sha }}
 
+      - name: Licensed visuals (private package, pinned; without access the overview is simply not shown)
+        run: bash scripts/fetch-premium.sh apps/web/public
+
       - name: Build and push radiology-web (arm64)
         uses: docker/build-push-action@v6
         with:

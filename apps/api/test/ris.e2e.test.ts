@@ -220,6 +220,31 @@ test("KPIs: volume, turnaround, critical acknowledgement, utilisation, no-show",
   assert.equal((await w.app.listCritical(adm))[0].acknowledged, true);
 });
 
+test("daily exam series for the dashboard: this centre only, local days (UTC converted first), real zeros, admin only", async () => {
+  const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "kpid" }); const adm = who.admin(s.orgId);
+  const other = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "kpido" });
+  await w.db.system((c) => c.query("update organizations set timezone='Asia/Karachi' where id=$1", [s.orgId])); // UTC+5, no daylight saving
+  const a = await fullFlow(w, s, { hh: "09" }), b = await fullFlow(w, s, { hh: "10" }), o = await fullFlow(w, other, { hh: "09" });
+  const DAY = 86_400_000, local = (t: number) => new Date(t + 5 * 3_600_000).toISOString().slice(0, 10);
+  const todayLocal = local(Date.now());
+  const at = (daysAgo: number, utcHour: number) => { const x = new Date(Date.now() - daysAgo * DAY); x.setUTCHours(utcHour, 0, 0, 0); return x; };
+  // 20:00 UTC three days ago is 01:00 the next local day: it counts on the local day, not the UTC one
+  const t1 = at(3, 20); await w.db.system((c) => c.query("update exams set created_at=$2 where id=$1", [a.examId, t1]));
+  const t2 = at(20, 12); await w.db.system((c) => c.query("update exams set created_at=$2 where id=$1", [b.examId, t2])); // in the previous 14 days
+  await w.db.system((c) => c.query("update exams set created_at=$2 where id=$1", [o.examId, t1])); // another centre: never counted here
+  const r = await w.app.kpisDaily(adm, "14");
+  assert.equal(r.days, 14); assert.equal(r.timezone, "Asia/Karachi");
+  assert.equal(r.exams.length, 14); assert.equal(r.previous.length, 14); assert.equal(r.labels.length, 14);
+  assert.equal(r.labels.at(-1), todayLocal);
+  assert.equal(r.exams[r.labels.indexOf(local(t1.getTime()))], 1, "counted on its local day");
+  assert.equal(r.exams.reduce((x: number, y: number) => x + y, 0), 1, "only this centre's exam in the last 14 days");
+  assert.equal(r.previous.reduce((x: number, y: number) => x + y, 0), 1, "the older exam is in the period before");
+  assert.ok(r.exams.filter((n: number) => n === 0).length >= 12, "quiet days are real zeros");
+  assert.deepEqual(r.byModality, [{ modality: "CT", exams: 1 }]);
+  assert.equal((await w.app.kpisDaily(adm, "3")).days, 7, "the window is kept between 7 and 30 days");
+  await rejectsCode(w.app.kpisDaily(who.reception(s.orgId), "14"), "FORBIDDEN");
+});
+
 test("notifications: queued with the release, delivered by the worker, retried with backoff, dead-lettered, never sent inside the transaction", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ntf" }); const adm = who.admin(s.orgId);
   await w.app.notifyTick(); const f = await fullFlow(w, s, { hh: "09" }); const before = w.notify.sent.filter((x) => x.key.startsWith("rpt-ready")).length;
