@@ -1,0 +1,45 @@
+{
+ "id": "report-sign-radiologist",
+ "guideId": "radiology.clinician.sign-release",
+ "locale": "ar",
+ "viewport": {
+  "width": 1600,
+  "height": 1500
+ },
+ "source": "synthetic demo centre on a private local stack",
+ "callouts": [
+  {
+   "n": 1,
+   "labelKey": "rad",
+   "step": "s1",
+   "box": {
+    "x": 1363,
+    "y": 329,
+    "width": 226,
+    "height": 40
+   }
+  },
+  {
+   "n": 2,
+   "labelKey": "reportEditor",
+   "step": "s2",
+   "box": {
+    "x": 57,
+    "y": 139,
+    "width": 870,
+    "height": 32
+   }
+  },
+  {
+   "n": 3,
+   "labelKey": "sign",
+   "step": "s3",
+   "box": {
+    "x": 490,
+    "y": 1239,
+    "width": 196,
+    "height": 40
+   }
+  }
+ ]
+}

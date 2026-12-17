@@ -1,0 +1,101 @@
+{
+ "product": "radiology",
+ "sourceVersion": "6d4334d",
+ "generated": "2026-12-17",
+ "denominators": {
+  "uiControlsAndFields": 167,
+  "sidebarEntries": 11,
+  "routes": 11,
+  "apiActions": 332,
+  "guideArticles": 11,
+  "permissionKeys": 22
+ },
+ "covered": {
+  "uiRows": 43,
+  "uiPercent": 25.7,
+  "sidebarEntriesWithGuide": 5,
+  "apiActionsReferenced": 30
+ },
+ "byLocale": {
+  "ar": {
+   "articles": 11,
+   "authored": 11,
+   "reviewStatus": "SOURCE_REVIEW_PENDING",
+   "needsNativeReview": 8
+  },
+  "en": {
+   "articles": 11,
+   "authored": 11,
+   "reviewStatus": "SOURCE",
+   "needsNativeReview": 8
+  },
+  "fr": {
+   "articles": 11,
+   "authored": 11,
+   "reviewStatus": "MACHINE_DRAFT",
+   "needsNativeReview": 8
+  },
+  "es": {
+   "articles": 11,
+   "authored": 11,
+   "reviewStatus": "MACHINE_DRAFT",
+   "needsNativeReview": 8
+  }
+ },
+ "bySurface": {
+  "web": {
+   "rows": 167,
+   "covered": 43
+  }
+ },
+ "byRoute": {
+  "(shared component)": {
+   "rows": 38,
+   "covered": 17
+  },
+  "/app/#integrations": {
+   "rows": 32,
+   "covered": 0
+  },
+  "/app/#admin": {
+   "rows": 23,
+   "covered": 1
+  },
+  "/app/#ops": {
+   "rows": 19,
+   "covered": 0
+  },
+  "/app/#rad": {
+   "rows": 18,
+   "covered": 12
+  },
+  "/app/#patients": {
+   "rows": 15,
+   "covered": 0
+  },
+  "/app/#reception": {
+   "rows": 14,
+   "covered": 11
+  },
+  "/app/#overview": {
+   "rows": 6,
+   "covered": 1
+  },
+  "/app/#schedule": {
+   "rows": 1,
+   "covered": 1
+  },
+  "/app/#billing": {
+   "rows": 1,
+   "covered": 0
+  }
+ },
+ "uncoveredSidebarEntries": [
+  "/app/#overview",
+  "/app/#patients",
+  "/app/#critical",
+  "/app/#ops",
+  "/app/#admin",
+  "/app/#integrations"
+ ]
+}

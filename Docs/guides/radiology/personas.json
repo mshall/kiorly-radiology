@@ -1,0 +1,7 @@
+{
+  "note": "Validation aid only. referenceRole is the shipped development role whose grants must be able to reach every unconditional step; it never appears in guide text or predicates, which use permission keys.",
+  "frontdesk": { "referenceRole": "reception", "endsAtHandoff": false },
+  "technician": { "referenceRole": "technician", "endsAtHandoff": true },
+  "clinician": { "referenceRole": "radiologist", "endsAtHandoff": false },
+  "manager": { "referenceRole": "admin", "endsAtHandoff": false }
+}

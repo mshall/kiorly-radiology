@@ -1,0 +1,2261 @@
+[
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 128,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 135,
+  "kind": "button",
+  "keys": [
+   "anRun"
+  ],
+  "labelEn": "Show",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 135,
+  "kind": "button",
+  "keys": [
+   "anCsv"
+  ],
+  "labelEn": "Download CSV",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 128,
+  "kind": "field",
+  "keys": [
+   "from"
+  ],
+  "labelEn": "From",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 128,
+  "kind": "field",
+  "keys": [
+   "to"
+  ],
+  "labelEn": "To",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#overview",
+  "line": 135,
+  "kind": "field",
+  "keys": [
+   "anBy"
+  ],
+  "labelEn": "Group by",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 143,
+  "kind": "button",
+  "keys": [
+   "prevDay"
+  ],
+  "labelEn": "‹",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 143,
+  "kind": "button",
+  "keys": [
+   "nextDay"
+  ],
+  "labelEn": "›",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 144,
+  "kind": "button",
+  "keys": [
+   "bkNew"
+  ],
+  "labelEn": "New booking",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 157,
+  "kind": "button",
+  "keys": [
+   "create"
+  ],
+  "labelEn": "Create",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 157,
+  "kind": "button",
+  "keys": [
+   "cancel"
+  ],
+  "labelEn": "Cancel",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 159,
+  "kind": "button",
+  "keys": [
+   "claim"
+  ],
+  "labelEn": "Claim",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 143,
+  "kind": "field",
+  "keys": [
+   "schedDate"
+  ],
+  "labelEn": "Date",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 151,
+  "kind": "field",
+  "keys": [
+   "svc"
+  ],
+  "labelEn": "Service",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 152,
+  "kind": "field",
+  "keys": [
+   "patient"
+  ],
+  "labelEn": "Patient",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 153,
+  "kind": "field",
+  "keys": [
+   "machine"
+  ],
+  "labelEn": "Machine",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 154,
+  "kind": "field",
+  "keys": [
+   "start"
+  ],
+  "labelEn": "Start",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 155,
+  "kind": "field",
+  "keys": [
+   "refId"
+  ],
+  "labelEn": "Referral ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 159,
+  "kind": "field",
+  "keys": [
+   "refRef"
+  ],
+  "labelEn": "Reference",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#reception",
+  "line": 159,
+  "kind": "field",
+  "keys": [
+   "patientProof"
+  ],
+  "labelEn": "Patient proof",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 175,
+  "kind": "button",
+  "keys": [
+   "ptLookup"
+  ],
+  "labelEn": "Look up",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 175,
+  "kind": "button",
+  "keys": [
+   "ptRegister"
+  ],
+  "labelEn": "Register new patient",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 184,
+  "kind": "button",
+  "keys": [
+   "ppRead"
+  ],
+  "labelEn": "Read code",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 184,
+  "kind": "button",
+  "keys": [
+   "ppCamera"
+  ],
+  "labelEn": "Scan with camera",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 165,
+  "kind": "field",
+  "keys": [
+   "ptName"
+  ],
+  "labelEn": "Full name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 166,
+  "kind": "field",
+  "keys": [
+   "ptDob"
+  ],
+  "labelEn": "Date of birth",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 167,
+  "kind": "field",
+  "keys": [
+   "ptSex"
+  ],
+  "labelEn": "Sex",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 168,
+  "kind": "field",
+  "keys": [
+   "ptPhone"
+  ],
+  "labelEn": "Phone",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 169,
+  "kind": "field",
+  "keys": [
+   "ptNid"
+  ],
+  "labelEn": "National ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 170,
+  "kind": "field",
+  "keys": [
+   "regType"
+  ],
+  "labelEn": "Registration type",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 171,
+  "kind": "field",
+  "keys": [
+   "regGuardian"
+  ],
+  "labelEn": "Guardian name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 172,
+  "kind": "field",
+  "keys": [
+   "regRelation"
+  ],
+  "labelEn": "Relationship",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 173,
+  "kind": "field",
+  "keys": [
+   "regPassport"
+  ],
+  "labelEn": "Passport number (only the last 4 are kept)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 174,
+  "kind": "field",
+  "keys": [
+   "regCountry"
+  ],
+  "labelEn": "Issuing country code",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#patients",
+  "line": 183,
+  "kind": "field",
+  "keys": [
+   "ppToken"
+  ],
+  "labelEn": "Code text",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#schedule",
+  "line": 193,
+  "kind": "button",
+  "keys": [
+   "schedShow"
+  ],
+  "labelEn": "Show day",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#schedule",
+  "line": 192,
+  "kind": "field",
+  "keys": [
+   "schedDate"
+  ],
+  "labelEn": "Date",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#tech",
+  "line": 198,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#tech",
+  "line": 201,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 206,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 228,
+  "kind": "button",
+  "keys": [
+   "saveDraft"
+  ],
+  "labelEn": "Save draft",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 228,
+  "kind": "button",
+  "keys": [
+   "submitReview"
+  ],
+  "labelEn": "Send for peer review",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 228,
+  "kind": "button",
+  "keys": [
+   "sign"
+  ],
+  "labelEn": "Sign",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 228,
+  "kind": "button",
+  "keys": [
+   "release"
+  ],
+  "labelEn": "Release",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 230,
+  "kind": "button",
+  "keys": [
+   "viewImages"
+  ],
+  "labelEn": "Open images",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 230,
+  "kind": "button",
+  "keys": [
+   "sealedDoc"
+  ],
+  "labelEn": "Sealed document",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 230,
+  "kind": "button",
+  "keys": [
+   "share"
+  ],
+  "labelEn": "Share",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 230,
+  "kind": "button",
+  "keys": [
+   "amend"
+  ],
+  "labelEn": "Amend or add addendum",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 230,
+  "kind": "button",
+  "keys": [
+   "raiseCritical"
+  ],
+  "labelEn": "Critical result",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 216,
+  "kind": "field",
+  "keys": [
+   "tplLabel"
+  ],
+  "labelEn": "Report layout",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 216,
+  "kind": "field",
+  "keys": [
+   "tplSaved"
+  ],
+  "labelEn": "Centre template",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 218,
+  "kind": "field",
+  "keys": [
+   "technique"
+  ],
+  "labelEn": "Technique",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 219,
+  "kind": "field",
+  "keys": [
+   "findings"
+  ],
+  "labelEn": "Findings",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 220,
+  "kind": "field",
+  "keys": [
+   "impression"
+  ],
+  "labelEn": "Impression",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 222,
+  "kind": "field",
+  "keys": [
+   "saScheme"
+  ],
+  "labelEn": "Scheme",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 223,
+  "kind": "field",
+  "keys": [
+   "saCategory"
+  ],
+  "labelEn": "Category",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 224,
+  "kind": "field",
+  "keys": [
+   "saSide"
+  ],
+  "labelEn": "Side",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#rad",
+  "line": 226,
+  "kind": "field",
+  "keys": [
+   "reportLang"
+  ],
+  "labelEn": "Report language",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#critical",
+  "line": 238,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#billing",
+  "line": 243,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#billing",
+  "line": 243,
+  "kind": "button",
+  "keys": [
+   "exportCsv"
+  ],
+  "labelEn": "Export CSV",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#billing",
+  "line": 247,
+  "kind": "button",
+  "keys": [
+   "anRun"
+  ],
+  "labelEn": "Show",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#billing",
+  "line": 247,
+  "kind": "field",
+  "keys": [
+   "from"
+  ],
+  "labelEn": "From",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#billing",
+  "line": 247,
+  "kind": "field",
+  "keys": [
+   "to"
+  ],
+  "labelEn": "To",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 266,
+  "kind": "button",
+  "keys": [
+   "frmSave"
+  ],
+  "labelEn": "Save draft",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 278,
+  "kind": "button",
+  "keys": [
+   "skReceive"
+  ],
+  "labelEn": "Receive",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 278,
+  "kind": "button",
+  "keys": [
+   "skExpire"
+  ],
+  "labelEn": "Write off expired lots",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 290,
+  "kind": "button",
+  "keys": [
+   "dsReceive"
+  ],
+  "labelEn": "Record request",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 262,
+  "kind": "field",
+  "keys": [
+   "frmRef"
+  ],
+  "labelEn": "Form reference",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 263,
+  "kind": "field",
+  "keys": [
+   "frmKind"
+  ],
+  "labelEn": "Kind",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 264,
+  "kind": "field",
+  "keys": [
+   "frmTitleEn"
+  ],
+  "labelEn": "Title (English)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 264,
+  "kind": "field",
+  "keys": [
+   "frmTitleAr"
+  ],
+  "labelEn": "Title (Arabic)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 265,
+  "kind": "field",
+  "keys": [
+   "frmFields"
+  ],
+  "labelEn": "Questions",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 276,
+  "kind": "field",
+  "keys": [
+   "skSku"
+  ],
+  "labelEn": "Item code",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 276,
+  "kind": "field",
+  "keys": [
+   "skLocation"
+  ],
+  "labelEn": "Location",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 276,
+  "kind": "field",
+  "keys": [
+   "skQty"
+  ],
+  "labelEn": "Quantity",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 277,
+  "kind": "field",
+  "keys": [
+   "skLot"
+  ],
+  "labelEn": "Lot number",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 277,
+  "kind": "field",
+  "keys": [
+   "skExpires"
+  ],
+  "labelEn": "Expires on",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 288,
+  "kind": "field",
+  "keys": [
+   "dsPatient"
+  ],
+  "labelEn": "Patient key",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#ops",
+  "line": 289,
+  "kind": "field",
+  "keys": [
+   "dsKind"
+  ],
+  "labelEn": "Request",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 295,
+  "kind": "button",
+  "keys": [
+   "staffInvite"
+  ],
+  "labelEn": "Invite staff member",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 302,
+  "kind": "button",
+  "keys": [
+   "staffInvite"
+  ],
+  "labelEn": "Invite staff member",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 302,
+  "kind": "button",
+  "keys": [
+   "cancel"
+  ],
+  "labelEn": "Cancel",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 314,
+  "kind": "button",
+  "keys": [
+   "credAdd"
+  ],
+  "labelEn": "Add credential",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 327,
+  "kind": "button",
+  "keys": [
+   "saveTemplate"
+  ],
+  "labelEn": "Save template",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 330,
+  "kind": "button",
+  "keys": [
+   "saveSettings"
+  ],
+  "labelEn": "Save",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 343,
+  "kind": "button",
+  "keys": [
+   "onbCreate"
+  ],
+  "labelEn": "Create centre",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 347,
+  "kind": "button",
+  "keys": [
+   "saveSettings"
+  ],
+  "labelEn": "Save",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 348,
+  "kind": "button",
+  "keys": [
+   "saveSettings"
+  ],
+  "labelEn": "Save",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 298,
+  "kind": "field",
+  "keys": [
+   "staffPhone"
+  ],
+  "labelEn": "Mobile number",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 299,
+  "kind": "field",
+  "keys": [
+   "loginRole"
+  ],
+  "labelEn": "Role",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 300,
+  "kind": "field",
+  "keys": [
+   "staffName"
+  ],
+  "labelEn": "Name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 310,
+  "kind": "field",
+  "keys": [
+   "credStaff"
+  ],
+  "labelEn": "Staff reference",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 311,
+  "kind": "field",
+  "keys": [
+   "credKind"
+  ],
+  "labelEn": "Credential",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 312,
+  "kind": "field",
+  "keys": [
+   "credIssuer"
+  ],
+  "labelEn": "Issuer",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 312,
+  "kind": "field",
+  "keys": [
+   "credNumber"
+  ],
+  "labelEn": "Number",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 313,
+  "kind": "field",
+  "keys": [
+   "credIssued"
+  ],
+  "labelEn": "Issued on",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 313,
+  "kind": "field",
+  "keys": [
+   "credExpires"
+  ],
+  "labelEn": "Expires on",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 324,
+  "kind": "field",
+  "keys": [
+   "modality"
+  ],
+  "labelEn": "Modality",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 324,
+  "kind": "field",
+  "keys": [
+   "reportLang"
+  ],
+  "labelEn": "Language",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 325,
+  "kind": "field",
+  "keys": [
+   "tplName"
+  ],
+  "labelEn": "Name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 325,
+  "kind": "field",
+  "keys": [
+   "tplNameAr"
+  ],
+  "labelEn": "Arabic name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 326,
+  "kind": "field",
+  "keys": [
+   "technique"
+  ],
+  "labelEn": "Technique",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 326,
+  "kind": "field",
+  "keys": [
+   "findings"
+  ],
+  "labelEn": "Findings",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 326,
+  "kind": "field",
+  "keys": [
+   "impression"
+  ],
+  "labelEn": "Impression",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 330,
+  "kind": "field",
+  "keys": [
+   "reason"
+  ],
+  "labelEn": "Reason",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 339,
+  "kind": "field",
+  "keys": [
+   "onbId"
+  ],
+  "labelEn": "Organisation ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 339,
+  "kind": "field",
+  "keys": [
+   "onbCode"
+  ],
+  "labelEn": "Code (2-6 letters)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 340,
+  "kind": "field",
+  "keys": [
+   "onbName"
+  ],
+  "labelEn": "Centre name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 342,
+  "kind": "field",
+  "keys": [
+   "onbConn"
+  ],
+  "labelEn": "Kiorly marketplace",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 347,
+  "kind": "field",
+  "keys": [
+   "reason"
+  ],
+  "labelEn": "Reason",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#admin",
+  "line": 348,
+  "kind": "field",
+  "keys": [
+   "reason"
+  ],
+  "labelEn": "Reason",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 351,
+  "kind": "button",
+  "keys": [
+   "refresh"
+  ],
+  "labelEn": "Refresh",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 360,
+  "kind": "button",
+  "keys": [
+   "cxSave"
+  ],
+  "labelEn": "Save",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 361,
+  "kind": "button",
+  "keys": [
+   "cxTerms"
+  ],
+  "labelEn": "Accept the Kiorly marketplace terms",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 365,
+  "kind": "button",
+  "keys": [
+   "cxSend"
+  ],
+  "labelEn": "Send the request to Kiorly",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 388,
+  "kind": "button",
+  "keys": [
+   "ixSave"
+  ],
+  "labelEn": "Save",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 388,
+  "kind": "button",
+  "keys": [
+   "ixTest"
+  ],
+  "labelEn": "Test connection",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 390,
+  "kind": "button",
+  "keys": [
+   "ixDisable"
+  ],
+  "labelEn": "Disable",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 396,
+  "kind": "button",
+  "keys": [
+   "ixSecretStore"
+  ],
+  "labelEn": "Store secret",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 402,
+  "kind": "button",
+  "keys": [
+   "ixSync"
+  ],
+  "labelEn": "Find study in the archive",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 402,
+  "kind": "button",
+  "keys": [
+   "ixStudy"
+  ],
+  "labelEn": "Study status",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 402,
+  "kind": "button",
+  "keys": [
+   "ixLaunch"
+  ],
+  "labelEn": "Open viewer",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 402,
+  "kind": "button",
+  "keys": [
+   "ixAttach"
+  ],
+  "labelEn": "Attach report to archive",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 415,
+  "kind": "button",
+  "keys": [
+   "ixConnect"
+  ],
+  "labelEn": "Connect Google Drive",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 418,
+  "kind": "button",
+  "keys": [
+   "ixExportReport"
+  ],
+  "labelEn": "Export report",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 418,
+  "kind": "button",
+  "keys": [
+   "ixExportImages"
+  ],
+  "labelEn": "Export images",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 419,
+  "kind": "button",
+  "keys": [
+   "ixDisconnect"
+  ],
+  "labelEn": "Disconnect and revoke access",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 360,
+  "kind": "field",
+  "keys": [
+   "cxPayout"
+  ],
+  "labelEn": "Payout label (never a bank account number)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 363,
+  "kind": "field",
+  "keys": [
+   "cxEnrolment"
+  ],
+  "labelEn": "Enrolment code from Kiorly",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 364,
+  "kind": "field",
+  "keys": [
+   "cxEmail"
+  ],
+  "labelEn": "Contact e-mail (optional)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 376,
+  "kind": "field",
+  "keys": [
+   "ixBaseUrl"
+  ],
+  "labelEn": "DICOMweb address (HTTPS)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 377,
+  "kind": "field",
+  "keys": [
+   "ixAuth"
+  ],
+  "labelEn": "Authentication",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 379,
+  "kind": "field",
+  "keys": [
+   "ixUserRef"
+  ],
+  "labelEn": "Username secret",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 380,
+  "kind": "field",
+  "keys": [
+   "ixPassRef"
+  ],
+  "labelEn": "Password secret",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 381,
+  "kind": "field",
+  "keys": [
+   "ixCaRef"
+  ],
+  "labelEn": "Server certificate authority secret (optional)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 382,
+  "kind": "field",
+  "keys": [
+   "ixCertRef"
+  ],
+  "labelEn": "Client certificate secret (optional)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 383,
+  "kind": "field",
+  "keys": [
+   "ixKeyRef"
+  ],
+  "labelEn": "Client key secret (optional)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 384,
+  "kind": "field",
+  "keys": [
+   "ixTimeout"
+  ],
+  "labelEn": "Timeout (milliseconds)",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 385,
+  "kind": "field",
+  "keys": [
+   "ixViewer"
+  ],
+  "labelEn": "Viewer address template",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 390,
+  "kind": "field",
+  "keys": [
+   "reason"
+  ],
+  "labelEn": "Reason",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 394,
+  "kind": "field",
+  "keys": [
+   "ixSecretName"
+  ],
+  "labelEn": "Secret name",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 395,
+  "kind": "field",
+  "keys": [
+   "ixSecretValue"
+  ],
+  "labelEn": "Secret value",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 400,
+  "kind": "field",
+  "keys": [
+   "ixExamId"
+  ],
+  "labelEn": "Examination ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 401,
+  "kind": "field",
+  "keys": [
+   "ixReportId"
+  ],
+  "labelEn": "Report ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 417,
+  "kind": "field",
+  "keys": [
+   "ixSourceId"
+  ],
+  "labelEn": "Report ID or examination ID",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "route": "/app/#integrations",
+  "line": 419,
+  "kind": "field",
+  "keys": [
+   "reason"
+  ],
+  "labelEn": "Reason",
+  "guards": []
+ },
+ {
+  "file": "apps/web/public/app.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/connect-ui.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/integrations.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/ops-ui.js",
+  "route": "/app/#ops",
+  "line": 43,
+  "kind": "button",
+  "keys": [
+   "submit"
+  ],
+  "labelEn": "submit",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ops-ui.js",
+  "route": "/app/#ops",
+  "line": 43,
+  "kind": "button",
+  "keys": [
+   "cancel"
+  ],
+  "labelEn": "cancel",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ops-ui.js",
+  "route": "/app/#ops",
+  "line": 43,
+  "kind": "button",
+  "keys": [
+   "review"
+  ],
+  "labelEn": "review",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ops-ui.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/quality-ui.js",
+  "route": null,
+  "line": 81,
+  "kind": "button",
+  "keys": [
+   "credVerify"
+  ],
+  "labelEn": "credVerify",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/quality-ui.js",
+  "route": null,
+  "line": 82,
+  "kind": "button",
+  "keys": [
+   "credSuspend"
+  ],
+  "labelEn": "credSuspend",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/quality-ui.js",
+  "route": null,
+  "line": 83,
+  "kind": "button",
+  "keys": [
+   "credRevoke"
+  ],
+  "labelEn": "credRevoke",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/quality-ui.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 125,
+  "kind": "button",
+  "keys": [
+   "confirm"
+  ],
+  "labelEn": "confirm",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 126,
+  "kind": "button",
+  "keys": [
+   "checkIn"
+  ],
+  "labelEn": "checkIn",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 126,
+  "kind": "button",
+  "keys": [
+   "noShow"
+  ],
+  "labelEn": "noShow",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 127,
+  "kind": "button",
+  "keys": [
+   "cancel"
+  ],
+  "labelEn": "cancel",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 128,
+  "kind": "button",
+  "keys": [
+   "openExam"
+  ],
+  "labelEn": "openExam",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 129,
+  "kind": "button",
+  "keys": [
+   "payCash"
+  ],
+  "labelEn": "payCash",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 135,
+  "kind": "button",
+  "keys": [
+   "move"
+  ],
+  "labelEn": "move",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 138,
+  "kind": "button",
+  "keys": [
+   "close"
+  ],
+  "labelEn": "close",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 150,
+  "kind": "button",
+  "keys": [
+   "kpRefund"
+  ],
+  "labelEn": "kpRefund",
+  "guards": [
+   "radiology.finance.view"
+  ],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 212,
+  "kind": "button",
+  "keys": [
+   "idChecked"
+  ],
+  "labelEn": "idChecked",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 214,
+  "kind": "button",
+  "keys": [
+   "screening"
+  ],
+  "labelEn": "screening",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 215,
+  "kind": "button",
+  "keys": [
+   "placeOnMachine"
+  ],
+  "labelEn": "placeOnMachine",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 216,
+  "kind": "button",
+  "keys": [
+   "startExam"
+  ],
+  "labelEn": "startExam",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 217,
+  "kind": "button",
+  "keys": [
+   "acqDone"
+  ],
+  "labelEn": "acqDone",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 217,
+  "kind": "button",
+  "keys": [
+   "acqIncomplete"
+  ],
+  "labelEn": "acqIncomplete",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 218,
+  "kind": "button",
+  "keys": [
+   "qcPass"
+  ],
+  "labelEn": "qcPass",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 218,
+  "kind": "button",
+  "keys": [
+   "qcFail"
+  ],
+  "labelEn": "qcFail",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 219,
+  "kind": "button",
+  "keys": [
+   "repeat"
+  ],
+  "labelEn": "repeat",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 220,
+  "kind": "button",
+  "keys": [
+   "findInArchive"
+  ],
+  "labelEn": "findInArchive",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 221,
+  "kind": "button",
+  "keys": [
+   "retryTransfer"
+  ],
+  "labelEn": "retryTransfer",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 222,
+  "kind": "button",
+  "keys": [
+   "studyCheckAgain"
+  ],
+  "labelEn": "studyCheckAgain",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 222,
+  "kind": "button",
+  "keys": [
+   "studyReview"
+  ],
+  "labelEn": "studyReview",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 223,
+  "kind": "button",
+  "keys": [
+   "viewImages"
+  ],
+  "labelEn": "viewImages",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 234,
+  "kind": "button",
+  "keys": [
+   "studySetAside"
+  ],
+  "labelEn": "studySetAside",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 275,
+  "kind": "button",
+  "keys": [
+   "startReport"
+  ],
+  "labelEn": "startReport",
+  "guards": [
+   "radiology.report"
+  ],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 304,
+  "kind": "button",
+  "keys": [
+   "approve"
+  ],
+  "labelEn": "approve",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 304,
+  "kind": "button",
+  "keys": [
+   "returnDraft"
+  ],
+  "labelEn": "returnDraft",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 348,
+  "kind": "button",
+  "keys": [
+   "revoke"
+  ],
+  "labelEn": "revoke",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 365,
+  "kind": "button",
+  "keys": [
+   "acknowledge"
+  ],
+  "labelEn": "acknowledge",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 380,
+  "kind": "button",
+  "keys": [
+   "rrApprove"
+  ],
+  "labelEn": "rrApprove",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 393,
+  "kind": "button",
+  "keys": [
+   "invoice"
+  ],
+  "labelEn": "invoice",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 393,
+  "kind": "button",
+  "keys": [
+   "void"
+  ],
+  "labelEn": "void",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 420,
+  "kind": "button",
+  "keys": [
+   "fiDetails"
+  ],
+  "labelEn": "fiDetails",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 530,
+  "kind": "button",
+  "keys": [
+   "ccRestore"
+  ],
+  "labelEn": "ccRestore",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "route": null,
+  "line": 554,
+  "kind": "button",
+  "keys": [
+   "saveSettings"
+  ],
+  "labelEn": "saveSettings",
+  "guards": [],
+  "hasHandler": true
+ },
+ {
+  "file": "apps/web/public/ris-ui.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [
+   "radiology.admin",
+   "radiology.sign",
+   "radiology.register",
+   "radiology.finance.view",
+   "radiology.report",
+   "radiology.view"
+  ],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/schedule.js",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": []
+ },
+ {
+  "file": "apps/web/public/index.html",
+  "line": 0,
+  "kind": "file",
+  "keys": [],
+  "labelEn": "",
+  "guards": [],
+  "flags": [
+   "radiology.digital_forms",
+   "radiology.insurance_claims",
+   "radiology.inventory",
+   "radiology.feedback",
+   "radiology.data_requests",
+   "radiology.pacs.dicomweb",
+   "radiology.drive_sync"
+  ]
+ }
+]

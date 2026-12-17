@@ -1,0 +1,34 @@
+{
+ "id": "worklist-exam-tech",
+ "guideId": "radiology.technician.worklist-exam",
+ "locale": "ar",
+ "viewport": {
+  "width": 1600,
+  "height": 1000
+ },
+ "source": "synthetic demo centre on a private local stack",
+ "callouts": [
+  {
+   "n": 1,
+   "labelKey": "tech",
+   "step": "s1",
+   "box": {
+    "x": 1363,
+    "y": 286,
+    "width": 226,
+    "height": 40
+   }
+  },
+  {
+   "n": 2,
+   "labelKey": "worklist",
+   "step": "s2-s7",
+   "box": {
+    "x": 36,
+    "y": 182,
+    "width": 1280,
+    "height": 97
+   }
+  }
+ ]
+}

@@ -1,0 +1,76 @@
+{
+ "generated": "2026-12-17",
+ "base": "private local stack",
+ "report": [
+  {
+   "id": "referral-claim-reception",
+   "locale": "en",
+   "status": "CAPTURED",
+   "callouts": 4,
+   "of": 4
+  },
+  {
+   "id": "schedule-booking-new",
+   "locale": "en",
+   "status": "CAPTURED",
+   "callouts": 6,
+   "of": 6
+  },
+  {
+   "id": "worklist-exam-tech",
+   "locale": "en",
+   "status": "CAPTURED",
+   "callouts": 2,
+   "of": 2
+  },
+  {
+   "id": "report-sign-radiologist",
+   "locale": "en",
+   "status": "CAPTURED",
+   "callouts": 3,
+   "of": 3
+  },
+  {
+   "id": "report-release-radiologist",
+   "locale": "en",
+   "status": "CAPTURED",
+   "callouts": 2,
+   "of": 2
+  },
+  {
+   "id": "referral-claim-reception",
+   "locale": "ar",
+   "status": "CAPTURED",
+   "callouts": 4,
+   "of": 4
+  },
+  {
+   "id": "schedule-booking-new",
+   "locale": "ar",
+   "status": "CAPTURED",
+   "callouts": 6,
+   "of": 6
+  },
+  {
+   "id": "worklist-exam-tech",
+   "locale": "ar",
+   "status": "CAPTURED",
+   "callouts": 2,
+   "of": 2
+  },
+  {
+   "id": "report-sign-radiologist",
+   "locale": "ar",
+   "status": "CAPTURED",
+   "callouts": 3,
+   "of": 3
+  },
+  {
+   "id": "report-release-radiologist",
+   "locale": "ar",
+   "status": "CAPTURED",
+   "callouts": 2,
+   "of": 2
+  }
+ ]
+}
