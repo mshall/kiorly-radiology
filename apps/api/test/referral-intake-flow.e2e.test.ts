@@ -70,6 +70,10 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   assert.equal((await deliver(revoked("pt-ext-9", "CARE_COORDINATION"))).outcome, "APPLIED"); assert.equal((await intake("cr-4")).status, "CONSENT_REVOKED");
   await rejectsCode(accept("cr-4", "ct-cr-4-1"), "REFERRAL_WITHDRAWN");
   await deliver(issued("cr-4", 1, "pt-ext-9")); assert.equal((await intake("cr-4")).status, "CONSENT_REVOKED", "a redelivered issue never revives a revoked consent");
+  // a referrer portal link for a local referral of the same patient: the credential alone must not outlive the patient's consent
+  await deliver(issued("cr-5", 1)); const accepted5 = await accept("cr-5", "ct-cr-5-1");
+  const link = await w.app.issueReferrerPortalLink(who.reception(S.orgId), accepted5.referralId, { consentRef: "patient-consent-synthetic-rev", days: 30 });
+  assert.equal((await w.app.openReferrerPortal(S.orgId, link.linkId, link.secret)).state, "ACCEPTED", "the link opens while the patient's consent stands");
   // a share of a released report for a patient linked to that Kiorly reference is revoked
   await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   await w.db.system(async (c) => {
@@ -81,6 +85,12 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   await deliver(revoked("kxp_rev_1", "DATA_SHARING"));
   const shares = (await w.db.system((c) => c.query("select id, revoked_at from report_shares where report_id='rp-cr4' order by id"))).rows as { id: string; revoked_at: Date | null }[];
   assert.deepEqual(shares.map((s) => [s.id, s.revoked_at !== null]), [["sh-3p", true], ["sh-pt", false], ["sh-ref", true]], "the patient's own access stays; shares to others end");
+  // the referrer portal link for that patient's referral is revoked with the consent: it no longer opens and the audit says how many links ended
+  const linkRow = (await w.db.system((c) => c.query("select revoked_at from referrer_links where org_id=$1 and link_id=$2", [S.orgId, link.linkId]))).rows[0] as { revoked_at: Date | null };
+  assert.ok(linkRow.revoked_at !== null, "the referrer link is revoked in the store");
+  await rejectsCode(w.app.openReferrerPortal(S.orgId, link.linkId, link.secret), "NOT_FOUND");
+  const revDetail = (await w.db.system((c) => c.query("select detail from audit_log where org_id=$1 and action='CONSENT_REVOKED_APPLIED' order by id desc limit 1", [S.orgId]))).rows[0].detail as { referrerLinksRevoked?: number };
+  assert.equal(revDetail.referrerLinksRevoked, 1, "the audit records how many referrer links were revoked");
   const aud = (await w.db.system((c) => c.query("select count(*)::int n from audit_log where org_id=$1 and action='CONSENT_REVOKED_APPLIED'", [S.orgId]))).rows[0].n; assert.ok(aud >= 2, "every applied revocation is audited");
 });
 

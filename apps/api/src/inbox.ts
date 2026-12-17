@@ -84,15 +84,19 @@ export const HANDLERS: Record<string, Handler> = {
     const d = e.data; const patientId = s(d.patientId, "patientId", 128); s(d.consentId, "consentId", 128); const purpose = s(d.purposeCode, "purposeCode", 64);
     await audit(c, orgId, `inbox:${source}`, "CONSENT_GRANTED_NOTED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose });
   },
-  /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals) and the patient's Kiorly reference (shares). */
+  /** contracts 1.21.0 PatientConsentRevoked (G-P0-02 consumer side). `patientId` is matched against the referral's patientRef (announced referrals), the patient's Kiorly reference (shares and referrer portal links of that patient's referrals). */
   async PatientConsentRevoked(c, orgId, source, e, now) {
     const d = e.data; const patientId = s(d.patientId, "patientId", 128); const purpose = s(d.purposeCode, "purposeCode", 64); s(d.consentId, "consentId", 128);
     if (NON_CLINICAL_PURPOSES.includes(purpose.toUpperCase())) return;
     const refs = await c.query("update referral_intake set status='CONSENT_REVOKED', updated_at=$3 where org_id=$1 and patient_ref=$2 and status='RECEIVED' returning source, referral_id", [orgId, patientId, now]);
     const shares = await c.query(`update report_shares s set revoked_at=now() from reports r, exams x, patients p
       where s.org_id=$1 and s.revoked_at is null and s.audience in ('REFERRER','THIRD_PARTY') and r.id=s.report_id and x.id=r.exam_id and p.org_id=x.org_id and p.patient_key=x.patient_key and p.kiorex_passport_ref=$2 returning s.id`, [orgId, patientId]);
+    // the referrer portal links of that patient's referrals end with the consent: the link credential alone must not keep serving a withdrawn referral
+    // (referrals.record is the ReferralRecord: record->'document'->>'patientKey' is the local patients.patient_key, the same join the referrer portal derives from)
+    const links = await c.query(`update referrer_links l set revoked_at=$3 from referrals rf, patients p
+      where l.org_id=$1 and l.revoked_at is null and rf.id=l.referral_id and rf.claimed_org_id=$1 and p.org_id=$1 and p.patient_key=rf.record->'document'->>'patientKey' and p.kiorex_passport_ref=$2 returning l.link_id`, [orgId, patientId, now]);
     // an intake that was never announced is recorded as revoked, so a late "issued" for this patient cannot create a usable announcement
-    await audit(c, orgId, `inbox:${source}`, "CONSENT_REVOKED_APPLIED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose, referralsStopped: refs.rowCount ?? 0, sharesRevoked: shares.rowCount ?? 0 });
+    await audit(c, orgId, `inbox:${source}`, "CONSENT_REVOKED_APPLIED", "patient_consent", sha(patientId).slice(0, 16), { purposeCode: purpose, referralsStopped: refs.rowCount ?? 0, sharesRevoked: shares.rowCount ?? 0, referrerLinksRevoked: links.rowCount ?? 0 });
   },
 };
 
