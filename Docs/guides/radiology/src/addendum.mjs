@@ -1,0 +1,37 @@
+import { L, guide, step } from "../../../../tools/guides/author.mjs";
+export default guide({
+  guideId: "radiology.clinician.addendum", slug: "addendum", taskId: "rad.report.amend", persona: "clinician", module: "reporting", riskTier: "clinical",
+  surfaces: ["apps/web/public/index.html", "apps/web/public/ris-ui.js"],
+  route: "/app/#rad", deepLink: "/app/#rad", breadcrumb: ["rad"],
+  requires: { predicate: { allPerm: ["radiology.view", "radiology.report"] }, flags: ["radiology.enabled"] }, device: "web", mobile: "desktopOnly",
+  related: ["radiology.clinician.sign-release"],
+  steps: [
+    step("s1", "open", "rad"),
+    step("s2", "look", "reportEditor", L("select the signed or released report in the list", "اختر التقرير الموقَّع أو المُصدَر من القائمة", "sélectionnez le rapport signé ou délivré dans la liste", "seleccione el informe firmado o entregado en la lista")),
+    step("s3", "click", "amend"),
+    step("s4", "choose", "kind", L("{{addendum}} to add information, or {{amendment}} to correct the report", "{{addendum}} لإضافة معلومة أو {{amendment}} لتصحيح التقرير", "{{addendum}} pour ajouter une information, ou {{amendment}} pour corriger le rapport", "{{addendum}} para añadir información o {{amendment}} para corregir el informe")),
+    step("s5", "enter", "reason", L("why the report is being changed", "لماذا يُغيَّر التقرير", "pourquoi le rapport est modifié", "por qué se cambia el informe")),
+    step("s6", "click", "create", null, { api: ["POST /v1/reports/:id/amend"] }),
+    step("s7", "enter", "findings", L("the new text of the addendum or amendment", "النص الجديد للملحق أو التعديل", "le nouveau texte de l'addendum ou de la rectification", "el nuevo texto de la adenda o rectificación"), { insertAfter: "s6" }),
+    step("s8", "click", "saveDraft", null, { insertAfter: "s6", note: L("The new version is a draft. Sign and release it as in the signing guide.", "النسخة الجديدة مسودة. وقّعها وأصدرها كما في دليل التوقيع.", "La nouvelle version est un brouillon. Signez-la et délivrez-la comme dans le guide de signature.", "La nueva versión es un borrador. Fírmela y entréguela como en la guía de firma."), api: ["PUT /v1/reports/:id/draft"] }),
+  ],
+  branches: [
+    { when: { not: { state: "reportSigned" } }, text: L("An unsigned draft is edited directly; addenda and amendments exist only for a signed report ({{e_NOT_SIGNED}}).", "المسودة غير الموقَّعة تُعدَّل مباشرة؛ والملحق والتعديل لا يكونان إلا لتقرير موقَّع ({{e_NOT_SIGNED}}).", "Un brouillon non signé se modifie directement ; addendum et rectification n'existent que pour un rapport signé ({{e_NOT_SIGNED}}).", "Un borrador sin firmar se edita directamente; las adendas y rectificaciones solo existen para un informe firmado ({{e_NOT_SIGNED}}).") },
+    { when: { state: "reportReleased" }, text: L("If the report was already released, the original version stays as it was seen; the patient sees the corrected version only after you release it.", "إذا كان التقرير قد أُصدر فتبقى النسخة الأصلية كما رُئيت؛ ولا يرى المريض النسخة المصححة إلا بعد إصدارها.", "Si le rapport a déjà été délivré, la version d'origine reste telle qu'elle a été vue ; le patient ne voit la version corrigée qu'après sa délivrance.", "Si el informe ya fue entregado, la versión original queda como se vio; el paciente ve la versión corregida solo después de que usted la entregue.") },
+    { when: { not: { perm: "radiology.report" } }, text: L("Without the reporting permission {{amend}} is refused.", "بدون صلاحية التقارير يُرفض {{amend}}.", "Sans la permission de rapport, {{amend}} est refusé.", "Sin el permiso de informes {{amend}} se rechaza.") },
+  ],
+  title: L("Add an addendum or correct a signed report", "إضافة ملحق أو تصحيح تقرير موقَّع", "Ajouter un addendum ou rectifier un rapport signé", "Añadir una adenda o rectificar un informe firmado"),
+  outcome: L("Start a new version of a signed report as an addendum or an amendment, with a reason, and take it through signing again.", "تبدأ نسخة جديدة من تقرير موقَّع كملحق أو تعديل مع سبب وتمررها عبر التوقيع من جديد.", "Démarrer une nouvelle version d'un rapport signé comme addendum ou rectification, avec un motif, et la faire passer de nouveau par la signature.", "Iniciar una nueva versión de un informe firmado como adenda o rectificación, con un motivo, y llevarla otra vez por la firma."),
+  who: L("Radiologists.", "أخصائيو الأشعة.", "Les radiologues.", "Radiólogos."),
+  result: L("A new draft version exists; the signed original is kept unchanged.", "توجد نسخة مسودة جديدة؛ وتبقى النسخة الموقَّعة الأصلية دون تغيير.", "Une nouvelle version brouillon existe ; l'original signé reste inchangé.", "Existe una nueva versión borrador; el original firmado se conserva sin cambios."),
+  prereq: [L("The report is signed. {{e_NOT_SIGNED}}", "التقرير موقَّع. {{e_NOT_SIGNED}}", "Le rapport est signé. {{e_NOT_SIGNED}}", "El informe está firmado. {{e_NOT_SIGNED}}")],
+  confirm: [L("The window closes, a confirmation appears and the report opens as a new draft.", "تُغلق النافذة ويظهر تأكيد ويفتح التقرير كمسودة جديدة.", "La fenêtre se ferme, une confirmation apparaît et le rapport s'ouvre comme nouveau brouillon.", "La ventana se cierra, aparece una confirmación y el informe se abre como borrador nuevo.")],
+  undo: [L("Before {{create}}, press {{cancel}}. After the new version is signed, further changes need another addendum; nothing is overwritten.", "قبل {{create}} اضغط {{cancel}}. وبعد توقيع النسخة الجديدة تحتاج التغييرات الإضافية ملحقًا آخر؛ ولا يُكتب فوق شيء.", "Avant {{create}}, appuyez sur {{cancel}}. Après la signature de la nouvelle version, toute autre modification exige un nouvel addendum ; rien n'est écrasé.", "Antes de {{create}}, pulse {{cancel}}. Tras firmar la nueva versión, otros cambios requieren otra adenda; no se sobrescribe nada.")],
+  errors: [
+    { see: { key: "e_NOT_SIGNED" }, why: L("Only a signed report can be revised.", "لا يُراجع إلا التقرير الموقَّع.", "Seul un rapport signé peut être révisé.", "Solo se puede revisar un informe firmado."), next: L("Edit the draft directly instead.", "عدّل المسودة مباشرة بدلًا من ذلك.", "Modifiez plutôt le brouillon directement.", "Edite el borrador directamente.") },
+    { see: { key: "e_REASON_REQUIRED" }, why: L("The reason box is empty.", "خانة السبب فارغة.", "La zone du motif est vide.", "El cuadro de motivo está vacío."), next: L("Write the reason, then create.", "اكتب السبب ثم أنشئ.", "Écrivez le motif, puis créez.", "Escriba el motivo y cree.") },
+    { see: { key: "e_SIGNED_IMMUTABLE" }, why: L("A signed version cannot be edited in place.", "النسخة الموقَّعة لا تُعدَّل في مكانها.", "Une version signée ne se modifie pas en place.", "Una versión firmada no se edita en el sitio."), next: L("Use the addendum or amendment button.", "استخدم زر الملحق أو التعديل.", "Utilisez le bouton addendum ou rectification.", "Use el botón de adenda o rectificación.") },
+    { ref: "noAccess" },
+  ],
+  faq: [{ q: L("What is the difference between the two types?", "ما الفرق بين النوعين؟", "Quelle différence entre les deux types ?", "¿Cuál es la diferencia entre los dos tipos?"), a: L("An addendum adds new information; an amendment corrects what was wrong. Both keep the original.", "الملحق يضيف معلومة جديدة والتعديل يصحح الخطأ. وكلاهما يحفظ الأصل.", "Un addendum ajoute une information ; une rectification corrige une erreur. Les deux conservent l'original.", "Una adenda añade información nueva; una rectificación corrige un error. Ambas conservan el original.") }],
+});

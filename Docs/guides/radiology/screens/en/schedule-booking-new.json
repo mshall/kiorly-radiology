@@ -1,0 +1,78 @@
+{
+ "id": "schedule-booking-new",
+ "guideId": "radiology.frontdesk.schedule-booking",
+ "locale": "en",
+ "viewport": {
+  "width": 1600,
+  "height": 1000
+ },
+ "source": "synthetic demo centre on a private local stack",
+ "callouts": [
+  {
+   "n": 1,
+   "labelKey": "svc",
+   "step": "s3",
+   "box": {
+    "x": 515,
+    "y": 284,
+    "width": 570,
+    "height": 41
+   }
+  },
+  {
+   "n": 2,
+   "labelKey": "patient",
+   "step": "s4",
+   "box": {
+    "x": 515,
+    "y": 380,
+    "width": 570,
+    "height": 41
+   }
+  },
+  {
+   "n": 3,
+   "labelKey": "machine",
+   "step": "s5",
+   "box": {
+    "x": 515,
+    "y": 476,
+    "width": 570,
+    "height": 41
+   }
+  },
+  {
+   "n": 4,
+   "labelKey": "start",
+   "step": "s6",
+   "box": {
+    "x": 515,
+    "y": 571,
+    "width": 570,
+    "height": 43
+   }
+  },
+  {
+   "n": 5,
+   "labelKey": "refId",
+   "step": "s7",
+   "box": {
+    "x": 515,
+    "y": 669,
+    "width": 570,
+    "height": 41
+   }
+  },
+  {
+   "n": 6,
+   "labelKey": "create",
+   "step": "s8",
+   "box": {
+    "x": 515,
+    "y": 765,
+    "width": 77,
+    "height": 40
+   }
+  }
+ ]
+}

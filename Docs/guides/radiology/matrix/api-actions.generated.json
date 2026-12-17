@@ -1,0 +1,4040 @@
+[
+ {
+  "method": "GET",
+  "path": "/v1/auth/config",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "config",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/auth/passport",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "signIn",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/staff",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "list",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/staff",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "invite",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/staff/:id/revoke",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "revoke",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/credentials",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listCredentials",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/credentials",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addCredential",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/credentials/:id/verify",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "verifyCredential",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/credentials/:id/suspend",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "suspendCredential",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/credentials/:id/revoke",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "revokeCredential",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/credentials/right",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "credentialRight",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/credentials/alerts",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "credentialAlerts",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/credentials/alerts/raise",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "credentialAlerts",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/holds",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "placeBookingHold",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/holds/:id",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "getBookingHold",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/holds/:id/release",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "releaseBookingHold",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/priors",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "examPriors",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/followups",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listFollowups",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/screening/programme",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "screeningProgramme",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/followups/:id/letter",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recallLetter",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/followups/:id/close",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "closeFollowup",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/admin/organizations",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "provisionOrganization",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/branches",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addBranch",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/departments",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addDepartment",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/services",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addService",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/equipment",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addEquipment",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/equipment/:id/breakdown",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reportBreakdown",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/config/:key",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setConfig",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/config/:key/rollback",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "rollbackConfig",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/config/:key/history",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "configHistory",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/mode",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "operatingMode",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/branches/:id/licences",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setBranchLicences",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/marketplace/:level/:id",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setMarketplaceSwitch",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/kiorly-connect",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectGet",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/legacy-brand-connect",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectGet",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/kiorly-connect/terms",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectAcceptTerms",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/legacy-brand-connect/terms",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectAcceptTerms",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/kiorly-connect/payout",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectSetPayout",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/legacy-brand-connect/payout",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectSetPayout",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/kiorly-connect/request",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectRequest",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/legacy-brand-connect/request",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kiorlyConnectRequest",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/patients/identity/match",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "matchPatients",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/patients/identity/passport/redeem",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "passportRedeem",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/patients/identity/passport/approvals/:id",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "passportApproval",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/patients/identity/passport/confirm",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "passportConfirm",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/patients",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "registerPatient",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals",
+  "perms": [
+   "radiology.referral.issue"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "issueDigitalReferral",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/paper",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "receivePaper",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/claim",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "claim",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/:id/confirm",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "confirmPaper",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/:id/cancel",
+  "perms": [
+   "radiology.referral.issue"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "cancelDigitalReferral",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/:id/amend",
+  "perms": [
+   "radiology.referral.issue"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "amendDigitalReferral",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createBooking",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/reschedule",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reschedule",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/online-payments",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "onlinePaymentStart",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/bookings/:id/online-payments",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "onlinePaymentList",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/online-payments/:intentId/refunds",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "onlineRefund",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/pay/callbacks",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "payCallback",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/pay",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "pay",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/:event",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "bookingEvent",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createExam",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/identity",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "confirmIdentity",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/screen",
+  "perms": [
+   "radiology.screen"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "screen",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/schedule",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "scheduleOnEquipment",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/start",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "startExam",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/acquisition",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "completeAcquisition",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/qc",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "qualityControl",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/retry-transfer",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "retryTransfer",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/upload",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "manualUpload",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/image-access",
+  "perms": [
+   "radiology.images.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "issueImageAccess",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/report",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "assignReport",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/reports/:id/draft",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "saveReportDraft",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/sign",
+  "perms": [
+   "radiology.sign"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "signReport",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/release",
+  "perms": [
+   "radiology.release"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "releaseReport",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/amend",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "amendReport",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reports/:id",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "getReport",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/critical",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "raiseCritical",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/critical/:id/acknowledge",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "acknowledgeCritical",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/worklists/:kind",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "worklist",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/reading-assignment-proposal",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "readingAssignmentProposal",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/reports",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientReports",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/templates",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listTemplates",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/templates",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createTemplate",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/templates/:id",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "updateTemplate",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/apply-template",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "applyTemplate",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/confirm-ai",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "confirmAi",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/submit-review",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "submitReportForReview",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/review",
+  "perms": [
+   "radiology.sign"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reviewReport",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/reassign",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reassignReport",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reviews/queue",
+  "perms": [
+   "radiology.sign"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "peerReviewQueue",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reports/:id/document",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reports/:id/shares",
+  "perms": [
+   "radiology.release"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listShares",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/shares",
+  "perms": [
+   "radiology.release"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createShare",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/shares/:id/revoke",
+  "perms": [
+   "radiology.release"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "revokeShare",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/bookings/:id/prep",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "bookingPrep",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/bookings/:id/prep",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientBookingPrep",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/patients/:key/messaging-consent",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setMessagingConsent",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/me/messaging-consent",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "myMessagingConsent",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/waitlist",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listWaitlist",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/waitlist",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addToWaitlist",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/waitlist/:id/remove",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "removeFromWaitlist",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/waitlist/offers",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "offerSlot",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/waitlist/offers/:id/answer",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "answerSlotOffer",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/offers",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "myOffers",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/offers/:id/answer",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "answerSlotOffer",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/recalls/due",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recallDueList",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/recalls/stats",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recallStats",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/feedback/survey",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "feedbackSurvey",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/feedback",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "feedbackSummary",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/terminology/search",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "searchCodes",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/terminology/modalities/:id",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "modalityCode",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reviews",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "centreReviews",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/reviews/:id/reply",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "replyToCentreReview",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/feedback",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "staffFeedback",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/bookings/:id/feedback",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "myFeedback",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/complaints/:id/move",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "moveComplaint",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/protocols/worklist",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "protocolWorklist",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/protocol",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "examProtocol",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/exams/:id/protocol",
+  "perms": [
+   "radiology.report"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setProtocol",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/gateway/dose",
+  "perms": [
+   "radiology.gateway"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recordGatewayDose",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/dose",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recordDose",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/dose/alerts",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "doseAlerts",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/dose/alerts/:id/review",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reviewDoseAlert",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/patients/:key/dose",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientDose",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/equipment/board",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "equipmentBoard",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/equipment/:id/asset",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setEquipmentAsset",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/equipment/:id/maintenance",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "recordEquipmentMaintenance",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/equipment/:id/downtime",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "openEquipmentDowntime",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/equipment/downtime/:id/close",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "closeEquipmentDowntime",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/outside-imports",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "startOutsideImport",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/outside-imports/:id/instances",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "addOutsideInstances",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/outside-imports/:id/finish",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "finishOutsideImport",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/outside-imports/pending",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "pendingUploads",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/outside-imports/:id/review",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reviewUpload",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/outside-imports",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientStartUpload",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/outside-imports/:id/instances",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientAddUpload",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/outside-imports/:id/finish",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientFinishUpload",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrer/referrals/:id/outside-imports",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "referrerStartUpload",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrer/outside-imports/:id/instances",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "referrerAddUpload",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrer/outside-imports/:id/finish",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "referrerFinishUpload",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/patients/:key/outside-studies",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientOutsideStudies",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/reports/list",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientReportList",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/reports/:id",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientReport",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me/reports/:id/document",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientDocument",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/reports/:id/images",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientImageAccess",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/me/reports/:id/share",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientShare",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/charges",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listCharges",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/billing/charges/:id/void",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "voidCharge",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/billing/invoices",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "issueInvoice",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/invoices",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listInvoices",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/forms",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listForms",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/forms",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "saveFormDraft",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/forms/:ref/publish",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "publishForm",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/forms/:ref/retire",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "retireForm",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/forms/:ref/submissions",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "submitFormFor",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/patients/:key/forms",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "patientForms",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/items",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "defineStockItem",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/receive",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "receiveStock",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/consume",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "consumeStock",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/consume-kit",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "consumeKitForExam",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/lots/:id/state",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setLotState",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/lots/:id/adjust",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "adjustStock",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/stock",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "stockOverview",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/stock/expire",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "stockOverview",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/stock/usage",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "stockUsage",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/insurance/payers",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listPayers",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/payers",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "upsertPayer",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/insurance/payers/:ref/prices",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setPriceList",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/insurance/quote",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "insuranceQuote",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/eligibility",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "checkEligibility",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/preauths",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createPreauth",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/preauths/:id/move",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "movePreauthorisation",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/insurance/queues",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "insuranceQueues",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/insurance/claims",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listClaims",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/claims",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "createClaim",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/insurance/claims/:id/appeals",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "claimAppeals",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/claims/:id/appeals",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fileAppeal",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/appeals/:id/decide",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "decideAppeal",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/insurance/claims/:id/:action",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "claimAction",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/data-requests",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listDataRequests",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/data-requests",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "receiveDataRequest",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/data-requests/:id/move",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "moveDataRequest",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/data-requests/:id/export",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "dataRequestExport",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/data-requests/:id/erasure-plan",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "erasurePlanFor",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/legal-holds",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "placeLegalHold",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/legal-holds/:id/release",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "releaseLegalHold",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/retention/review",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "retentionReview",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/analytics/kpis",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "analyticsKpis",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/analytics/kpis.csv",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "analyticsCsv",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/analytics/turnaround",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "turnaround",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/finance/profitability",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "financeProfitability",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/finance/intelligence",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "financeIntelligence",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/finance/intelligence/:metric",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "financeDrilldown",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/command-center",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "commandCenter",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/accounting/cutover",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setCutover",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/accounting/journal",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "accountingJournal",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/refund-requests",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "requestRefund",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/refund-requests",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "openRefundRequests",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/refund-requests/:id/approve",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "approveRefund",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/command-center/layout",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "saveCommandCenterLayout",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/fi/command-center",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiCommandCenter",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/fi/briefing",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiBriefingPreview",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/fi/simulate",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiSimulate",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/fi/refresh",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiRefresh",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/fi/actions",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiActions",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/fi/actions/:id/events",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiActionEvents",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/fi/actions/:id/commands",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "fiActionCommand",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/ledger",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "accountantExport",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/ledger.csv",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "accountantExportCsv",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/ledger.xlsx",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "accountantExportXlsx",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reference/playbook",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "playbookStatus",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reference/playbook/sync",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "playbookSync",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/subscription",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionView",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/subscription/impact",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionImpact",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/subscription/auto-renew",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionAutoRenew",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/subscription/payment-method",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionPaymentMethod",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/subscription/activate",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionActivate",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/admin/plan-prices",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setPlanPrice",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/admin/organizations/:id/subscription/force-auto-renew",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "subscriptionForceAutoRenew",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reconciliation/lines",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "importStatementLines",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reconciliation/run",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reconcileRun",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/reconciliation",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "reconciliationStatus",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reconciliation/settlements",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "prepareSettlement",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reconciliation/settlements/:id/approve",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "approveSettlement",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reconciliation/settlements/:id/release",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "releaseSettlement",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/billing/export",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "exportChargesCsv",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/equipment/:id/dicom",
+  "perms": [
+   "radiology.equipment.manage"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setAeTitle",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/modality-worklist",
+  "perms": [
+   "radiology.gateway"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "modalityWorklist",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/mpps",
+  "perms": [
+   "radiology.gateway"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "applyMpps",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/gateway/listener-status",
+  "perms": [
+   "radiology.gateway"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "gatewayListenerStatus",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/repeat",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "repeatExam",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/kpis",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "kpis",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/notifications/status",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "notificationStatus",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/detail",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "examDetail",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listExams",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/bookings",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listBookings",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/critical",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listCritical",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/catalog",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "catalog",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/admin/onboard",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "onboardOrganization",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/me",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "whoami",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/mobile/bootstrap",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "mobileBootstrap",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/auth/dev-orgs",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "mobileDevOrgs",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/auth/dev-login",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "mobileDevLogin",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/schedule",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "daySchedule",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/finance/summary",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "financeSummary",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/ops/slo",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/inbound/events",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "deliverInbound",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/inbound/events",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listInbound",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/inbound/events/replay",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "replayInbound",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/referral-intake",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listReferralIntake",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referral-intake/accept",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "acceptReferralIntake",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/outbound/events",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listOutbound",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/outbound/events/replay",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "replayOutbound",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/safety/screening-rules",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listScreeningRules",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/safety/screening-rules",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "draftScreeningRule",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/safety/screening-rules/:id/versions/:v/approve",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "approveScreeningRule",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/safety/screening-rules/:id/versions/:v/reject",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "rejectScreeningRule",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/safety/screening-rules/:id/retire",
+  "perms": [
+   "radiology.safety.rule.approve"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "retireScreeningRule",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/queue/tickets",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "queueJoin",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/queue/call-next",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "queueCallNext",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/queue/board",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "queueBoard",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/queue/tickets/:id",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "queueTicket",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/queue/tickets/:id/:event",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "queueEvent",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/providers",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "providerSettingsList",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/providers/:family",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "providerSettings",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/provider/pacs-studies",
+  "perms": [
+   "radiology.images.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "providerPacsStudies",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/insurance/eligibility",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "insuranceEligibility",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/insurance/claim",
+  "perms": [
+   "radiology.finance.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "insuranceClaim",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/push/devices",
+  "perms": [
+   "radiology.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "registerPushDevice",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/audit",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "auditTrail",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/audit/chain",
+  "perms": [
+   "radiology.audit.verify"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "auditChainVerify",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/audit/chain/seal",
+  "perms": [
+   "radiology.audit.verify"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "auditChainSeal",
+  "permResolved": true
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/integrations/secrets/:name",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "putSecret",
+  "permResolved": true
+ },
+ {
+  "method": "DELETE",
+  "path": "/v1/integrations/secrets/:name",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "deleteSecret",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/secrets",
+  "perms": [
+   "radiology.admin"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listSecrets",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/pacs",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "getPacsConnection",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/integrations/pacs",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "setPacsConnection",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/pacs/test",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "testPacsConnection",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/pacs/disable",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "disablePacsConnection",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/pacs/attachments",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listPacsAttachments",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/pacs/attachments/:id/:version/retry",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "retryPacsAttachment",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/study",
+  "perms": [
+   "radiology.images.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "studyLink",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/studies/holds",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "heldStudies",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/studies/unmatched",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "unmatchedStudies",
+  "permResolved": true
+ },
+ {
+  "method": "GET",
+  "path": "/v1/exams/:id/study/candidates",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "studyCandidates",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/study/reject",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "rejectStudy",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/pacs/sync",
+  "perms": [
+   "radiology.acquire"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "syncStudy",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/viewer-launch",
+  "perms": [
+   "radiology.images.view"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "viewerLaunch",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/attach-to-pacs",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "attachReportToPacs",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/dicomweb/(.+)",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "proxyDicomweb",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/drive",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveStatus",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/drive/connect",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveConnectStart",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/drive/callback",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/drive/disable",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveDisable",
+  "permResolved": false
+ },
+ {
+  "method": "PUT",
+  "path": "/v1/integrations/drive/settings",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveSettings",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/integrations/drive/exports",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveListExports",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/integrations/drive/exports/:id/retry",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveRetryExport",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/reports/:id/drive-export",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveExportReport",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/exams/:id/drive-export",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "driveExportStudy",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/signup",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/features",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "features",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/verify",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/report-verify",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/bookings/:id/checkin-code",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "issueCheckinCode",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/checkin",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrals/:id/referrer-link",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "issueReferrerPortalLink",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrer-links/:id/revoke",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "revokeReferrerPortalLink",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/referrer",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/public/referrer/config",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "referrerConfig",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/referrer/claim",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/referrer/signin",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/referrer/referrals",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "myReferrals",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/referrer/referrals/:id/reports/:rid",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "myReferralReport",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/v1/referrer-accounts",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "listReferrerAccounts",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/referrer-accounts/:id/revoke",
+  "perms": [
+   "radiology.register"
+  ],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "revokeReferrerAccount",
+  "permResolved": true
+ },
+ {
+  "method": "POST",
+  "path": "/v1/public/shares/open",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/api/v1/webhooks/legacy-brand/communications",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "receiveCommsStatus",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/handshake",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerHandshake",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/facilities",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerListFacilities",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/facilities/:id/services",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerListServices",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/facilities/:id/slots",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerListSlots",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/partner/v1/bookings",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerBook",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/partner/v1/holds",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerHold",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/partner/v1/facilities/:id/holds/:hid/release",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerReleaseHold",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/bookings/:id",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerBookingStatus",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/partner/v1/bookings/:id/cancel",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerCancel",
+  "permResolved": false
+ },
+ {
+  "method": "POST",
+  "path": "/partner/v1/inbound/events",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerRelayEvent",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/patients/:ref/reports",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerPatientReports",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/partner/v1/patients/:ref/reports/:id",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "partnerPatientReport",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/healthz",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/readyz",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": true,
+  "file": "apps/api/src/http.ts",
+  "handler": "ready",
+  "permResolved": false
+ },
+ {
+  "method": "GET",
+  "path": "/metrics",
+  "perms": [],
+  "entitlement": null,
+  "flag": null,
+  "public": false,
+  "file": "apps/api/src/http.ts",
+  "handler": "inline",
+  "permResolved": false
+ }
+]

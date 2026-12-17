@@ -1,0 +1,56 @@
+{
+ "id": "referral-claim-reception",
+ "guideId": "radiology.frontdesk.referral-claim",
+ "locale": "en",
+ "viewport": {
+  "width": 1600,
+  "height": 1000
+ },
+ "source": "synthetic demo centre on a private local stack",
+ "callouts": [
+  {
+   "n": 1,
+   "labelKey": "reception",
+   "step": "s1",
+   "box": {
+    "x": 10,
+    "y": 158,
+    "width": 226,
+    "height": 40
+   }
+  },
+  {
+   "n": 2,
+   "labelKey": "refRef",
+   "step": "s2",
+   "box": {
+    "x": 305,
+    "y": 710,
+    "width": 1238,
+    "height": 41
+   }
+  },
+  {
+   "n": 3,
+   "labelKey": "patientProof",
+   "step": "s3",
+   "box": {
+    "x": 305,
+    "y": 803,
+    "width": 1238,
+    "height": 41
+   }
+  },
+  {
+   "n": 4,
+   "labelKey": "claim",
+   "step": "s4",
+   "box": {
+    "x": 305,
+    "y": 876,
+    "width": 71,
+    "height": 40
+   }
+  }
+ ]
+}

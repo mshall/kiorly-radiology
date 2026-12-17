@@ -1,0 +1,226 @@
+{
+ "routes": [
+  {
+   "path": "/app/#overview",
+   "component": "tab:overview",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#overview",
+    "key": "overview",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Overview"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#reception",
+   "component": "tab:reception",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#reception",
+    "key": "reception",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Bookings"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#patients",
+   "component": "tab:patients",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#patients",
+    "key": "patients",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Patients"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#schedule",
+   "component": "tab:schedule",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#schedule",
+    "key": "schedule",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Schedule"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#tech",
+   "component": "tab:tech",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#tech",
+    "key": "tech",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Technician"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#rad",
+   "component": "tab:rad",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#rad",
+    "key": "rad",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Reporting"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#critical",
+   "component": "tab:critical",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#critical",
+    "key": "critical",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Critical results"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#billing",
+   "component": "tab:billing",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#billing",
+    "key": "billing",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Billing"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#ops",
+   "component": "tab:ops",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#ops",
+    "key": "ops",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Operations"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#admin",
+   "component": "tab:admin",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#admin",
+    "key": "admin",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Configuration"
+   },
+   "public": false
+  },
+  {
+   "path": "/app/#integrations",
+   "component": "tab:integrations",
+   "file": "apps/web/public/index.html",
+   "nav": {
+    "to": "/app/#integrations",
+    "key": "integrations",
+    "perm": null,
+    "group": "tabs",
+    "labelEn": "Integrations"
+   },
+   "public": false
+  }
+ ],
+ "nav": [
+  {
+   "to": "/app/#overview",
+   "key": "overview",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Overview"
+  },
+  {
+   "to": "/app/#reception",
+   "key": "reception",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Bookings"
+  },
+  {
+   "to": "/app/#patients",
+   "key": "patients",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Patients"
+  },
+  {
+   "to": "/app/#schedule",
+   "key": "schedule",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Schedule"
+  },
+  {
+   "to": "/app/#tech",
+   "key": "tech",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Technician"
+  },
+  {
+   "to": "/app/#rad",
+   "key": "rad",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Reporting"
+  },
+  {
+   "to": "/app/#critical",
+   "key": "critical",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Critical results"
+  },
+  {
+   "to": "/app/#billing",
+   "key": "billing",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Billing"
+  },
+  {
+   "to": "/app/#ops",
+   "key": "ops",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Operations"
+  },
+  {
+   "to": "/app/#admin",
+   "key": "admin",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Configuration"
+  },
+  {
+   "to": "/app/#integrations",
+   "key": "integrations",
+   "perm": null,
+   "group": "tabs",
+   "labelEn": "Integrations"
+  }
+ ]
+}

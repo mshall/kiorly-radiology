@@ -1,0 +1,452 @@
+{
+  "schema": "kfb-guide/1",
+  "note": "Local schema. Radiology staff web is one page with workspace tabs; deep links are the tab name after #. Permission keys, flags and the English and Arabic texts are read from the shipped sources.",
+  "headings": {
+    "outcome": {
+      "en": "What you will do",
+      "ar": "ما الذي ستنجزه",
+      "fr": "Ce que vous allez faire",
+      "es": "Qué va a hacer"
+    },
+    "who": {
+      "en": "Who this is for",
+      "ar": "لمن هذا الدليل",
+      "fr": "À qui s'adresse ce guide",
+      "es": "A quién va dirigido"
+    },
+    "result": {
+      "en": "Result",
+      "ar": "النتيجة",
+      "fr": "Résultat",
+      "es": "Resultado"
+    },
+    "start": {
+      "en": "Where to start",
+      "ar": "من أين تبدأ",
+      "fr": "Par où commencer",
+      "es": "Dónde empezar"
+    },
+    "breadcrumb": {
+      "en": "Path",
+      "ar": "المسار",
+      "fr": "Chemin",
+      "es": "Ruta"
+    },
+    "shortcut": {
+      "en": "Quick open",
+      "ar": "فتح سريع",
+      "fr": "Ouverture rapide",
+      "es": "Apertura rápida"
+    },
+    "mobile": {
+      "en": "On a phone or tablet",
+      "ar": "على الهاتف أو التابلت",
+      "fr": "Sur téléphone ou tablette",
+      "es": "En teléfono o tableta"
+    },
+    "prereq": {
+      "en": "Before you start",
+      "ar": "قبل أن تبدأ",
+      "fr": "Avant de commencer",
+      "es": "Antes de empezar"
+    },
+    "steps": {
+      "en": "Steps",
+      "ar": "الخطوات",
+      "fr": "Étapes",
+      "es": "Pasos"
+    },
+    "branches": {
+      "en": "When your screen is different",
+      "ar": "عندما تختلف شاشتك",
+      "fr": "Quand votre écran est différent",
+      "es": "Cuando su pantalla es distinta"
+    },
+    "confirm": {
+      "en": "How you know it worked",
+      "ar": "كيف تعرف أن الخطوة نجحت",
+      "fr": "Comment savoir que c'est réussi",
+      "es": "Cómo saber que funcionó"
+    },
+    "undo": {
+      "en": "Correct, cancel or reverse",
+      "ar": "التصحيح أو الإلغاء أو التراجع",
+      "fr": "Corriger, annuler ou revenir en arrière",
+      "es": "Corregir, cancelar o revertir"
+    },
+    "errors": {
+      "en": "Common problems",
+      "ar": "مشكلات شائعة",
+      "fr": "Problèmes fréquents",
+      "es": "Problemas frecuentes"
+    },
+    "see": {
+      "en": "What you see",
+      "ar": "ما تراه",
+      "fr": "Ce que vous voyez",
+      "es": "Qué ve"
+    },
+    "why": {
+      "en": "Likely reason",
+      "ar": "السبب المحتمل",
+      "fr": "Cause probable",
+      "es": "Causa probable"
+    },
+    "next": {
+      "en": "Safe next step",
+      "ar": "الخطوة الآمنة التالية",
+      "fr": "Prochaine étape sûre",
+      "es": "Siguiente paso seguro"
+    },
+    "related": {
+      "en": "Related guides",
+      "ar": "أدلة ذات صلة",
+      "fr": "Guides liés",
+      "es": "Guías relacionadas"
+    },
+    "faq": {
+      "en": "Questions",
+      "ar": "أسئلة",
+      "fr": "Questions fréquentes",
+      "es": "Preguntas frecuentes"
+    },
+    "verified": {
+      "en": "Last verified",
+      "ar": "آخر تحقق",
+      "fr": "Dernière vérification",
+      "es": "Última verificación"
+    },
+    "feedback": {
+      "en": "Feedback",
+      "ar": "ملاحظاتك",
+      "fr": "Votre avis",
+      "es": "Comentarios"
+    }
+  },
+  "feedbackLine": {
+    "en": "Something in this guide does not match your screen? Tell your centre administrator or the Kiorly support team, and mention the guide name and the version above.",
+    "ar": "هل يختلف شيء في هذا الدليل عمّا تراه على شاشتك؟ أخبر مسؤول المركز أو فريق دعم كيورلي، واذكر اسم الدليل ورقم الإصدار أعلاه.",
+    "fr": "Un élément de ce guide ne correspond pas à votre écran ? Signalez-le à l'administrateur de votre centre ou à l'équipe d'assistance Kiorly, en indiquant le nom du guide et la version ci-dessus.",
+    "es": "¿Algo de esta guía no coincide con su pantalla? Avise al administrador de su centro o al equipo de soporte de Kiorly e indique el nombre de la guía y la versión que figura arriba."
+  },
+  "reviewNotice": {
+    "SOURCE": {
+      "en": "English source text.",
+      "ar": "",
+      "fr": "",
+      "es": ""
+    },
+    "MACHINE_DRAFT": {
+      "en": "",
+      "ar": "",
+      "fr": "Brouillon automatique : pas encore relu par un locuteur natif.",
+      "es": "Borrador automático: aún no revisado por un hablante nativo."
+    },
+    "NEEDS_NATIVE_REVIEW": {
+      "en": "",
+      "ar": "يحتاج إلى مراجعة لغوية من متحدث أصلي قبل الاعتماد (خطوات نتائج أو إصدار أو مالية).",
+      "fr": "À faire relire par un locuteur natif avant publication (étapes de résultats, de diffusion ou financières).",
+      "es": "Debe revisarlo un hablante nativo antes de publicarse (pasos de resultados, entrega o financieros)."
+    }
+  },
+  "words": {
+    "and": {
+      "en": "and",
+      "ar": "و",
+      "fr": "et",
+      "es": "y"
+    },
+    "or": {
+      "en": "or",
+      "ar": "أو",
+      "fr": "ou",
+      "es": "o"
+    },
+    "not": {
+      "en": "not",
+      "ar": "ليس",
+      "fr": "pas",
+      "es": "no"
+    },
+    "perm": {
+      "en": "you have permission",
+      "ar": "لديك الصلاحية",
+      "fr": "vous avez la permission",
+      "es": "usted tiene el permiso"
+    },
+    "flag": {
+      "en": "the switch is on:",
+      "ar": "المفتاح مفعّل:",
+      "fr": "l'interrupteur est activé :",
+      "es": "el interruptor está activado:"
+    },
+    "plan": {
+      "en": "your plan includes",
+      "ar": "باقتك تشمل",
+      "fr": "votre forfait inclut",
+      "es": "su plan incluye"
+    },
+    "state": {
+      "integratedDepartment": {
+        "en": "your radiology is a department inside a hospital or clinic",
+        "ar": "الأشعة عندك قسم داخل مستشفى أو عيادة",
+        "fr": "votre radiologie est un département d'un hôpital ou d'une clinique",
+        "es": "su radiología es un departamento dentro de un hospital o clínica"
+      },
+      "standaloneCentre": {
+        "en": "your radiology is a standalone centre",
+        "ar": "الأشعة عندك مركز مستقل",
+        "fr": "votre radiologie est un centre autonome",
+        "es": "su radiología es un centro independiente"
+      },
+      "referralOnPaper": {
+        "en": "the referral came on paper",
+        "ar": "الإحالة وصلت على ورق",
+        "fr": "la demande est arrivée sur papier",
+        "es": "la derivación llegó en papel"
+      },
+      "referralDigital": {
+        "en": "the referral is a digital one with a reference",
+        "ar": "الإحالة رقمية ولها رقم مرجعي",
+        "fr": "la demande est numérique avec une référence",
+        "es": "la derivación es digital con una referencia"
+      },
+      "walkIn": {
+        "en": "the patient has no booking yet",
+        "ar": "المريض بلا حجز بعد",
+        "fr": "le patient n'a pas encore de réservation",
+        "es": "el paciente aún no tiene reserva"
+      },
+      "screeningHold": {
+        "en": "safety screening is on hold",
+        "ar": "الفحص المسبق للسلامة معلّق",
+        "fr": "le dépistage de sécurité est suspendu",
+        "es": "el cribado de seguridad está en espera"
+      },
+      "examIncomplete": {
+        "en": "the acquisition was incomplete",
+        "ar": "الفحص لم يكتمل",
+        "fr": "l'acquisition est incomplète",
+        "es": "la adquisición quedó incompleta"
+      },
+      "studyOnHold": {
+        "en": "the images do not match the examination",
+        "ar": "الصور لا تطابق الفحص",
+        "fr": "les images ne correspondent pas à l'examen",
+        "es": "las imágenes no coinciden con el examen"
+      },
+      "studyMissing": {
+        "en": "no images arrived for the examination",
+        "ar": "لم تصل صور للفحص",
+        "fr": "aucune image n'est arrivée pour l'examen",
+        "es": "no llegaron imágenes para el examen"
+      },
+      "noArchiveLink": {
+        "en": "the centre has no linked image archive",
+        "ar": "المركز بلا أرشيف صور مرتبط",
+        "fr": "le centre n'a pas d'archive d'images liée",
+        "es": "el centro no tiene archivo de imágenes vinculado"
+      },
+      "peerReviewRequired": {
+        "en": "your centre requires a peer review before signing",
+        "ar": "مركزك يشترط مراجعة زميل قبل التوقيع",
+        "fr": "votre centre exige une relecture par un confrère avant la signature",
+        "es": "su centro exige una revisión de un colega antes de firmar"
+      },
+      "reportSigned": {
+        "en": "the report is already signed",
+        "ar": "التقرير موقَّع بالفعل",
+        "fr": "le rapport est déjà signé",
+        "es": "el informe ya está firmado"
+      },
+      "reportReleased": {
+        "en": "the report is already released",
+        "ar": "التقرير مُصدَر بالفعل",
+        "fr": "le rapport est déjà délivré",
+        "es": "el informe ya está entregado"
+      },
+      "criticalFinding": {
+        "en": "the finding is critical",
+        "ar": "النتيجة حرجة",
+        "fr": "la découverte est critique",
+        "es": "el hallazgo es crítico"
+      },
+      "chargeCaptured": {
+        "en": "the charge is captured and not yet invoiced",
+        "ar": "الرسم مسجَّل ولم تصدر به فاتورة",
+        "fr": "la charge est saisie et pas encore facturée",
+        "es": "el cargo está registrado y aún sin factura"
+      },
+      "aiAssisted": {
+        "en": "the draft was assisted by an AI tool",
+        "ar": "المسودة بمساعدة أداة ذكاء اصطناعي",
+        "fr": "le brouillon a été assisté par un outil d'IA",
+        "es": "el borrador fue asistido por una herramienta de IA"
+      },
+      "needToWithdraw": {
+        "en": "a link must be withdrawn",
+        "ar": "يجب سحب رابط",
+        "fr": "un lien doit être retiré",
+        "es": "hay que retirar un enlace"
+      }
+    },
+    "mode": {
+      "readOnly": {
+        "en": "read-only view",
+        "ar": "عرض للقراءة فقط",
+        "fr": "vue en lecture seule",
+        "es": "vista de solo lectura"
+      },
+      "edit": {
+        "en": "edit mode",
+        "ar": "وضع التعديل",
+        "fr": "mode modification",
+        "es": "modo de edición"
+      },
+      "pendingApproval": {
+        "en": "waiting for approval by another person",
+        "ar": "بانتظار موافقة شخص آخر",
+        "fr": "en attente de l'approbation d'une autre personne",
+        "es": "pendiente de aprobación de otra persona"
+      },
+      "offline": {
+        "en": "no connection",
+        "ar": "بدون اتصال",
+        "fr": "hors connexion",
+        "es": "sin conexión"
+      }
+    },
+    "noPerm": {
+      "en": "you do not have permission",
+      "ar": "ليست لديك الصلاحية",
+      "fr": "vous n'avez pas la permission",
+      "es": "usted no tiene el permiso"
+    },
+    "flagOff": {
+      "en": "the switch is off:",
+      "ar": "المفتاح متوقف:",
+      "fr": "l'interrupteur est désactivé :",
+      "es": "el interruptor está desactivado:"
+    },
+    "permsNeeded": {
+      "en": "Permissions needed",
+      "ar": "الصلاحيات المطلوبة",
+      "fr": "Permissions requises",
+      "es": "Permisos necesarios"
+    },
+    "switchesNeeded": {
+      "en": "Lab switches that must be on",
+      "ar": "مفاتيح يجب أن تكون مفعّلة",
+      "fr": "Interrupteurs à activer",
+      "es": "Interruptores que deben estar activados"
+    },
+    "plansNeeded": {
+      "en": "Plan capability needed",
+      "ar": "ميزة مطلوبة في الباقة",
+      "fr": "Capacité du forfait requise",
+      "es": "Capacidad del plan necesaria"
+    },
+    "if": {
+      "en": "If",
+      "ar": "إذا",
+      "fr": "Si",
+      "es": "Si"
+    },
+    "afterStep": {
+      "en": "after step",
+      "ar": "بعد الخطوة",
+      "fr": "après l'étape",
+      "es": "después del paso"
+    }
+  },
+  "chrome": {
+    "palette": {
+      "en": "This tab has its own address: the tab name after the # sign (see the deep link in the guide header). The side rail also has a find button (magnifier) at its top to search for a screen by name.",
+      "ar": "لهذه التبويبة عنوان خاص بها: اسم التبويبة بعد علامة # (انظر الرابط المباشر في رأس الدليل). وفي أعلى الشريط الجانبي زر بحث (عدسة مكبرة) للبحث عن شاشة بالاسم.",
+      "fr": "Cet onglet a sa propre adresse : le nom de l'onglet après le signe # (voir le lien direct dans l'en-tête du guide). La barre latérale a aussi un bouton de recherche (loupe) en haut pour trouver un écran par son nom.",
+      "es": "Esta pestaña tiene su propia dirección: el nombre de la pestaña después del signo # (vea el enlace directo en el encabezado de la guía). La barra lateral también tiene un botón de búsqueda (lupa) en su parte superior para buscar una pantalla por nombre."
+    },
+    "phoneMenu": {
+      "en": "On a phone the same page works in a narrow layout; the tabs are in the bar at the top.",
+      "ar": "على الهاتف تعمل الصفحة نفسها بتخطيط ضيق؛ والتبويبات في الشريط أعلى الصفحة.",
+      "fr": "Sur téléphone, la même page s'affiche en mise en page étroite ; les onglets sont dans la barre du haut.",
+      "es": "En el teléfono la misma página funciona en un diseño estrecho; las pestañas están en la barra superior."
+    },
+    "desktopOnly": {
+      "en": "This task is designed for a desktop or laptop screen with the full tab bar. On a phone, ask a colleague at a workstation to finish it.",
+      "ar": "هذه المهمة مصممة لشاشة كمبيوتر بشريط التبويبات الكامل. على الهاتف اطلب من زميل على جهاز مكتبي إكمالها.",
+      "fr": "Cette tâche est conçue pour un écran d'ordinateur avec la barre d'onglets complète. Sur téléphone, demandez à un collègue au poste de la terminer.",
+      "es": "Esta tarea está pensada para una pantalla de computadora con la barra de pestañas completa. En el teléfono, pida a un colega en un puesto que la termine."
+    }
+  },
+  "commonErrors": {
+    "noAccess": {
+      "see": {
+        "key": "e_FORBIDDEN"
+      },
+      "why": {
+        "en": "Your role does not hold the permission for this action.",
+        "ar": "دورك لا يملك صلاحية هذا الإجراء.",
+        "fr": "Votre rôle ne détient pas la permission pour cette action.",
+        "es": "Su rol no tiene el permiso para esta acción."
+      },
+      "next": {
+        "en": "Do not try another account. Ask your centre administrator to check your role.",
+        "ar": "لا تستخدم حسابًا آخر. اطلب من مسؤول المركز مراجعة دورك.",
+        "fr": "N'essayez pas un autre compte. Demandez à l'administrateur de votre centre de vérifier votre rôle.",
+        "es": "No use otra cuenta. Pida al administrador de su centro que revise su rol."
+      }
+    },
+    "wrongDepartment": {
+      "see": {
+        "key": "e_DEPARTMENT_FORBIDDEN"
+      },
+      "why": {
+        "en": "In a hospital or clinic department you can only act on your own department's work.",
+        "ar": "في قسم داخل مستشفى أو عيادة لا تعمل إلا على أعمال قسمك.",
+        "fr": "Dans un département d'hôpital ou de clinique, vous ne pouvez agir que sur le travail de votre département.",
+        "es": "En un departamento de hospital o clínica solo puede actuar sobre el trabajo de su departamento."
+      },
+      "next": {
+        "en": "Ask your administrator to assign you to the department, or hand the item to someone who is.",
+        "ar": "اطلب من المسؤول إسنادك إلى القسم، أو سلّم البند لمن هو مُسنَد إليه.",
+        "fr": "Demandez à votre administrateur de vous affecter au département, ou transmettez l'élément à une personne qui l'est.",
+        "es": "Pida al administrador que lo asigne al departamento, o pase el asunto a quien lo esté."
+      }
+    },
+    "featureOff": {
+      "see": {
+        "key": "e_FEATURE_DISABLED"
+      },
+      "why": {
+        "en": "The centre has this capability switched off.",
+        "ar": "المركز أوقف هذه الميزة.",
+        "fr": "Le centre a désactivé cette capacité.",
+        "es": "El centro tiene desactivada esta capacidad."
+      },
+      "next": {
+        "en": "Ask your administrator whether it should be on. Use your normal manual routine meanwhile.",
+        "ar": "اسأل المسؤول إن كان يجب تفعيلها. استخدم روتينك اليدوي المعتاد في الأثناء.",
+        "fr": "Demandez à votre administrateur si elle doit être activée. En attendant, suivez votre routine manuelle habituelle.",
+        "es": "Pregunte al administrador si debe activarse. Mientras tanto use su rutina manual habitual."
+      }
+    },
+    "sessionEnded": {
+      "see": {
+        "key": "e_UNAUTHENTICATED"
+      },
+      "why": {
+        "en": "The session ended or the access token is missing.",
+        "ar": "انتهت الجلسة أو رمز الدخول مفقود.",
+        "fr": "La session est terminée ou le jeton d'accès est absent.",
+        "es": "La sesión terminó o falta el token de acceso."
+      },
+      "next": {
+        "en": "Sign in again, then check whether your last action was saved before repeating it.",
+        "ar": "سجّل الدخول من جديد، ثم تأكد هل حُفظ آخر إجراء قبل تكراره.",
+        "fr": "Reconnectez-vous, puis vérifiez si votre dernière action a été enregistrée avant de la répéter.",
+        "es": "Vuelva a iniciar sesión y compruebe si se guardó su última acción antes de repetirla."
+      }
+    }
+  }
+}

@@ -1,0 +1,1245 @@
+{
+ "schema": "kfb-guide-index/1",
+ "product": "radiology",
+ "sourceVersion": "6d4334d",
+ "guides": [
+  {
+   "guideId": "radiology.clinician.addendum",
+   "taskId": "rad.report.amend",
+   "persona": "clinician",
+   "module": "reporting",
+   "riskTier": "clinical",
+   "route": "/app/#rad",
+   "deepLink": "/app/#rad",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "rad"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "look",
+     "labelKeys": [
+      "reportEditor"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "amend"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "choose",
+     "labelKeys": [
+      "kind"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "enter",
+     "labelKeys": [
+      "reason"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "click",
+     "labelKeys": [
+      "create"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/amend"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "enter",
+     "labelKeys": [
+      "findings"
+     ],
+     "when": null,
+     "insertAfter": "s6",
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "click",
+     "labelKeys": [
+      "saveDraft"
+     ],
+     "when": null,
+     "insertAfter": "s6",
+     "api": [
+      "PUT /v1/reports/:id/draft"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.report"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.manager.billing",
+   "taskId": "rad.billing.invoice",
+   "persona": "manager",
+   "module": "billing",
+   "riskTier": "financial",
+   "route": "/app/#billing",
+   "deepLink": "/app/#billing",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "billing"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "click",
+     "labelKeys": [
+      "refresh"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "GET /v1/billing/charges"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "invoice"
+     ],
+     "when": {
+      "state": "chargeCaptured"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/billing/invoices"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "click",
+     "labelKeys": [
+      "void"
+     ],
+     "when": {
+      "state": "chargeCaptured"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/billing/charges/:id/void"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.finance.view"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.clinician.critical-result",
+   "taskId": "rad.critical.raise",
+   "persona": "clinician",
+   "module": "critical",
+   "riskTier": "clinical",
+   "route": "/app/#rad",
+   "deepLink": "/app/#rad",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "rad"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "look",
+     "labelKeys": [
+      "reportEditor"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "raiseCritical"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/critical"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "enter",
+     "labelKeys": [
+      "critDesc"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "enter",
+     "labelKeys": [
+      "critResponsible"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "enter",
+     "labelKeys": [
+      "critEscalate"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "enter",
+     "labelKeys": [
+      "critMinutes"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "check",
+     "labelKeys": [
+      "chCall"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s9",
+     "kind": "click",
+     "labelKeys": [
+      "send"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.report"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.day-schedule",
+   "taskId": "rad.schedule.view",
+   "persona": "frontdesk",
+   "module": "scheduling",
+   "riskTier": "standard",
+   "route": "/app/#schedule",
+   "deepLink": "/app/#schedule",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "schedule"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "enter",
+     "labelKeys": [
+      "schedDate"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "schedShow"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "GET /v1/schedule"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.referral-claim",
+   "taskId": "rad.referral.claim",
+   "persona": "frontdesk",
+   "module": "referrals",
+   "riskTier": "standard",
+   "route": "/app/#reception",
+   "deepLink": "/app/#reception",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "reception"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "enter",
+     "labelKeys": [
+      "refRef"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/referrals/claim"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "enter",
+     "labelKeys": [
+      "patientProof"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "click",
+     "labelKeys": [
+      "claim"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.register"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.clinician.report-draft",
+   "taskId": "rad.report.draft",
+   "persona": "clinician",
+   "module": "reporting",
+   "riskTier": "clinical",
+   "route": "/app/#rad",
+   "deepLink": "/app/#rad",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "rad"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "click",
+     "labelKeys": [
+      "startReport"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/report"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "viewImages"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "choose",
+     "labelKeys": [
+      "tplLabel"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/apply-template"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "enter",
+     "labelKeys": [
+      "technique"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "enter",
+     "labelKeys": [
+      "findings"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "enter",
+     "labelKeys": [
+      "impression"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "click",
+     "labelKeys": [
+      "saveDraft"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "PUT /v1/reports/:id/draft"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s9",
+     "kind": "click",
+     "labelKeys": [
+      "submitReview"
+     ],
+     "when": {
+      "state": "peerReviewRequired"
+     },
+     "insertAfter": "s8",
+     "api": [
+      "POST /v1/reports/:id/submit-review"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.report"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.schedule-booking",
+   "taskId": "rad.booking.create",
+   "persona": "frontdesk",
+   "module": "scheduling",
+   "riskTier": "standard",
+   "route": "/app/#reception",
+   "deepLink": "/app/#reception",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "reception"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "click",
+     "labelKeys": [
+      "bkNew"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "choose",
+     "labelKeys": [
+      "svc"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/bookings"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "enter",
+     "labelKeys": [
+      "patient"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "choose",
+     "labelKeys": [
+      "machine"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "enter",
+     "labelKeys": [
+      "start"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "enter",
+     "labelKeys": [
+      "refId"
+     ],
+     "when": {
+      "state": "referralDigital"
+     },
+     "insertAfter": "s6",
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "click",
+     "labelKeys": [
+      "create"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s9",
+     "kind": "click",
+     "labelKeys": [
+      "confirm"
+     ],
+     "when": null,
+     "insertAfter": "s8",
+     "api": [
+      "POST /v1/bookings/:id/:event"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.register"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.clinician.share-report",
+   "taskId": "rad.report.share",
+   "persona": "clinician",
+   "module": "reporting",
+   "riskTier": "clinical",
+   "route": "/app/#rad",
+   "deepLink": "/app/#rad",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "rad"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "look",
+     "labelKeys": [
+      "reportEditor"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "share"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "choose",
+     "labelKeys": [
+      "audience"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "choose",
+     "labelKeys": [
+      "basis"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "enter",
+     "labelKeys": [
+      "consentBy"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "enter",
+     "labelKeys": [
+      "hours"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "click",
+     "labelKeys": [
+      "createLink"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/shares"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s9",
+     "kind": "click",
+     "labelKeys": [
+      "revoke"
+     ],
+     "when": {
+      "state": "needToWithdraw"
+     },
+     "insertAfter": "s8",
+     "api": [
+      "POST /v1/shares/:id/revoke"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.release"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.clinician.sign-release",
+   "taskId": "rad.report.sign",
+   "persona": "clinician",
+   "module": "reporting",
+   "riskTier": "clinical",
+   "route": "/app/#rad",
+   "deepLink": "/app/#rad",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "rad"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "look",
+     "labelKeys": [
+      "reportEditor"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "p1",
+     "kind": "click",
+     "labelKeys": [
+      "approve"
+     ],
+     "when": {
+      "state": "peerReviewRequired"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/reports/:id/review"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "sign"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/sign"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "click",
+     "labelKeys": [
+      "release"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/reports/:id/release"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": false,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.report",
+      "radiology.sign",
+      "radiology.release"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.technician.viewer-study",
+   "taskId": "rad.study.link",
+   "persona": "technician",
+   "module": "images",
+   "riskTier": "clinical",
+   "route": "/app/#tech",
+   "deepLink": "/app/#tech",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "tech"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "click",
+     "labelKeys": [
+      "viewImages"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/viewer-launch"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "findInArchive"
+     ],
+     "when": {
+      "not": {
+       "state": "studyOnHold"
+      }
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/exams/:id/pacs/sync"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "click",
+     "labelKeys": [
+      "studyCheckAgain"
+     ],
+     "when": {
+      "state": "studyOnHold"
+     },
+     "insertAfter": "s2",
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "click",
+     "labelKeys": [
+      "studyReview"
+     ],
+     "when": {
+      "state": "studyOnHold"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "GET /v1/exams/:id/study/candidates"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "click",
+     "labelKeys": [
+      "studySetAside"
+     ],
+     "when": {
+      "state": "studyOnHold"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/exams/:id/study/reject"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "click",
+     "labelKeys": [
+      "uploadImages"
+     ],
+     "when": {
+      "state": "noArchiveLink"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/exams/:id/upload"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s8",
+     "kind": "click",
+     "labelKeys": [
+      "refresh"
+     ],
+     "when": {
+      "state": "studyMissing"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "GET /v1/studies/unmatched"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": true,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.acquire",
+      "radiology.images.view"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  },
+  {
+   "guideId": "radiology.technician.worklist-exam",
+   "taskId": "rad.exam.perform",
+   "persona": "technician",
+   "module": "acquisition",
+   "riskTier": "clinical",
+   "route": "/app/#tech",
+   "deepLink": "/app/#tech",
+   "steps": [
+    {
+     "id": "s1",
+     "kind": "open",
+     "labelKeys": [
+      "tech"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [],
+     "screenshotId": null
+    },
+    {
+     "id": "s2",
+     "kind": "click",
+     "labelKeys": [
+      "idChecked"
+     ],
+     "when": {
+      "perm": "radiology.register"
+     },
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/identity"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s3",
+     "kind": "click",
+     "labelKeys": [
+      "screening"
+     ],
+     "when": {
+      "perm": "radiology.screen"
+     },
+     "insertAfter": "s2",
+     "api": [
+      "POST /v1/exams/:id/screen"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s4",
+     "kind": "click",
+     "labelKeys": [
+      "placeOnMachine"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/schedule"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s5",
+     "kind": "click",
+     "labelKeys": [
+      "startExam"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/start"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s6",
+     "kind": "click",
+     "labelKeys": [
+      "acqDone"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/acquisition"
+     ],
+     "screenshotId": null
+    },
+    {
+     "id": "s7",
+     "kind": "click",
+     "labelKeys": [
+      "qcPass"
+     ],
+     "when": null,
+     "insertAfter": null,
+     "api": [
+      "POST /v1/exams/:id/qc"
+     ],
+     "screenshotId": null
+    }
+   ],
+   "locales": [
+    "ar",
+    "en",
+    "fr",
+    "es"
+   ],
+   "endsAtHandoff": true,
+   "requires": {
+    "predicate": {
+     "allPerm": [
+      "radiology.view",
+      "radiology.acquire"
+     ]
+    },
+    "flags": [
+     "radiology.enabled"
+    ]
+   }
+  }
+ ]
+}
