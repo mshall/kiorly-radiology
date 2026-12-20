@@ -206,3 +206,14 @@ test("KVF 1.1: UPPER_SNAKE event names are accepted only for live (BETA or GA) v
   m.events = [{ name: "lower_snake", version: "1.0.0", description: "bad" }];
   assert.ok(validateManifest(m).some((i) => i.code === "EVENT_NAME"));
 });
+
+test("callers on the previous contract (older field names) get the same decision", async () => {
+  const { marketplaceDecision } = await import("../src/operating-mode.ts");
+  const { PREVIOUS_CONNECTIVITY_FIELD, PREVIOUS_REACHABLE_FIELD } = await import("../src/contract-wire.ts");
+  const m = (await import("../src/index.ts")) as Record<string, unknown>;
+  assert.equal(typeof marketplaceDecision, "function");
+  assert.ok(m);
+  const ctx = { structure: "INDEPENDENT_ORGANIZATION", country: "EG", enabledFlags: [], grantedEntitlements: [], marketplaceSwitches: { organization: true, branch: true, department: true, service: true }, [PREVIOUS_CONNECTIVITY_FIELD]: "DISCONNECTED", [PREVIOUS_REACHABLE_FIELD]: false };
+  const d = marketplaceDecision({ marketplace: { eligible: true }, status: "GA", id: "x" } as never, ctx as never);
+  assert.ok(d.reasons.includes("KIORLY_DISCONNECTED"));
+});
