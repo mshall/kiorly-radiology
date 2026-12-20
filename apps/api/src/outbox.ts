@@ -12,7 +12,7 @@ import { MARKETPLACE_ROUTED, RADIOLOGY_AGGREGATES, contractPort } from "./wire.t
 
 /**
  * Transactional outbox: the event row commits with the business change. Queued for Kiorly (PENDING) only when the organisation is connected AND the Kiorly
- * receiver accepts the type (KIOREX_ROUTED); a release also needs the patient's Kiorly reference (`patientRef`), without which no Kiorly reader could match it.
+ * receiver accepts the type (KIORLY_ROUTED); a release also needs the patient's Kiorly reference (`patientRef`), without which no Kiorly reader could match it.
  * Everything else is recorded as SENT/LOCAL_ONLY: the local audit trail of domain events.
  */
 export async function emit(c: Tx, orgId: string, name: RadiologyEventName, payload: Record<string, string | number | boolean>, idempotencyKey: string, at: string): Promise<void> {
@@ -20,7 +20,7 @@ export async function emit(c: Tx, orgId: string, name: RadiologyEventName, paylo
   // shared KVF emit (S24 merge): strict contract check in test suites, PENDING only when connected and routed; a release for a patient with no Kiorly link stays local
   await emitOutboxEvent(c, ev as never, { aggregates: RADIOLOGY_AGGREGATES, contract: contractPort, routed: MARKETPLACE_ROUTED, strict: process.env.KX_CONTRACT_STRICT === "1", conflictTarget: "idempotency_key",
     keepLocal: (e) => e.name === "RadiologyReportReleased" && typeof payload.patientRef !== "string",
-    strictFill: (e, data) => { if (e.name === "RadiologyReportReleased" && data.patientRef === undefined) data.patientRef = "LOCAL_ONLY_NO_KIOREX_LINK"; } });
+    strictFill: (e, data) => { if (e.name === "RadiologyReportReleased" && data.patientRef === undefined) data.patientRef = "LOCAL_ONLY_NO_KIORLY_LINK"; } });
 }
 
 export type { DispatchResult } from "@kiorly/vertical-framework";

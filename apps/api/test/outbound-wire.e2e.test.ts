@@ -33,7 +33,7 @@ test("every Radiology domain event is a published contract event with an aggrega
 });
 
 test("a full flow emits contract-valid events through the outbox; only the release (patient linked to Kiorly) is queued and it is delivered signed, without the local key", async () => {
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_wire_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_wire_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   const f = await fullFlow(w, S, { hh: "09" }); await w.app.releaseReport(f.rad, f.reportId);
   await w.app.createShare(f.rad, f.reportId, { audience: "REFERRER", basis: "PATIENT_REQUEST", consentBy: "patient" });
   const cf = await w.app.raiseCritical(f.rad, f.reportId, { description: "synthetic critical", responsibleClinicianId: "dr-ref", channels: ["PHONE_CALL"], chain: [{ level: 0, recipientUserId: "dr-ref", ackWithinMinutes: 10 }, { level: 1, recipientUserId: "director-1", ackWithinMinutes: 10 }] });
@@ -62,13 +62,13 @@ test("a full flow emits contract-valid events through the outbox; only the relea
 test("a disconnected organisation, or a patient with no Kiorly link, queues nothing", async () => {
   const f = await fullFlow(w, D, { hh: "10" }); await w.app.releaseReport(f.rad, f.reportId);
   assert.equal((await rows(D.orgId)).filter((r) => r.status === "PENDING").length, 0);
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref=null where org_id=$1", [S.orgId]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref=null where org_id=$1", [S.orgId]));
   const before = (await rows(S.orgId)).length; const g = await fullFlow(w, S, { hh: "11" }); await w.app.releaseReport(g.rad, g.reportId);
   const rel = (await rows(S.orgId)).slice(before).find((r) => r.event.name === "RadiologyReportReleased")!; assert.equal(rel.status, "SENT"); assert.equal(rel.last_error, "LOCAL_ONLY");
 });
 
 test("a refusal (403) is dead at once; a 500 retries; replay needs the permission and a reason, is audited, and delivers once after the cause is fixed", async () => {
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_wire_2' where org_id=$1", [S.orgId]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_wire_2' where org_id=$1", [S.orgId]));
   const f = await fullFlow(w, S, { hh: "12" }); await w.app.releaseReport(f.rad, f.reportId);
   mode = "error"; assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(w.now())), { sent: 0, failed: 1, dead: 0 });
   const pend = (await rows(S.orgId)).find((r) => r.status === "PENDING")!; assert.equal(pend.attempts, 1); assert.match(pend.last_error!, /HTTP_500/);

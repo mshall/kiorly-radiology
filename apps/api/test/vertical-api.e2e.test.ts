@@ -57,7 +57,7 @@ test("1.63.0 shared survey: a completed visit's invitation carries a signed sv1 
   const data = (await w.db.system((c) => c.query("select data from notifications_log where idempotency_key=$1", [`review:${bk}`]))).rows[0].data;
   const v = verifySurveyToken(data.surveyToken, [WEBHOOK], new Date(w.now())); assert.ok(v.ok); if (!v.ok) return;
   assert.equal(v.claims.product, "RADIOLOGY"); assert.equal((v.claims as { providerRef?: string }).providerRef, S.branchId, "1.67.0: the review goes to this facility's profile"); assert.equal(v.claims.clientKey, "kx_rad_webhook"); assert.match(v.claims.surveyRef, /^sv_/); assert.ok(!JSON.stringify(v.claims).includes(S.patientKey), "no patient key in the token");
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kx-synthetic-2' where patient_key=$1", [S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kx-synthetic-2' where patient_key=$1", [S.patientKey]));
   const built = await w.db.tenant(S.orgId, (c) => buildRequest(c, S.orgId, { idempotencyKey: "k-review", recipientUserId: `pt-${S.patientKey}`, template: "radiology_review_invitation", channel: "PUSH", data, orgId: S.orgId }, true));
   assert.ok(built.req, built.reason); assert.equal(built.req!.variables?.link, data.surveyToken); assert.equal(built.req!.deepLink?.kind, "APPOINTMENT");
   const path = `/surveys/${v.claims.surveyRef}/responses`; const body = { responseId: "kx-resp-0001", nps: 4, comment: "long wait (synthetic)", answeredAt: w.now() };

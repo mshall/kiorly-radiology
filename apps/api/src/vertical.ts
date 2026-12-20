@@ -27,7 +27,7 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
   recordProviderRating: (orgId: string, r: never) => Promise<{ recorded: boolean; ignored?: "DUPLICATE" | "STALE" }> }) {
   const { db } = d; const clients = new Map((d.verticalClients ?? []).map((c) => [c.clientKey, c.secret]));
   const seen = new Map<string, number>(); // nonce replay window (single instance; a shared store is a deployment item)
-  const svc = (orgId: string, clientKey: string): Principal => ({ userId: `kiorex-vertical:${clientKey}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
+  const svc = (orgId: string, clientKey: string): Principal => ({ userId: `kiorly-vertical:${clientKey}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
   const toHold = (h: { holdId?: string; state: string; holdExpiresAt: string; bookingRef?: string; depositRequiredMinor?: number; currency?: string }, id: string): Hold =>
     ({ holdId: h.holdId ?? id, status: h.state as Hold["status"], expiresAt: h.holdExpiresAt, ...(h.bookingRef ? { bookingRef: h.bookingRef } : {}), ...(h.depositRequiredMinor ? { depositRequiredMinor: h.depositRequiredMinor, currency: h.currency } : {}) });
   const ports: VerticalPorts = {
@@ -40,10 +40,10 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
       if (!nonce || seen.has(`${key}:${nonce}`)) throw new Error("REPLAY"); seen.set(`${key}:${nonce}`, now);
       return { clientKey: key };
     },
-    async reach(_c, orgRef) { return !!(await db.system((c) => c.query("select 1 from organizations where id=$1 and kiorex='CONNECTED' and marketplace_enabled", [orgRef]))).rowCount; },
+    async reach(_c, orgRef) { return !!(await db.system((c) => c.query("select 1 from organizations where id=$1 and kiorly='CONNECTED' and marketplace_enabled", [orgRef]))).rowCount; },
     async featureOn(orgRef, key) { return db.tenant(orgRef, (c) => featureOn(c, orgRef, key)); },
     async providers() {
-      return (await db.system((c) => c.query("select id, name, timezone from organizations where kiorex='CONNECTED' and marketplace_enabled order by name limit 500"))).rows.map((o) => ({ orgRef: o.id, name: o.name, timezone: o.timezone ?? "Africa/Cairo", homeVisits: false }));
+      return (await db.system((c) => c.query("select id, name, timezone from organizations where kiorly='CONNECTED' and marketplace_enabled order by name limit 500"))).rows.map((o) => ({ orgRef: o.id, name: o.name, timezone: o.timezone ?? "Africa/Cairo", homeVisits: false }));
     },
     async services(orgRef) {
       return db.tenant(orgRef, async (c) => {
@@ -94,7 +94,7 @@ export function verticalApi(d: Deps, app: { placeBookingHold: (p: Principal, i: 
       const p = svc(orgRef, caller.clientKey); const h = await app.getBookingHold(p, holdId);
       if (h.state === "CONFIRMED") return toHold(h, holdId);
       if (!h.patientRef) throw new DomainError("INVALID_INPUT", "a hold without a patient cannot be confirmed; hold again with the patient's reference");
-      const b = await app.createBooking(p, { serviceId: h.serviceRef, patientKey: h.patientRef, equipmentId: h.resourceRef, start: h.startsAt, end: h.endsAt, holdId, channel: "KIOREX", bookingId: `kxv-${holdId}` });
+      const b = await app.createBooking(p, { serviceId: h.serviceRef, patientKey: h.patientRef, equipmentId: h.resourceRef, start: h.startsAt, end: h.endsAt, holdId, channel: "KIORLY", bookingId: `kxv-${holdId}` });
       await app.bookingEvent(p, b.bookingId, "confirm", `kxv-confirm:${b.bookingId}`);
       return toHold(await app.getBookingHold(p, holdId), holdId);
     },

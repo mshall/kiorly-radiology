@@ -25,13 +25,12 @@ import { commsClient } from "@kiorly/engines";
 import { createPayClient } from "@kiorly/pay-contract/client";
 import { signControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
 import { loadRadiologyConfig } from "./config.ts";
-import { withKiorlyEnv } from "./env-alias.ts";
 import { FlagSnapshotCache, flagCacheConfig, installFlagCache } from "./flag-snapshot-cache.ts";
 import { guardedFetch } from "./marketplace-circuit.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
 // ports are filled with in-process simulators only when RM_MODE=simulated (local development), never silently.
-const env = withKiorlyEnv(process.env);
+const env = process.env;
 // every problem is listed at once (src/config.ts); simulated mode is refused on pilot and prod
 const { mode } = loadRadiologyConfig(env);
 const db = new Db(env.DATABASE_URL ?? "");
@@ -61,7 +60,7 @@ const flagCfg = flagCacheConfig(env, "kiorly-radiology");
 if (flagCfg) { const fc = new FlagSnapshotCache(flagCfg); fc.load(); installFlagCache(fc); fc.start(); }
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
-  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", checkinSecret: env.RM_CHECKIN_SECRET, ...(env.KIORLY_API_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { kiorexReviews: { baseUrl: env.KIORLY_API_URL, clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK, fetch: guardedFetch("PARTNER_API", { timeoutMs: 8000 }) } } : {}), providerStream: tcpStreamTransport({ allowedHosts: parseAllowList(env.RM_PROVIDER_STREAM_HOSTS) }) as never, referrerPassport: env.RM_PASSPORT_ISSUER ? passportSignIn({ issuer: env.RM_PASSPORT_ISSUER, clientId: env.RM_PASSPORT_REFERRER_CLIENT_ID?.trim() || env.RM_PASSPORT_WEB_CLIENT_ID?.trim() || "kiorly-radiology-web", ...(env.RM_PASSPORT_JWKS_URL ? { jwksUrl: env.RM_PASSPORT_JWKS_URL } : {}) }) : null, ...(env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { surveySigner: { clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
+  db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", checkinSecret: env.RM_CHECKIN_SECRET, ...(env.KIORLY_API_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { kiorlyReviews: { baseUrl: env.KIORLY_API_URL, clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK, fetch: guardedFetch("PARTNER_API", { timeoutMs: 8000 }) } } : {}), providerStream: tcpStreamTransport({ allowedHosts: parseAllowList(env.RM_PROVIDER_STREAM_HOSTS) }) as never, referrerPassport: env.RM_PASSPORT_ISSUER ? passportSignIn({ issuer: env.RM_PASSPORT_ISSUER, clientId: env.RM_PASSPORT_REFERRER_CLIENT_ID?.trim() || env.RM_PASSPORT_WEB_CLIENT_ID?.trim() || "kiorly-radiology-web", ...(env.RM_PASSPORT_JWKS_URL ? { jwksUrl: env.RM_PASSPORT_JWKS_URL } : {}) }) : null, ...(env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { surveySigner: { clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
   // identity at the machine is the staff record of an ID sighted (or a Passport scan) in both modes; the earlier simulated stub refused every proof, so no exam could start
   pacs: mode === "production" ? noPacs : new SimulatedPacs(), patients: manualIdentity,
   pay: mode === "production" ? noPay : { async createCharge() { throw new Error("simulated pay not configured"); }, async refund() { throw new Error("simulated pay not configured"); } },

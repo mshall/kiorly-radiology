@@ -33,7 +33,7 @@ test("HTTP: authentication required, bad tokens refused, unknown routes 404, err
 });
 
 test("HTTP: referral to report over the wire, with Idempotency-Key and status codes", async () => {
-  const clinic = `clinic_${S.orgId}`; await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLH", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
+  const clinic = `clinic_${S.orgId}`; await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLH", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" });
   const dr = tok(who.doctor(clinic)), rc = tok(who.reception(S.orgId)), tc = tok(who.tech(S.orgId)), rd = tok(who.radiologist(S.orgId));
   const iss = await call(dr, "POST", "/v1/referrals", { referralId: "http-ref", patientKey: S.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
   assert.equal(iss.status, 200); const ref = iss.body.secureReference as string;

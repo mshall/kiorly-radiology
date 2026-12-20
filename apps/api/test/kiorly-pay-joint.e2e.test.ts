@@ -1,4 +1,4 @@
-// Kiorly Pay WS5 JOINT RUN (opt-in, Radiology): this Radiology API against a running kiorex-platform product API (KX_PAY_ORCHESTRATION=true, SIMULATED synthetic
+// Kiorly Pay WS5 JOINT RUN (opt-in, Radiology): this Radiology API against a running kiorly-marketplace product API (KX_PAY_ORCHESTRATION=true, SIMULATED synthetic
 // provider, pay-core's fixtures). Skipped unless JOINT_DIR is set. This side writes rad-url and rad-org; the platform side registers a STANDALONE (model A) merchant
 // for the organisation and a product callback to this API, writes platform-url, plays the patient (confirms each pay link's intent and captures it with a signed
 // synthetic webhook) and delivers its signed product callbacks here. Model B (bookings through Kiorly) stays refused locally (FD-R05): no marketplace merchant exists.
@@ -26,9 +26,9 @@ const call = async (p: unknown, method: string, path: string, body?: unknown) =>
 const sql = async (q: string, a: unknown[] = []) => (await w.db.system((c) => c.query(q, a as never[]))).rows as any[];
 const FLAGS = ["radiology.enabled", "radiology.marketplace", "radiology.kiorly_pay"];
 const daySlot = (k: number) => { const s = new Date(Date.UTC(2027, 0, 11 + Math.floor(k / 8), 8 + (k % 8), 0)); return { start: s.toISOString(), end: new Date(s.getTime() + 30 * 60000).toISOString() }; };
-let n = 0; const booking = async (channel: "DIRECT" | "KIOREX" = "DIRECT") => {
+let n = 0; const booking = async (channel: "DIRECT" | "KIORLY" = "DIRECT") => {
   const b = await w.app.createBooking(who.reception(S.orgId), { serviceId: S.usService, patientKey: S.patientKey, equipmentId: S.us, ...daySlot(n++) });
-  if (channel === "KIOREX") await sql("update bookings set channel='KIOREX' where id=$1", [b.bookingId]);
+  if (channel === "KIORLY") await sql("update bookings set channel='KIORLY' where id=$1", [b.bookingId]);
   return { id: b.bookingId as string, amount: Number((await sql("select amount_minor from payments where booking_id=$1", [b.bookingId]))[0].amount_minor) };
 };
 const payment = async (id: string) => (await sql("select state, paid_minor::int paid, refunded_minor::int refunded from payments where booking_id=$1", [id]))[0] as { state: string; paid: number; refunded: number };
@@ -69,7 +69,7 @@ test.describe("Kiorly Pay WS5 joint run: Radiology against the real product API"
   });
 
   test("model B stays off (FD-R05): a booking that came through Kiorly marketplace is refused before anything reaches Kiorly Pay", async () => {
-    const b = await booking("KIOREX");
+    const b = await booking("KIORLY");
     const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "DEPOSIT" });
     assert.equal(r.status, 409); assert.equal(r.body.error, "MARKETPLACE_PAYMENT_NOT_ENABLED");
     assert.equal((await sql("select count(*)::int n from online_payments where subject_type='radiology_booking' and subject_id=$1", [b.id]))[0].n, 0);

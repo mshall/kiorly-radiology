@@ -15,9 +15,9 @@ const clone = (m: VerticalManifest): VerticalManifest => structuredClone(m);
 /** A BUILD-status version of the reference, so the full conformance path (not the scaffold early exit) is exercised. */
 const buildRef = (): VerticalManifest => ({ ...clone(referenceVerticalManifest), status: "BUILD" });
 const ctx = (m: VerticalManifest, over: Partial<OperatingContext> = {}): OperatingContext => ({
-  structure: "INDEPENDENT_ORGANIZATION", kiorex: "CONNECTED", country: "EG",
+  structure: "INDEPENDENT_ORGANIZATION", kiorly: "CONNECTED", country: "EG",
   grantedEntitlements: m.entitlements.map((e) => e.key), enabledFlags: m.featureFlags.map((f) => f.key),
-  hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true }, kiorexReachable: true, ...over,
+  hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true }, kiorlyReachable: true, ...over,
 });
 
 test("semver ranges", () => {
@@ -38,8 +38,8 @@ test("reference vertical manifest is valid and is a SCAFFOLD", () => {
 test("scaffold vertical is never available, even with every flag, entitlement and switch granted", () => {
   const m = referenceVerticalManifest;
   for (const structure of ["INDEPENDENT_ORGANIZATION", "INTEGRATED_DEPARTMENT"] as const)
-    for (const kiorex of ["CONNECTED", "DISCONNECTED"] as const) {
-      const r = resolveOperatingMode(m, ctx(m, { structure, kiorex }));
+    for (const kiorly of ["CONNECTED", "DISCONNECTED"] as const) {
+      const r = resolveOperatingMode(m, ctx(m, { structure, kiorly }));
       assert.equal(r.verticalAvailable, false);
       assert.ok(r.unavailableReasons.includes("SCAFFOLD_NEVER_ENABLED"));
       assert.equal(r.marketplaceActive, false);
@@ -115,13 +115,13 @@ test("registry stores a copy: later mutation of the input cannot change the regi
 test("four operating combinations: Kiorly outage never removes internal capabilities", () => {
   const m = buildRef();
   for (const structure of ["INDEPENDENT_ORGANIZATION", "INTEGRATED_DEPARTMENT"] as const) {
-    const up = resolveOperatingMode(m, ctx(m, { structure, kiorex: "CONNECTED" }));
-    const down = resolveOperatingMode(m, ctx(m, { structure, kiorex: "CONNECTED", kiorexReachable: false }));
-    const off = resolveOperatingMode(m, ctx(m, { structure, kiorex: "DISCONNECTED" }));
+    const up = resolveOperatingMode(m, ctx(m, { structure, kiorly: "CONNECTED" }));
+    const down = resolveOperatingMode(m, ctx(m, { structure, kiorly: "CONNECTED", kiorlyReachable: false }));
+    const off = resolveOperatingMode(m, ctx(m, { structure, kiorly: "DISCONNECTED" }));
     assert.ok(up.marketplaceActive); assert.ok(!down.marketplaceActive); assert.ok(!off.marketplaceActive);
     const internal = (r: typeof up) => r.effectiveCapabilities.filter((c) => c !== "marketplace-publishing").sort();
     assert.deepEqual(internal(down), internal(up)); assert.deepEqual(internal(off), internal(up));
-    assert.equal(up.hardKiorexDependency, false);
+    assert.equal(up.hardKiorlyDependency, false);
   }
 });
 
@@ -177,9 +177,9 @@ test("capability catalogue covers the spec list", () => {
 // KVF 1.1 (ADR-074 addendum): flag bindings to the existing control-plane catalogue, base products, legacy event names.
 test("KVF 1.1: flag bindings route the master and marketplace switches to catalogue keys", () => {
   const m = buildRef();
-  m.featureFlags = m.featureFlags.map((f) => ({ ...f, key: f.key.replace(/\.enabled$/, ".module").replace(/\.marketplace$/, ".kiorex_bookings") }));
+  m.featureFlags = m.featureFlags.map((f) => ({ ...f, key: f.key.replace(/\.enabled$/, ".module").replace(/\.marketplace$/, ".kiorly_bookings") }));
   assert.ok(validateManifest(m).some((i) => i.code === "MASTER_FLAG_UNDECLARED"), "unbound renamed master flag must be reported");
-  m.flagBindings = { enabled: `${m.id}.module`, marketplace: `${m.id}.kiorex_bookings` };
+  m.flagBindings = { enabled: `${m.id}.module`, marketplace: `${m.id}.kiorly_bookings` };
   assert.deepEqual(validateManifest(m), []);
   assert.equal(runConformance(m).passed, true, runConformance(m).failures.join("; "));
   const r = resolveOperatingMode(m, ctx(m, { enabledFlags: [`${m.id}.module`] }));

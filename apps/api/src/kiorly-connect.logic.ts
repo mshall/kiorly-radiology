@@ -3,7 +3,7 @@
  * Shared kinds with Clinic/Pharmacy/Lab/Dental; no second onboarding engine.
  */
 export type ConnectStatus = "STANDALONE" | "CONSENTED" | "REQUESTED" | "CHANGES_REQUESTED" | "REJECTED" | "APPROVED" | "PAUSED";
-export type StepStatus = "done" | "action_needed" | "waiting_kiorex" | "blocked";
+export type StepStatus = "done" | "action_needed" | "waiting_kiorly" | "blocked";
 export interface ConnectStep { key: string; status: StepStatus; optional?: boolean; link?: string; detail?: Record<string, unknown> }
 
 export interface RadiologyConnectFacts {
@@ -32,7 +32,7 @@ export function computeRadiologySteps(f: RadiologyConnectFacts): ConnectStep[] {
   s.push({ key: "payout", status: f.payoutLabel ? "done" : "action_needed", detail: {} });
   s.push({ key: "terms", status: f.termsAccepted ? "done" : "action_needed", detail: {} });
   const prereq = s.filter((x) => !x.optional).every((x) => x.status === "done");
-  const requested: StepStatus = f.status === "APPROVED" ? "done" : ["REQUESTED", "PAUSED"].includes(f.status) ? "waiting_kiorex" : prereq ? "action_needed" : "blocked";
+  const requested: StepStatus = f.status === "APPROVED" ? "done" : ["REQUESTED", "PAUSED"].includes(f.status) ? "waiting_kiorly" : prereq ? "action_needed" : "blocked";
   s.push({ key: "request", status: f.status === "CHANGES_REQUESTED" || f.status === "REJECTED" ? (prereq ? "action_needed" : "blocked") : requested, detail: { connectStatus: f.status } });
   s.push({ key: "live", status: f.status === "APPROVED" && f.liveOnKiorly ? "done" : "blocked", detail: {} });
   return s;

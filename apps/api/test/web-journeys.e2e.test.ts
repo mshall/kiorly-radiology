@@ -15,7 +15,7 @@ import { buildServer } from "../src/http.ts";
 
 const here = new URL(".", import.meta.url).pathname; const req = createRequire(here);
 const find = (c: string[]) => c.find((p) => existsSync(p));
-const AXE = find([process.env.AXE_CORE_PATH ?? "", `${here}../../../node_modules/axe-core/axe.min.js`, `${here}../../../../kiorex-platform/node_modules/axe-core/axe.min.js`].filter(Boolean));
+const AXE = find([process.env.AXE_CORE_PATH ?? "", `${here}../../../node_modules/axe-core/axe.min.js`, `${here}../../../../kiorly-marketplace/node_modules/axe-core/axe.min.js`].filter(Boolean));
 let pw: any = null; try { pw = req("playwright"); } catch { try { pw = req(`${here}../../../../node_modules/playwright`); } catch { /* */ } }
 const SHOTS = process.env.KX_UI_SHOTS; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"];

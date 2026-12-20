@@ -36,7 +36,7 @@ test("CREATE stores the pseudonym (not patient_key); a second scan is linked; a 
   const r = who.reception(A.orgId); const g = await scan(A, "approve", "p1");
   const c = await w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: g.kiorlyPatientRef, draft: { fullName: g.draft.fullName, dob: g.draft.dob, phone: g.draft.phone, sex: g.draft.sex } });
   assert.match(c.patientKey, /^pk_/); assert.notEqual(c.patientKey, g.kiorlyPatientRef, "the pseudonym never becomes patient_key");
-  const row = await w.db.system(async (x) => (await x.query("select patient_key, kiorex_passport_ref from patients where org_id=$1 and kiorex_passport_ref=$2", [A.orgId, g.kiorlyPatientRef])).rows[0]);
+  const row = await w.db.system(async (x) => (await x.query("select patient_key, kiorly_passport_ref from patients where org_id=$1 and kiorly_passport_ref=$2", [A.orgId, g.kiorlyPatientRef])).rows[0]);
   assert.equal(row.patient_key, c.patientKey);
   const again = await w.app.passportRedeem(r, tok("granted", "p1")) as any;
   assert.equal(again.linkedPatientKey, c.patientKey);
@@ -46,7 +46,7 @@ test("CREATE stores the pseudonym (not patient_key); a second scan is linked; a 
   const k = await w.app.passportRedeem(r, tok("granted", "p2")) as any;
   assert.equal(k.match.candidates[0].patientKey, existing.patientKey);
   await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: k.kiorlyPatientRef, draft: { fullName: k.draft.fullName, dob: k.draft.dob, phone: k.draft.phone, sex: k.draft.sex } }), "PATIENT_ALREADY_EXISTS");
-  assert.equal(await w.db.system(async (x) => (await x.query("select kiorex_passport_ref from patients where patient_key=$1", [existing.patientKey])).rows[0].kiorex_passport_ref), null, "never linked automatically");
+  assert.equal(await w.db.system(async (x) => (await x.query("select kiorly_passport_ref from patients where patient_key=$1", [existing.patientKey])).rows[0].kiorly_passport_ref), null, "never linked automatically");
   // a lookalike in another script is stopped by the older dob + phone rule (DUPLICATE_SUSPECTED) unless staff justify it
   await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: k.kiorlyPatientRef, draft: { fullName: "Karim Samir Adel", dob: "1984-11-02", sex: "M" as const, phone: "+201000000102" } }), "DUPLICATE_SUSPECTED");
   const l = await w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: k.kiorlyPatientRef, patientKey: existing.patientKey });
@@ -118,14 +118,14 @@ test("mock client: modes, token shape, single use, per-organisation pseudonym", 
 });
 
 test("real client: partner request signature matches the contracts scheme, the secret is never sent, refusals map", async () => {
-  const conn = { baseUrl: "http://kiorex.test", clientKey: "rad_key_1", clientSecret: "s".repeat(24) };
+  const conn = { baseUrl: "http://kiorly.test", clientKey: "rad_key_1", clientSecret: "s".repeat(24) };
   const h = signKiorlyRequest(conn, "POST", "/api/v1/partner/passport/redeem?x=1", '{"a":1}', { timestamp: "1700000000000", nonce: "n-1" });
   const canonical = `1700000000000\nn-1\nPOST\n/api/v1/partner/passport/redeem\n${createHash("sha256").update('{"a":1}').digest("hex")}`;
   assert.equal(h["X-Kiorly-Signature"], createHmac("sha256", conn.clientSecret).update(canonical).digest("base64url")); assert.equal(Object.keys(h).some((k) => /secret/i.test(k)), false);
   let seen: { url?: string; init?: RequestInit } = {};
   const fake = (status: number, body: unknown) => (async (url: string, init: RequestInit) => { seen = { url, init }; return new Response(JSON.stringify(body), { status }); }) as unknown as typeof fetch;
   const r = await new RealMarketplacePassportClient(fake(202, { status: "PENDING_PATIENT_APPROVAL", approvalId: "ap1", pollAfterSeconds: 3 })).redeem("o", conn, { token: "kxhp1.a.b" });
-  assert.equal(r.kind, "PENDING"); assert.equal(seen.url, "http://kiorex.test/api/v1/partner/passport/redeem"); assert.equal(JSON.parse(String(seen.init!.body)).providerProduct, "RADIOLOGY");
+  assert.equal(r.kind, "PENDING"); assert.equal(seen.url, "http://kiorly.test/api/v1/partner/passport/redeem"); assert.equal(JSON.parse(String(seen.init!.body)).providerProduct, "RADIOLOGY");
   await assert.rejects(new RealMarketplacePassportClient(fake(410, { code: "PASSPORT_TOKEN_EXPIRED" })).redeem("o", conn, { token: "t" }), (e: PassportClientError) => e.status === 410 && e.code === "PASSPORT_TOKEN_EXPIRED");
   await assert.rejects(new RealMarketplacePassportClient(fake(200, {})).redeem("o", null, { token: "t" }), (e: PassportClientError) => e.code === "PASSPORT_NOT_CONNECTED");
 });

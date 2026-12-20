@@ -15,7 +15,7 @@ export interface MarketplaceSwitches { organization: boolean; branch: boolean; d
 
 export interface OperatingContext {
   structure: OrganizationType;
-  kiorex: KiorlyConnectivity;
+  kiorly: KiorlyConnectivity;
   country: string;
   /** Entitlements granted by the subscription kernel. */
   grantedEntitlements: string[];
@@ -25,7 +25,7 @@ export interface OperatingContext {
   hostOrganizationVerticals?: string[];
   marketplaceSwitches: MarketplaceSwitches;
   /** Runtime reachability. It can never remove a non-marketplace capability (spec 3.1). */
-  kiorexReachable?: boolean;
+  kiorlyReachable?: boolean;
 }
 
 export interface Blocked { capability: CapabilityId; reason: string }
@@ -39,7 +39,7 @@ export interface ResolvedMode {
   staffAdministration: "OWN" | "HOST_SHARED";
   marketplaceActive: boolean;
   /** Always false: no Kiorly workflow has a hard Kiorly dependency. Asserted by tests across the four combinations. */
-  hardKiorexDependency: false;
+  hardKiorlyDependency: false;
 }
 
 export function resolveOperatingMode(m: VerticalManifest, ctx: OperatingContext): ResolvedMode {
@@ -72,7 +72,7 @@ export function resolveOperatingMode(m: VerticalManifest, ctx: OperatingContext)
     billing: integrated ? "HOST_CONSOLIDATABLE" : "OWN",
     staffAdministration: integrated ? "HOST_SHARED" : "OWN",
     marketplaceActive: available && market.acceptNew,
-    hardKiorexDependency: false,
+    hardKiorlyDependency: false,
   };
 }
 
@@ -97,7 +97,7 @@ export function marketplaceDecision(m: VerticalManifest, ctx: OperatingContext):
   const r: string[] = [];
   if (!m.marketplace.eligible) r.push("VERTICAL_NOT_MARKETPLACE_ELIGIBLE");
   if (m.status === "SCAFFOLD") r.push("SCAFFOLD_NEVER_ENABLED");
-  if (ctx.kiorex !== "CONNECTED") r.push("KIOREX_DISCONNECTED");
+  if (ctx.kiorly !== "CONNECTED") r.push("KIORLY_DISCONNECTED");
   if (!ctx.enabledFlags.includes(marketplaceFlagKey(m))) r.push("MARKETPLACE_FLAG_OFF");
   const s = ctx.marketplaceSwitches;
   if (!s.organization) r.push("ORGANIZATION_SWITCH_OFF");
@@ -105,6 +105,6 @@ export function marketplaceDecision(m: VerticalManifest, ctx: OperatingContext):
   if (!s.department) r.push("DEPARTMENT_SWITCH_OFF");
   if (!s.service) r.push("SERVICE_SWITCH_OFF");
   // Runtime unreachability pauses NEW marketplace intake only; it is not a configuration reason.
-  if (ctx.kiorexReachable === false && r.length === 0) r.push("KIOREX_UNREACHABLE");
+  if (ctx.kiorlyReachable === false && r.length === 0) r.push("KIORLY_UNREACHABLE");
   return { acceptNew: r.length === 0, reasons: r, inFlight: IN_FLIGHT };
 }

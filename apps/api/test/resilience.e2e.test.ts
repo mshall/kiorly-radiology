@@ -70,7 +70,7 @@ test("equipment breakdown: machine out of service, affected bookings listed, new
 test("exam on a machine that breaks down returns to RESCHEDULE_REQUIRED; no clinical start on out-of-service equipment", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "bd2" });
   const clinic = `clinic_${s.orgId}`; const doc = who.doctor(clinic);
-  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLQ", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
+  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLQ", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" });
   const iss = await w.app.issueDigitalReferral(doc, { referralId: "bd2ref", patientKey: s.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i", modality: "CT", procedureCode: "CT", bodyRegion: "HEAD" }], clinicalIndication: "x", priority: "URGENT", expiresAt: "2027-03-01T00:00:00.000Z" });
   const r = who.reception(s.orgId), tech = who.tech(s.orgId), rad = who.radiologist(s.orgId);
   await w.app.claim(r, { reference: iss.secureReference, patientProof: `ok:${s.patientKey}` });
@@ -123,8 +123,8 @@ test("PACS outage, retry, duplicates, corruption and patient mismatch", async ()
 test("Kiorly downtime: clinical operations continue; outbox retries with backoff and recovers; dead-letters after repeated failure; replay is safe", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "down" });
   let up = false; const received: string[] = [];
-  const send = async (ev: any) => { if (!up) throw new Error("kiorex 503"); received.push(ev.idempotencyKey); };
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_down_1' where org_id=$1", [s.orgId])); // linked: the release is queued for Kiorly
+  const send = async (ev: any) => { if (!up) throw new Error("kiorly 503"); received.push(ev.idempotencyKey); };
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_down_1' where org_id=$1", [s.orgId])); // linked: the release is queued for Kiorly
   const f = await fullFlow(w, s); await w.app.releaseReport(f.rad, f.reportId); // whole flow while Kiorly is down: unaffected
   let now = new Date(w.now());
   const r1 = await dispatchOutbox(w.db, send, now); assert.ok(r1.failed > 0); assert.equal(r1.sent, 0);
@@ -146,10 +146,10 @@ test("marketplace disconnection during active bookings: appointments, payments a
   const s = await buildSite(w, { structure: "INTEGRATED_DEPARTMENT", connected: true, label: "disc" });
   await w.app.setConfig(who.kiorly(s.orgId), "walk_in_modalities", ["US"], "policy");
   const r = who.reception(s.orgId), adm = who.admin(s.orgId);
-  const b = await w.app.createBooking(r, { bookingId: "kx1", serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("09"), channel: "KIOREX" });
+  const b = await w.app.createBooking(r, { bookingId: "kx1", serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("09"), channel: "KIORLY" });
   await w.app.bookingEvent(r, b.bookingId, "confirm", "c"); await w.app.pay(r, b.bookingId, "ONLINE", "pay-kx1");
   await w.app.setMarketplaceSwitch(adm, "organization", s.orgId, false, "disconnect");
-  await rejectsCode(w.app.createBooking(r, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("10"), channel: "KIOREX" }), "MARKETPLACE_CLOSED");
+  await rejectsCode(w.app.createBooking(r, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("10"), channel: "KIORLY" }), "MARKETPLACE_CLOSED");
   const row = await w.db.system(async (c) => (await c.query("select b.state, p.state pay, p.paid_minor from bookings b join payments p on p.booking_id=b.id where b.id='kx1'")).rows[0]);
   assert.deepEqual([row.state, row.pay], ["CONFIRMED", "PAID"]);
   assert.equal((await w.app.bookingEvent(r, "kx1", "check_in", "ci")).state, "CHECKED_IN");

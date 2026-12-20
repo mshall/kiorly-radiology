@@ -1,3 +1,4 @@
+import { CONTROL_PLANE_PRODUCT_KEY_HEADER } from "@kiorly/contracts";
 // ADR-101 brief E.1: Radiology notifications through the Kiorly MessagingHub. Flag OFF = unchanged; shadow = legacy plus a dryRun request; primary = queued for the
 // hub and the legacy sender skipped; critical findings local first and never "delivered" by a queue; hub down = nothing waits; signed status callbacks.
 import test, { before, after } from "node:test";
@@ -75,7 +76,7 @@ test("hub up: the dispatcher signs with the product key and the row becomes SENT
   const disp = new commsClient.CommsDispatcher(w.app.commsStore as unknown as commsClient.CommsOutboxStore, up, { now: () => w.clock.t + 1000 });
   const t = await disp.tick(); assert.ok(t.sent >= 1);
   // the engine still emits the legacy header name; accept either
-  assert.ok(seen.every((r) => [r.headers["X-Kiorly-Product-Key"], r.headers["X-Kiorex-Product-Key"]].includes("kp_radiology_test")));
+  assert.ok(seen.every((r) => r.headers[CONTROL_PLANE_PRODUCT_KEY_HEADER] === "kp_radiology_test"));
   assert.ok(seen.every((r) => !(r.body ?? "").includes("SECRET-FINDING")));
   assert.ok((await rows()).some((r: any) => r.state === "SENT"));
 });
@@ -108,7 +109,7 @@ test("7-day purge: final rows older than 7 days keep only recipient ref, kind an
 
 test("appointment reminder through the hub: catalogue key, language-neutral date and time in the centre's time zone, no locale, booking id in deepLink.ref", async () => {
   const { buildRequest } = await import("../src/comms.ts");
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp_rem_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_rem_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   await w.db.system((c) => c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,state,state_version,starts_at,ends_at) values('bk-rem',$1,$2,$3,$4,'CT',$5,'CONFIRMED',0,'2027-03-04T08:30:00Z','2027-03-04T09:00:00Z')", [S.orgId, S.branchId, S.deptId, S.ctService, S.patientKey]));
   const out = await w.db.tenant(S.orgId, (c) => buildRequest(c as never, S.orgId, { idempotencyKey: "reminder:bk-rem", recipientUserId: `pt-${S.patientKey}`, template: "radiology_appointment_reminder", channel: "PUSH", data: { bookingId: "bk-rem" }, orgId: S.orgId }, false));
   const r = out.req!; assert.ok(r, String(out.reason));

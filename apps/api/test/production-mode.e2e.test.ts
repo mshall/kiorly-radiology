@@ -21,7 +21,7 @@ test("configuration: every problem is listed at once, not only the first", () =>
   assert.match(problems({ ...good(), RM_MODE: undefined }), /RM_MODE must be/);
   // staff sign-in: the Passport issuer alone starts (partner API stays closed); partner clients need the issuer; production needs https
   assert.equal(problems(good({ RM_PASSPORT_ISSUER: "https://account.kiorly.example" })), "");
-  assert.match(problems(good({ RM_PARTNER_CLIENT_IDS: "kiorex-platform-service" })), /RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER/);
+  assert.match(problems(good({ RM_PARTNER_CLIENT_IDS: "kiorly-marketplace-service" })), /RM_PARTNER_CLIENT_IDS needs RM_PASSPORT_ISSUER/);
   assert.match(problems(good({ RM_PASSPORT_ISSUER: "http://account.kiorly.example" })), /must be https/);
   // Kiorly Connect key: unset starts (Connect fails closed at use); set but weak, or the public development key, refuses to start
   assert.equal(problems(good({ INTEGRATION_KEK: "k".repeat(32) })), "");
