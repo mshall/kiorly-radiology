@@ -16,7 +16,7 @@ import { pickLocale } from "./passport-portal/portal-strings.ts";
 import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
 import { activeFlagCache } from "./flag-snapshot-cache.ts";
 
-const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
+const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIORLY_UNAVAILABLE: 503, KIORLY_UNAUTHENTICATED: 502,
   WORKSPACE_STALE: 409, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, ROOM_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
   ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
@@ -111,13 +111,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
   // Mode B: Connect to Kiorly (shared ADR-040 intake; kind RADIOLOGY)
   add("GET", "/v1/kiorly-connect", ({ p }) => app.kiorlyConnectGet(p));
-  add("GET", "/v1/kiorex-connect", ({ p }) => app.kiorlyConnectGet(p));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/kiorly-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));
-  add("POST", "/v1/kiorex-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));  // legacy path, kept so an older web build keeps working
   add("PUT", "/v1/kiorly-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));
-  add("PUT", "/v1/kiorex-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/kiorly-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));
-  add("POST", "/v1/kiorex-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients/identity/passport/redeem", ({ p, body }) => app.passportRedeem(p, String(body?.token ?? ""), body?.requestedFields));
   add("GET", "/v1/patients/identity/passport/approvals/:id", ({ p, params }) => app.passportApproval(p, decodeURIComponent(params[0]!)));
@@ -449,7 +445,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
     const o = await app.openShare(String(body?.token ?? ""), "json"); return JSON.parse(o.body.toString());
   }, false);
   // ADR-101 hub status callback: authenticated by the hub's signature over the raw body (no user token), de-duplicated on the event id
-  add("POST", "/api/v1/webhooks/kiorex/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
+  add("POST", "/api/v1/webhooks/kiorly/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
   // G-XP-01 partner API for Kiorly (contracts 1.35.0): no user token; each handler verifies the Passport client-credentials token itself. Errors use the contract shape {code, message}.
   const PARTNER_STATUS: Record<string, number> = { SLOT_TAKEN: 409, HOLD_EXPIRED: 409, HOLD_MISMATCH: 409, SLOT_NOT_BOOKABLE: 409, UNAUTHENTICATED: 401, FORBIDDEN_SCOPE: 403, FEATURE_DISABLED: 403, PARTNER_API_NOT_CONFIGURED: 503, NOT_FOUND: 404, SLOT_UNAVAILABLE: 409, REFERRAL_REQUIRED: 403, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PATIENT_NOT_LINKED: 409, MARKETPLACE_CLOSED: 409, NOT_CANCELLABLE: 409, INVALID_INPUT: 400 };
   const partner = (fn: (ctx: { body: any; params: string[]; query: URLSearchParams; auth: string | undefined }) => Promise<unknown>) => async ({ body, params, query, headers }: any) => {

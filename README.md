@@ -1,6 +1,6 @@
 # kiorly-radiology
 
-Kiorly Radiology Management (Kiorly RM) and the Kiorly Vertical Framework (KVF 1.2.0). Kiorly Dental moved to its own repository, `mshall/kiorly-dental`, on 4 Dec 2026 (ADR-107, supersedes ADR-095's placement); it consumes KVF as the versioned tarball from `npm run pack:kvf`, which also carries the shared staff design system (`web/`). Documents: `kiorex-v2/_docs/radiology/`, ADR-069..075 in `_docs/adr/`. Agent rules: `AGENTS.md`.
+Kiorly Radiology Management (Kiorly RM) and the Kiorly Vertical Framework (KVF 1.2.0). Kiorly Dental moved to its own repository, `mshall/kiorly-dental`, on 4 Dec 2026 (ADR-107, supersedes ADR-095's placement); it consumes KVF as the versioned tarball from `npm run pack:kvf`, which also carries the shared staff design system (`web/`). Documents: `kiorly-v2/_docs/radiology/`, ADR-069..075 in `_docs/adr/`. Agent rules: `AGENTS.md`.
 
 | Package | Purpose | Tests |
 |---|---|---|
@@ -39,7 +39,7 @@ Built here in Radiology and (before the move to kiorly-dental, ADR-107) Dental, 
 | E50 SLO | `GET /v1/ops/slo`, burn-rate gauges and alerts | same | platform admin only |
 | E02 parity | policy-engine parity, route-policy coverage | same | tests only |
 | E46 inbox and E18 consumer | inbound inbox, retry, dead letter, audited replay (shared `SqlInboxStore`); Clinic referral consumer (008) with accept by consent token and cancel/supersede/consent-revocation races (013); `PatientConsentRevoked` | same engine (007): `PatientConsentRevoked` revokes the patient-app link | flags `radiology.inbound_inbox` / `dental.marketplace`, permissions `*.inbox.*`, `RM_INBOX_TICK=on` / `KD_INBOX_TICK=on` |
-| E46 outbound | signed (Kiorly webhook HMAC), contract-validated delivery of the two event types Kiorly accepts; leased dispatch; `GET /v1/outbound/events`, audited replay | events stay local (no Kiorly receiver) | `RM_KIOREX_WEBHOOK_URL`, `RM_KIOREX_CLIENT_KEY`, `KX_SECRET_RADIOLOGY_WEBHOOK` (all three, else off) |
+| E46 outbound | signed (Kiorly webhook HMAC), contract-validated delivery of the two event types Kiorly accepts; leased dispatch; `GET /v1/outbound/events`, audited replay | events stay local (no Kiorly receiver) | `RM_KIORLY_WEBHOOK_URL`, `RM_KIORLY_CLIENT_KEY`, `KX_SECRET_RADIOLOGY_WEBHOOK` (all three, else off) |
 | Contracts | pinned `@kiorly/contracts` 1.36.0; the tests set `KX_CONTRACT_STRICT=1` so every emitted event is validated at its emission site | same | tests only |
 | E2E | `npm run e2e:stack` (E2E_ADMIN_URL = a private Postgres): both APIs as real processes, signature-verifying Kiorly stand-in, 29 checks | included | synthetic only |
 | E22 rule approval | screening rules need a second credentialed clinician (009) | not built | flag `radiology.safety.rule_approval` |
@@ -72,6 +72,6 @@ Radiology (RM) and the Vertical Framework. Dental (DM): see `mshall/kiorly-denta
 
 Run and test: see the sections above.
 
-Labels: **BUILT** (code and tests pushed), **FIXTURE_TESTED** (local mocks or fixtures only), **SIMULATED** (built-in simulator), **OFF** (flag or mode keeps it disabled), **UNVERIFIED** (needs a human, vendor, regulator or counsel). Nothing is deployed from this programme. Diagram atlas (system, eRx, Lab, Radiology, provider config, identity, environments): `kiorex-v2/_docs/handbook/02_Architecture_and_Diagrams.md`. Handoff and remaining work: `kiorex-v2/_docs/LLM_HANDOFF.md` (section 12 and later). Go-live checklist: `kiorex-v2/_docs/LAUNCH_PREPARATION_GUIDE.md`.
+Labels: **BUILT** (code and tests pushed), **FIXTURE_TESTED** (local mocks or fixtures only), **SIMULATED** (built-in simulator), **OFF** (flag or mode keeps it disabled), **UNVERIFIED** (needs a human, vendor, regulator or counsel). Nothing is deployed from this programme. Diagram atlas (system, eRx, Lab, Radiology, provider config, identity, environments): `kiorly-v2/_docs/handbook/02_Architecture_and_Diagrams.md`. Handoff and remaining work: `kiorly-v2/_docs/LLM_HANDOFF.md` (section 12 and later). Go-live checklist: `kiorly-v2/_docs/LAUNCH_PREPARATION_GUIDE.md`.
 
-Run modes: `RM_MODE=simulated` (local development with in-process simulators and a dev sign-in) or `RM_MODE=production` (no simulators; unconfigured PACS, payment and notification providers fail closed; see `apps/api/src/production-adapters.ts`). Demo data: `node scripts/seed-demo.ts`. Gateway token: `node scripts/mint-gateway-token.ts`. Alert rules: `ops/alerts.yml`. Runbooks, diagrams and the list of things only a human, vendor, regulator or counsel can close: `kiorex-v2/_docs/radiology/`.
+Run modes: `RM_MODE=simulated` (local development with in-process simulators and a dev sign-in) or `RM_MODE=production` (no simulators; unconfigured PACS, payment and notification providers fail closed; see `apps/api/src/production-adapters.ts`). Demo data: `node scripts/seed-demo.ts`. Gateway token: `node scripts/mint-gateway-token.ts`. Alert rules: `ops/alerts.yml`. Runbooks, diagrams and the list of things only a human, vendor, regulator or counsel can close: `kiorly-v2/_docs/radiology/`.

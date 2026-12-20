@@ -16,7 +16,7 @@ test("Radiology pins a vendored contracts version (Dental pins its own in kiorly
 });
 
 test("the pin lags the contracts index by at most one minor", (t) => {
-  const dir = [process.env.KX_CONTRACTS_DIR, join(ROOT, "..", "kiorly-contracts"), join(ROOT, "..", "kiorex-contracts"), join(ROOT, "..", "..", "kiorly-contracts"), join(ROOT, "..", "..", "kiorex-contracts")].find((x) => x && existsSync(join(x, "package.json")));
+  const dir = [process.env.KX_CONTRACTS_DIR, join(ROOT, "..", "kiorly-contracts"), join(ROOT, "..", "kiorly-contracts"), join(ROOT, "..", "..", "kiorly-contracts"), join(ROOT, "..", "..", "kiorly-contracts")].find((x) => x && existsSync(join(x, "package.json")));
   if (!dir) return t.skip("no kiorly-contracts checkout beside the repository (set KX_CONTRACTS_DIR)");
   const index = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version as string;
   const [im, in_] = index.split(".").map(Number) as [number, number]; const [pm, pn] = pinOf("api")!.split(".").map(Number) as [number, number];

@@ -5,7 +5,7 @@ import type { Tracked } from "./state-machine.ts";
 import { referralMachine } from "./machines.ts";
 import type { ReferralEvent, ReferralState } from "./machines.ts";
 
-export type ReferralSource = "KIOREX_DIGITAL" | "KIORLY_CLINIC" | "INTERNAL_DEPARTMENT" | "EXTERNAL_PROVIDER_DIGITAL" | "INDEPENDENT_DOCTOR_DIGITAL" | "EXTERNAL_PAPER" | "SELF_BOOKING";
+export type ReferralSource = "KIORLY_DIGITAL" | "KIORLY_CLINIC" | "INTERNAL_DEPARTMENT" | "EXTERNAL_PROVIDER_DIGITAL" | "INDEPENDENT_DOCTOR_DIGITAL" | "EXTERNAL_PAPER" | "SELF_BOOKING";
 export type TrustLevel = "DIGITAL_ATTESTED" | "MANUALLY_CONFIRMED" | "UNVERIFIED_EXTERNAL" | "SELF_BOOKED";
 export type Priority = "ROUTINE" | "URGENT" | "STAT";
 export type CredentialStatus = "VERIFIED" | "UNVERIFIED" | "EXPIRED" | "REJECTED" | "SUSPENDED";
@@ -76,7 +76,7 @@ export interface ReferralRecord {
   revokedReferenceHashes: string[];
 }
 
-const DIGITAL_SOURCES: ReferralSource[] = ["KIOREX_DIGITAL", "KIORLY_CLINIC", "INTERNAL_DEPARTMENT", "EXTERNAL_PROVIDER_DIGITAL", "INDEPENDENT_DOCTOR_DIGITAL"];
+const DIGITAL_SOURCES: ReferralSource[] = ["KIORLY_DIGITAL", "KIORLY_CLINIC", "INTERNAL_DEPARTMENT", "EXTERNAL_PROVIDER_DIGITAL", "INDEPENDENT_DOCTOR_DIGITAL"];
 const newReference = (): { code: string; hash: string } => { const code = randomBytes(16).toString("base64url"); return { code, hash: sha256(code) }; };
 
 export interface IssueResult { record: ReferralRecord; /** Shown once (QR / short code). Never stored in clear. */ secureReference: string }
@@ -108,7 +108,7 @@ export function receiveExternalPaperReferral(doc: ReferralDocument, actor: strin
  * The centre holds an announcement, not the issuer's attestation, so the record is MANUALLY_CONFIRMED with the method recorded, never DIGITAL_ATTESTED.
  */
 export function acceptAnnouncedReferral(doc: ReferralDocument, actor: string, method: string, now: string): ReferralRecord {
-  if (doc.source !== "KIORLY_CLINIC" && doc.source !== "KIOREX_DIGITAL") throw new DomainError("NOT_ANNOUNCED", "only Clinic or Kiorly announcements are accepted this way");
+  if (doc.source !== "KIORLY_CLINIC" && doc.source !== "KIORLY_DIGITAL") throw new DomainError("NOT_ANNOUNCED", "only Clinic or Kiorly announcements are accepted this way");
   const confirmed = confirmExternalManually(receiveExternalPaperReferral({ ...doc, source: "EXTERNAL_PAPER" }, actor, now), actor, method, now);
   return { ...confirmed, document: { ...confirmed.document, source: doc.source }, audit: confirmed.audit.map((a) => (a.action === "RECEIVED_UNVERIFIED_EXTERNAL" ? { ...a, action: "RECEIVED_ANNOUNCEMENT" } : a)) };
 }

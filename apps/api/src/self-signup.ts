@@ -15,7 +15,7 @@ import type { Db } from "./db.ts";
  *  - RM_SELF_SIGNUP=off closes it; the HTTP route is rate limited per address.
  */
 export const SIGNUP_MODALITIES = ["XRAY", "US", "CT", "MRI", "MAMMO", "DEXA"] as const;
-type Onboard = (p: Principal, i: { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION"; kiorex: "DISCONNECTED"; country: string; branchName?: string; modalities: (typeof SIGNUP_MODALITIES)[number][] }) => Promise<{ organizationId: string; branchId: string }>;
+type Onboard = (p: Principal, i: { id: string; name: string; orgCode: string; structure: "INDEPENDENT_ORGANIZATION"; kiorly: "DISCONNECTED"; country: string; branchName?: string; modalities: (typeof SIGNUP_MODALITIES)[number][] }) => Promise<{ organizationId: string; branchId: string }>;
 
 export function selfSignupApi(d: { db: Db; selfSignup?: boolean }, onboard: Onboard) {
   const { db } = d;
@@ -37,7 +37,7 @@ export function selfSignupApi(d: { db: Db; selfSignup?: boolean }, onboard: Onbo
     let orgCode = "";
     for (let i = 0; i < 8 && !orgCode; i++) { const c = randomBytes(4).toString("hex").toUpperCase().slice(0, 6); if (!(await db.system((x) => x.query("select 1 from organizations where org_code=$1", [c]))).rowCount) orgCode = c; }
     if (!orgCode) throw new DomainError("CONFLICT_RETRY", "try again");
-    const r = await onboard(SYSTEM, { id, name, orgCode, structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", country: "EG", ...(branchName ? { branchName } : {}), modalities });
+    const r = await onboard(SYSTEM, { id, name, orgCode, structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED", country: "EG", ...(branchName ? { branchName } : {}), modalities });
     await db.tenant(id, async (c) => {
       await c.query("insert into staff_links (org_id, id, role, phone, display_name, status, invited_by) values ($1, $2, 'admin', $3, $4, 'INVITED', $5)", [id, `stf_${randomBytes(6).toString("hex")}`, phone, ownerName, SYSTEM.userId]);
       await audit(c, id, SYSTEM.userId, "ORG_SELF_SIGNUP", "organization", id, { modalities, edition: "LITE" }); // no name or phone in the audit detail

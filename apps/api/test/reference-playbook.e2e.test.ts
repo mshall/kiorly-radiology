@@ -1,3 +1,4 @@
+import { REFERENCE_FEED_CONTRACT } from "../src/contract-wire.ts";
 // E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorly reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK). Signed pages only, the whole
 // snapshot in one transaction (a bad page keeps the previous version), "being licensed" while the platform publishes nothing, searchable as LOINC.
 // Synthetic TEST_FIXTURE rows only (no licensed content in this repository).
@@ -17,7 +18,7 @@ const item = (n: number, seq: number, status: "ACTIVE" | "WITHDRAWN" = "ACTIVE",
   payload: { loincNum: `9999${n}-0`, longCommonName: n === 1 ? "Synthetic CT head" : "Synthetic MR knee", rpid: `RPID${n}`, modality: n === 1 ? "CT" : "MR", anatomicRegion: n === 1 ? "Head" : "Lower extremity" },
 });
 const page = (since: number, seq: number, items: ReferenceFeedItem[], nextAfter: string | null): ReferenceFeedPage => signReferenceFeedPage(SECRET, {
-  contract: "kiorex.reference-feed.v1", kind: "RAD_LOINC_PLAYBOOK", since, snapshotSeq: seq, items, nextAfter, generatedAt: "2026-12-04T00:00:00.000Z",
+  contract: REFERENCE_FEED_CONTRACT, kind: "RAD_LOINC_PLAYBOOK", since, snapshotSeq: seq, items, nextAfter, generatedAt: "2026-12-04T00:00:00.000Z",
   catalogue: { kind: "RAD_LOINC_PLAYBOOK", name: "Radiology Playbook (test)", nameAr: null, licenceCode: seq ? "TEST_FIXTURE" : null, attributionText: "test fixture", exportAllowed: false, snapshotSeq: seq, asOf: null, sourceName: null, sourceVersion: seq ? "t1" : null, itemCount: items.length },
 });
 const fetchImpl = (async (url: URL) => {

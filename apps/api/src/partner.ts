@@ -10,13 +10,13 @@ import type { ServiceCaller } from "./passport-token.ts";
  * G-XP-01 (decision 2a-A): the signed partner API Kiorly calls, contract `@kiorly/contracts` 1.35.0 openapi/kiorly-radiology-partner.v1.openapi.json.
  * Every call is authenticated by a Passport client-credentials token (passport-token.ts, decision 2b-A) and every organisation is gated by the launch-locked
  * flag `radiology.partner_api` (default off), the CONNECTED Kiorly dimension and the four marketplace switches. Booking reuses the engine: the referral the centre
- * received through its inbox is accepted with the patient's consent token (MANUALLY_CONFIRMED, never attested), then booked as channel KIOREX and confirmed.
+ * received through its inbox is accepted with the patient's consent token (MANUALLY_CONFIRMED, never attested), then booked as channel KIORLY and confirmed.
  * Ids and closed codes only: the patient is the per-centre Kiorly reference, never the Passport subject or any contact data.
  */
 export const FLAG_PARTNER = "radiology.partner_api";
 type Verify = (authorization: string | undefined, scope: string) => Promise<ServiceCaller>;
 interface Engine {
-  createBooking: (p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX"; holdId?: string }) => Promise<{ bookingId: string }>;
+  createBooking: (p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIORLY"; holdId?: string }) => Promise<{ bookingId: string }>;
   bookingEvent: (p: Principal, bookingId: string, event: "confirm" | "cancel", key: string) => Promise<unknown>;
   acceptReferralIntake: (p: Principal, i: Record<string, unknown>) => Promise<{ referralId: string }>;
   deliverInbound: (p: Principal, i: { source?: unknown; event?: unknown }) => Promise<{ outcome: string; eventId: string }>;
@@ -27,7 +27,7 @@ interface Engine {
 /** Fields of the sealed document Kiorly may show the patient (contract 1.36.0 ReportRead): never the name, date of birth or contact Radiology holds. */
 const DOC_FIELDS = ["centreName", "accession", "modality", "procedure", "language", "technique", "findings", "impression", "versionNo", "kind", "signedBy", "signedAt", "contentHash", "verificationCode", "verifyUrl", "state"];
 const SLOT_MIN = 30;
-const svcPrincipal = (orgId: string, clientId: string): Principal => ({ userId: `kiorex:${clientId}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
+const svcPrincipal = (orgId: string, clientId: string): Principal => ({ userId: `kiorly:${clientId}`, orgId, role: "SERVICE", permissions: ["radiology.register", "radiology.view"], departmentIds: "*" } as Principal);
 const str = (v: unknown, name: string, re = /^[A-Za-z0-9_.:-]{1,128}$/) => { if (typeof v === "string" && re.test(v)) return v; throw new DomainError("INVALID_INPUT", `${name} is missing or invalid`); };
 const iso = (v: unknown, name: string) => { const s = str(v, name, /^\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:\d\d)$/); if (Number.isNaN(Date.parse(s))) throw new DomainError("INVALID_INPUT", `${name} is not a time`); return new Date(s).toISOString(); };
 const STATUS: Record<string, string> = { REQUESTED: "REQUESTED", CONFIRMED: "CONFIRMED", CHECKED_IN: "CHECKED_IN", COMPLETED: "COMPLETED", CANCELLED: "CANCELLED", NO_SHOW: "NO_SHOW", RESCHEDULED: "CANCELLED", REJECTED: "CANCELLED" };
@@ -36,8 +36,8 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   const { db } = d;
   /** The organisation and branch behind a facility, only when it is open to Kiorly (flag, connected, organisation and branch switches). */
   async function facility(facilityId: string) {
-    const r = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, o.kiorex, o.marketplace_enabled org_on, b.marketplace_enabled br_on from branches b join organizations o on o.id=b.org_id where b.id=$1`, [facilityId]))).rows[0];
-    if (!r || r.kiorex !== "CONNECTED" || !r.org_on || !r.br_on) throw new DomainError("NOT_FOUND", "facility");
+    const r = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, o.kiorly, o.marketplace_enabled org_on, b.marketplace_enabled br_on from branches b join organizations o on o.id=b.org_id where b.id=$1`, [facilityId]))).rows[0];
+    if (!r || r.kiorly !== "CONNECTED" || !r.org_on || !r.br_on) throw new DomainError("NOT_FOUND", "facility");
     if (!(await db.tenant(r.org_id, (c) => flagOn(c, r.org_id, FLAG_PARTNER)))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PARTNER} is off for this organisation`);
     return r as { id: string; org_id: string; name: string; timezone: string | null };
   }
@@ -48,7 +48,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
 
   async function listFacilities(auth: string | undefined) {
     await verify(auth, "radiology.partner.read");
-    const rows = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, b.licence_no, to_char(b.licence_valid_until,'YYYY-MM-DD') licence_valid_until, b.radiation_licence_no, to_char(b.radiation_licence_valid_until,'YYYY-MM-DD') radiation_licence_valid_until from branches b join organizations o on o.id=b.org_id where o.kiorex='CONNECTED' and o.marketplace_enabled and b.marketplace_enabled order by b.org_id, b.name`))).rows;
+    const rows = (await db.system((c) => c.query(`select b.id, b.org_id, b.name, o.timezone, b.licence_no, to_char(b.licence_valid_until,'YYYY-MM-DD') licence_valid_until, b.radiation_licence_no, to_char(b.radiation_licence_valid_until,'YYYY-MM-DD') radiation_licence_valid_until from branches b join organizations o on o.id=b.org_id where o.kiorly='CONNECTED' and o.marketplace_enabled and b.marketplace_enabled order by b.org_id, b.name`))).rows;
     const out = [];
     for (const r of rows) {
       if (!(await db.tenant(r.org_id, (c) => flagOn(c, r.org_id, FLAG_PARTNER)))) continue;
@@ -92,7 +92,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   async function bookingBySource(orgId: string, sourceRef: string) {
     return (await db.tenant(orgId, (c) => c.query(`select b.id, b.state, b.service_id, b.modality, b.starts_at, b.ends_at, b.branch_id,
       (select v.state from exams e join reports r on r.exam_id=e.id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where e.booking_id=b.id limit 1) report_state
-      from bookings b where b.org_id=$1 and b.kiorex_source_ref=$2`, [orgId, sourceRef]))).rows[0];
+      from bookings b where b.org_id=$1 and b.kiorly_source_ref=$2`, [orgId, sourceRef]))).rows[0];
   }
   const accepted = (b: Record<string, any>, sourceRef: string, created: boolean) => ({ bookingRef: b.id, sourceRef, status: b.state === "CONFIRMED" ? "CONFIRMED" : "REQUESTED", created });
 
@@ -106,7 +106,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     if (!Number.isInteger(version) || version < 1 || !consentToken) throw new DomainError("INVALID_INPUT", "referral version and consent token are required");
     const prior = await bookingBySource(f.org_id, sourceRef); if (prior) return { status: 200, body: accepted(prior, sourceRef, false) };
     const p = svcPrincipal(f.org_id, caller.clientId);
-    const patientKey = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined;
+    const patientKey = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorly_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined;
     if (!patientKey) throw new DomainError("PATIENT_NOT_LINKED", "the patient has not linked their Kiorly account with this centre");
     const intake = (await db.tenant(f.org_id, (c) => c.query("select source, version, digest_sha256, status from referral_intake where referral_id=$1 order by updated_at desc limit 1", [referralId.replace(/:v\d+$/, "")]))).rows[0];
     if (!intake) throw new DomainError("REFERRAL_REQUIRED", "the centre has not received this referral");
@@ -123,9 +123,9 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const local = await engine.acceptReferralIntake(p, { source: intake.source, referralId, patientKey, consentToken, procedureCode: svc.code, bodyRegion: "UNSPECIFIED" });
     const bookingId = `kx-${createHash("sha256").update(`${f.org_id}:${sourceRef}`).digest("hex").slice(0, 24)}`;
     try {
-      await engine.createBooking(p, { bookingId, serviceId, patientKey, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, referralId: local.referralId, referralItemId: "i1", channel: "KIOREX", ...(holdId ? { holdId } : {}) });
+      await engine.createBooking(p, { bookingId, serviceId, patientKey, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, referralId: local.referralId, referralItemId: "i1", channel: "KIORLY", ...(holdId ? { holdId } : {}) });
     } catch (e) { const again = await bookingBySource(f.org_id, sourceRef); if (again) return { status: 200, body: accepted(again, sourceRef, false) }; throw e; }
-    await db.tenant(f.org_id, async (c) => { await c.query("update bookings set kiorex_source_ref=$2 where id=$1", [bookingId, sourceRef]); await audit(c, f.org_id, p.userId, "PARTNER_BOOKING_CREATED", "booking", bookingId, { sourceRef }); });
+    await db.tenant(f.org_id, async (c) => { await c.query("update bookings set kiorly_source_ref=$2 where id=$1", [bookingId, sourceRef]); await audit(c, f.org_id, p.userId, "PARTNER_BOOKING_CREATED", "booking", bookingId, { sourceRef }); });
     await engine.bookingEvent(p, bookingId, "confirm", `kx-confirm:${bookingId}`);
     return { status: 201, body: accepted((await bookingBySource(f.org_id, sourceRef))!, sourceRef, true) };
   }
@@ -137,7 +137,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const slot = (await freeSlots(f.org_id, f.id, serviceId, at, new Date(Date.parse(at) + SLOT_MIN * 60_000).toISOString())).find((s) => s.startsAt === at);
     if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
     const kxRef = body?.patient?.kiorlyPatientRef === undefined ? undefined : str(body.patient.kiorlyPatientRef, "patient.kiorlyPatientRef");
-    const patientKey = kxRef ? (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined : undefined;
+    const patientKey = kxRef ? (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorly_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined : undefined;
     const r = await engine.placeBookingHold(svcPrincipal(f.org_id, caller.clientId), { serviceId, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, channel: body?.channel === "WEB_WIDGET" ? "WEB_WIDGET" : "KIOREX_APP",
       ...(patientKey ? { patientKey } : {}), ...(body?.holdMinutes !== undefined ? { holdMinutes: body.holdMinutes } : {}) });
     return { status: 201, body: { holdId: r.holdId, holdExpiresAt: r.holdExpiresAt, slotStartsAt: r.startsAt, slotEndsAt: r.endsAt, ...(r.depositRequiredMinor ? { depositRequiredMinor: r.depositRequiredMinor, currency: r.currency, depositCharged: false } : {}) } };
@@ -148,7 +148,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   }
   /** Finds the organisation that holds a Kiorly booking id among the organisations open to the partner API. */
   async function orgOfSource(sourceRef: string) {
-    const r = (await db.system((c) => c.query("select org_id from bookings where kiorex_source_ref=$1", [sourceRef]))).rows;
+    const r = (await db.system((c) => c.query("select org_id from bookings where kiorly_source_ref=$1", [sourceRef]))).rows;
     for (const x of r) if (await db.tenant(x.org_id, (c) => flagOn(c, x.org_id, FLAG_PARTNER))) return x.org_id as string;
     throw new DomainError("NOT_FOUND", "booking");
   }
@@ -172,17 +172,17 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   /** Relays a contract event into one CONNECTED organisation's inbox (same inbox, dedupe, retry and dead letter as every inbound event). */
   async function relay(auth: string | undefined, body: Record<string, any>) {
     const caller = await verify(auth, "radiology.partner.inbox");
-    const orgId = str(body?.organizationId, "organizationId"); if (body?.source !== "kiorex") throw new DomainError("INVALID_INPUT", "source must be kiorex");
-    const org = (await db.system((c) => c.query("select kiorex from organizations where id=$1", [orgId]))).rows[0];
-    if (!org || org.kiorex !== "CONNECTED") throw new DomainError("NOT_FOUND", "organisation");
+    const orgId = str(body?.organizationId, "organizationId"); if (body?.source !== "kiorly") throw new DomainError("INVALID_INPUT", "source must be kiorly");
+    const org = (await db.system((c) => c.query("select kiorly from organizations where id=$1", [orgId]))).rows[0];
+    if (!org || org.kiorly !== "CONNECTED") throw new DomainError("NOT_FOUND", "organisation");
     if (!(await db.tenant(orgId, (c) => flagOn(c, orgId, FLAG_PARTNER)))) throw new DomainError("FEATURE_DISABLED", `${FLAG_PARTNER} is off for this organisation`);
-    const out = await engine.deliverInbound({ userId: `kiorex:${caller.clientId}`, orgId, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" } as Principal, { source: "kiorex", event: body?.event });
+    const out = await engine.deliverInbound({ userId: `kiorly:${caller.clientId}`, orgId, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" } as Principal, { source: "kiorly", event: body?.event });
     return { status: 202, body: out };
   }
   /** The patient linked by this per-centre reference in the facility's organisation; null when unknown (the list then answers [], never a 404). */
   async function linked(facilityId: unknown, marketplacePatientRef: string) {
     const f = await facility(str(facilityId, "facilityId")); const ref = str(marketplacePatientRef, "kiorlyPatientRef");
-    const key = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [ref]))).rows[0]?.patient_key as string | undefined;
+    const key = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorly_passport_ref=$1", [ref]))).rows[0]?.patient_key as string | undefined;
     return { f, key };
   }
   async function patientReports(auth: string | undefined, kiorlyPatientRef: string, facilityId: unknown) {
@@ -194,7 +194,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   async function patientReportRead(auth: string | undefined, kiorlyPatientRef: string, reportId: string, facilityId: unknown) {
     const caller = await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorlyPatientRef);
     if (!key) throw new DomainError("NOT_FOUND", "report");
-    const out = await engine.patientReport({ userId: `kiorex:${caller.clientId}`, orgId: f.org_id, role: "PATIENT", patientKey: key, permissions: [], departmentIds: [] } as unknown as Principal, str(reportId, "reportId"))
+    const out = await engine.patientReport({ userId: `kiorly:${caller.clientId}`, orgId: f.org_id, role: "PATIENT", patientKey: key, permissions: [], departmentIds: [] } as unknown as Principal, str(reportId, "reportId"))
       .catch((e) => { if (e instanceof DomainError && ["NOT_FOUND", "FORBIDDEN", "REPORT_NOT_RELEASED"].includes(e.code)) throw new DomainError("NOT_FOUND", "report"); throw e; });
     if (out.document.state !== "RELEASED") throw new DomainError("NOT_FOUND", "report");
     return { document: Object.fromEntries(DOC_FIELDS.filter((k) => out.document[k] !== undefined).map((k) => [k, out.document[k]])), imagesAvailable: false };
@@ -210,10 +210,10 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     let organisation: { reachable: boolean } | undefined;
     if (orgRef) {
       if (orgRef.length > 128) throw new DomainError("INVALID_INPUT", "orgRef is too long");
-      const o = (await db.system((c) => c.query("select kiorex from organizations where id=$1", [orgRef]))).rows[0];
-      organisation = { reachable: !!o && o.kiorex === "CONNECTED" && (await db.tenant(orgRef, (c) => flagOn(c, orgRef, FLAG_PARTNER))) };
+      const o = (await db.system((c) => c.query("select kiorly from organizations where id=$1", [orgRef]))).rows[0];
+      organisation = { reachable: !!o && o.kiorly === "CONNECTED" && (await db.tenant(orgRef, (c) => flagOn(c, orgRef, FLAG_PARTNER))) };
     }
-    return { contract: "kiorex.partner-handshake.v1", product: "RADIOLOGY", api: "partner/v1", clientId: caller.clientId, scopes: caller.scopes.filter((x) => x.startsWith("radiology.partner.")).sort(), serverTime: d.now(), ...(organisation ? { organisation } : {}) };
+    return { contract: "kiorly.partner-handshake.v1", product: "RADIOLOGY", api: "partner/v1", clientId: caller.clientId, scopes: caller.scopes.filter((x) => x.startsWith("radiology.partner.")).sort(), serverTime: d.now(), ...(organisation ? { organisation } : {}) };
   }
   return { partnerHandshake: handshake, partnerHold: hold, partnerReleaseHold: releaseHold, partnerRelayEvent: relay, partnerPatientReports: patientReports, partnerPatientReport: patientReportRead, partnerListFacilities: listFacilities, partnerListServices: listServices, partnerListSlots: listSlots, partnerBook: book, partnerBookingStatus: status, partnerCancel: cancel };
 }

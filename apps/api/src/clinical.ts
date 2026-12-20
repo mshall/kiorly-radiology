@@ -24,6 +24,7 @@ import type { Deps } from "./deps.ts";
 import { captureCharge } from "./ris.ts";
 import { screeningRulesFor } from "./safety-rules.ts";
 import { referralWithdrawn } from "./inbox.ts";
+import { bookingChannelWire } from "./contract-wire.ts";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -155,7 +156,7 @@ export function clinicalApi(d: Deps) {
   }
   const releaseSlot = (c: Tx, bookingId: string) => c.query("update equipment_slots set active=false where booking_id=$1", [bookingId]);
 
-  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX"; holdId?: string }) {
+  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIORLY"; holdId?: string }) {
     requirePermission(p, "radiology.register");
     const id = i.bookingId ?? randomUUID(); const now = d.now(); const channel = i.channel ?? "DIRECT";
     return db.tenant(p.orgId, async (c) => {
@@ -167,7 +168,7 @@ export function clinicalApi(d: Deps) {
       const { radiologyManifest } = await import("@kiorly/radiology-domain");
       const mode = resolveOperatingMode(radiologyManifest, ctx);
       if (!mode.verticalAvailable) throw new DomainError("VERTICAL_NOT_AVAILABLE", mode.unavailableReasons.join(","));
-      if (channel === "KIOREX" && !marketplaceDecision(radiologyManifest, ctx).acceptNew) throw new DomainError("MARKETPLACE_CLOSED", "new marketplace bookings are not accepted");
+      if (channel === "KIORLY" && !marketplaceDecision(radiologyManifest, ctx).acceptNew) throw new DomainError("MARKETPLACE_CLOSED", "new marketplace bookings are not accepted");
       const pat = (await c.query("select 1 from patients where patient_key=$1", [i.patientKey])).rows[0]; if (!pat) throw new DomainError("NOT_FOUND", "patient");
       // referral or an approved walk-in
       let referral: ReferralRecord | null = null;
@@ -208,7 +209,7 @@ export function clinicalApi(d: Deps) {
       if (!r.replayed) {
         if (["cancel", "reject", "mark_no_show"].includes(event)) await releaseSlot(c, bookingId);
         await audit(c, p.orgId, p.userId, `BOOKING_${event.toUpperCase()}`, "booking", bookingId);
-        if (event === "confirm") await emit(c, p.orgId, "RadiologyAppointmentBooked", { bookingId, branchId: b.branch_id, channel: b.channel, patientKey: b.patient_key }, `RadiologyAppointmentBooked:${bookingId}`, now);
+        if (event === "confirm") await emit(c, p.orgId, "RadiologyAppointmentBooked", { bookingId, branchId: b.branch_id, channel: bookingChannelWire(b.channel), patientKey: b.patient_key }, `RadiologyAppointmentBooked:${bookingId}`, now);
         if (event === "check_in") await emit(c, p.orgId, "RadiologyPatientCheckedIn", { bookingId, branchId: b.branch_id }, `RadiologyPatientCheckedIn:${bookingId}`, now);
       }
       return { state: r.tracked.state, replayed: r.replayed };
@@ -599,7 +600,7 @@ export function clinicalApi(d: Deps) {
       await d.onReportReleased?.(c, p, { reportId, versionNo: v.versionNo, examId: ex.id });
       // contracts 1.19.0 needs patientRef, contentHash and releasedAt. patientRef is the patient's per-centre Kiorly reference (Passport link), never the local key;
       // a patient with no Kiorly link has no Kiorly reader, so the event is then kept local (outbox.ts).
-      const kxRef = (await c.query("select kiorex_passport_ref from patients where patient_key=$1", [ex.patient_key])).rows[0]?.kiorex_passport_ref as string | null | undefined;
+      const kxRef = (await c.query("select kiorly_passport_ref from patients where patient_key=$1", [ex.patient_key])).rows[0]?.kiorly_passport_ref as string | null | undefined;
       await emit(c, p.orgId, "RadiologyReportReleased", { reportId, versionNo: v.versionNo, patientKey: ex.patient_key, contentHash: v.seal!.contentHash, releasedAt: now, ...(kxRef ? { patientRef: kxRef } : {}) }, `RadiologyReportReleased:${reportId}:${v.versionNo}`, now);
       let notified = false;
       if (ex.referral_id) {

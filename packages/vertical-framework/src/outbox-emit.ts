@@ -3,7 +3,7 @@
  * emit both `outbox.ts` files carried. The event row commits with the business change; it is queued for Kiorly (PENDING) only when the organisation is
  * connected AND the Kiorly receiver accepts the type, otherwise it is the local audit trail of domain events (SENT, LOCAL_ONLY). In test suites
  * (strict) every emission is validated against the published contract first. The contracts package is passed in, so this file has no dependency.
- * Table contract: outbox(org_id, idempotency_key, event jsonb, status, last_error) and organizations(id, kiorex).
+ * Table contract: outbox(org_id, idempotency_key, event jsonb, status, last_error) and organizations(id, kiorly).
  */
 import type { SqlClient } from "./inbox-store.ts";
 import { toWireEnvelope, type AggregateMap, type ContractPort, type LocalOutboxEvent } from "./outbox-wire.ts";
@@ -36,8 +36,8 @@ export async function emitOutboxEvent(c: SqlClient, ev: LocalOutboxEvent, o: Emi
     const v = o.contract.validate(env.type, env);
     if (!v.valid) throw new Error(`CONTRACT_INVALID ${ev.name}: ${(v.errors ?? []).join("; ")}`);
   }
-  const org = await c.query("select kiorex from organizations where id=$1", [ev.tenantId]);
-  const local = org.rows[0]?.kiorex !== "CONNECTED" || !o.routed.has(ev.name) || !!o.keepLocal?.(ev);
+  const org = await c.query("select kiorly from organizations where id=$1", [ev.tenantId]);
+  const local = org.rows[0]?.kiorly !== "CONNECTED" || !o.routed.has(ev.name) || !!o.keepLocal?.(ev);
   const target = o.conflictTarget ?? "org_id, idempotency_key";
   if (!/^[a-z_, ]+$/.test(target)) throw new Error("conflictTarget must be column names");
   await c.query(`insert into outbox(org_id,idempotency_key,event,status,last_error) values($1,$2,$3,$4,$5) on conflict (${target}) do nothing`, [ev.tenantId, ev.idempotencyKey ?? ev.eventId, JSON.stringify(ev), local ? "SENT" : "PENDING", local ? "LOCAL_ONLY" : null]);

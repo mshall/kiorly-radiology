@@ -81,7 +81,7 @@ test("S08: invitation after a completed visit, low score opens one complaint the
   assert.equal((await w.app.moveComplaint(who.admin(S.orgId), id, { to: "RESOLVED", note: "called the patient, apologised, changed the rota" })).state, "RESOLVED");
   const sum = await w.app.feedbackSummary(who.admin(S.orgId)); assert.equal(sum.nps.detractors, 1); assert.equal(sum.complaints.length, 1);
 
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kx-synthetic-1' where patient_key=$1", [S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kx-synthetic-1' where patient_key=$1", [S.patientKey]));
   for (const [template, data, key, basis] of [["radiology_waitlist_offer", { offerId: "o1", startsAt: "2027-01-14T08:00:00.000Z" }, "radiology.waitlist_offer", "CONSENT"], ["radiology_recall_reminder", { followupId: "fu-1" }, "radiology.recall_reminder", "CONSENT"], ["radiology_review_invitation", { bookingId: v }, "radiology.review_invitation", "CONSENT"]] as const) {
     const out = await w.db.tenant(S.orgId, (c) => buildRequest(c, S.orgId, { idempotencyKey: `k-${template}`, recipientUserId: `pt-${S.patientKey}`, template, channel: "PUSH", data: data as never, orgId: S.orgId }, true));
     assert.ok(out.req, `${template}: ${out.reason}`); assert.equal(out.req!.templateKey, key); assert.equal(out.req!.consent.basis, basis); assert.equal(out.req!.dryRun, true); assert.deepEqual(out.req!.channels, ["PUSH"]); if (template === "radiology_review_invitation") assert.equal(out.req!.deepLink?.kind, "APPOINTMENT", "no booking id as a SURVEY ref (it would become a URL)");

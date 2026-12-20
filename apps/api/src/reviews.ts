@@ -16,7 +16,7 @@ const conv = (e: unknown): never => { if (e instanceof VfError) throw Object.ass
 
 export function reviewsApi(d: Deps) {
   const { db } = d;
-  const k = d.kiorexReviews;
+  const k = d.kiorlyReviews;
   const client = reviewsClient(k ? { baseUrl: k.baseUrl.replace(/\/+$/, ""), ...(k.fetch ? { fetch: k.fetch } : {}),
     sign: ({ method, path, body }) => signKiorlyRequest({ clientKey: k.clientKey, clientSecret: k.secret, method, path, ...(body ? { body } : {}) }).headers as Record<string, string> } : null);
   /** Defence in depth (one Kiorly client key serves every centre of this deployment): only reviews of this centre's own facilities are shown or answered. */
@@ -45,7 +45,7 @@ export function reviewsApi(d: Deps) {
     await db.tenant(p.orgId, (c) => requireFeature(c, p.orgId, "radiology.feedback"));
     await ensureOwnReview(p.orgId, reviewId);
     const r = await client.replyToReview(p.orgId, reviewId, String(i.text ?? "")).catch(conv);
-    await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "REVIEW_REPLIED", "kiorex_review", reviewId, { length: r.reply.text.length }));
+    await db.tenant(p.orgId, (c) => audit(c, p.orgId, p.userId, "REVIEW_REPLIED", "kiorly_review", reviewId, { length: r.reply.text.length }));
     return r;
   }
   return { centreReviews, replyToCentreReview };
