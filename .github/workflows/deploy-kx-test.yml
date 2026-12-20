@@ -63,6 +63,9 @@ jobs:
           echo "short_sha=${SHA:0:8}" >> "$GITHUB_OUTPUT"
           echo "Deploying $SHA (${SHA:0:8})"
 
+      - name: Launch block (fail closed, V20 G19/G20)
+        run: node scripts/launch-block/launch-guard.mjs --target kx-test:radiology --repo kiorly-radiology --sha "$(git rev-parse HEAD 2>/dev/null || echo unknown)" --resources "$KX_ECR_REGISTRY"
+
       - name: Configure AWS (OIDC)
         uses: aws-actions/configure-aws-credentials@v6
         with:
