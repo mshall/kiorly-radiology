@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, existsSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { signSnapshot } from "@kiorly/contracts";
+import { signSnapshot, CONTROL_PLANE_PRODUCT_KEY_HEADER } from "@kiorly/contracts";
 import { flagOn, featureOn } from "../src/pacs-integration.ts";
 import { FlagSnapshotCache, flagCacheConfig, installFlagCache } from "../src/flag-snapshot-cache.ts";
 
@@ -44,7 +44,7 @@ test("control-plane-down drill: fetch, persist, restart, serve from the cache, e
   let down = false; let calls = 0; const seen: Record<string, string>[] = [];
   const fetchImpl = (async (_u: string, init: { headers: Record<string, string> }) => { calls++; seen.push(init.headers); if (down) throw new Error("ECONNREFUSED"); return json(snap(7), 200, { etag: '"v7"' }); }) as unknown as typeof fetch;
   const a = make(cfg(), fetchImpl); installFlagCache(a);
-  assert.equal(await a.refresh(), true); assert.ok(seen[0]!["X-Kiorex-Product-Key"] && seen[0]!["X-Kiorly-Signature"]);
+  assert.equal(await a.refresh(), true); assert.ok(seen[0]![CONTROL_PLANE_PRODUCT_KEY_HEADER] && seen[0]!["X-Kiorly-Signature"]);
   assert.equal(a.state(), "FRESH"); assert.equal(await on(LOCKED), true); assert.ok(existsSync(join(dir, "cache.json")));
   down = true; clock += 2 * HOUR;
   const b = make(cfg(), fetchImpl); b.load(); installFlagCache(b);
