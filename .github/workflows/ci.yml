@@ -28,10 +28,13 @@ jobs:
       KX_REQUIRE_CLAMAV: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1 axe-core@4.10.3 && npx playwright install --with-deps chromium   # browser tooling only for CI (not a repo dependency)
+      - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
+        with:
+          node-version: "24"
+          install-command: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1 axe-core@4.10.3   # browser tooling only for CI (not a repo dependency)
+      - uses: mshall/kiorly-workspace/.github/actions/playwright-cache@48179f42512f9631b972e648716e553bdc32052d
+        with: { package: playwright }
       - name: Orthanc test PACS (containers, synthetic data)
         run: bash scripts/orthanc-test-env.sh up
       - name: ClamAV test scanner (clamd container)

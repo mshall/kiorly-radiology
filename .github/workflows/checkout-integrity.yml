@@ -5,6 +5,11 @@ name: checkout-integrity
 on:
   push: { branches: [main] }
   pull_request:
+concurrency:
+  group: checkout-integrity-${{ github.ref }}
+  # Superseded PR runs are cancelled; main runs are never cancelled (kx-test deploy hangs off main CI).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   csp:
     runs-on: ubuntu-latest
@@ -20,10 +25,13 @@ jobs:
       KX_REQUIRE_BROWSER: "1"
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1 && npx playwright install --with-deps chromium   # browser tooling only for this job (not a repo dependency)
+      - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
+        with:
+          node-version: "24"
+          install-command: npm ci --no-audit --no-fund --ignore-scripts
+      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1   # browser tooling only for this job (not a repo dependency)
+      - uses: mshall/kiorly-workspace/.github/actions/playwright-cache@48179f42512f9631b972e648716e553bdc32052d
+        with: { package: playwright }
       - name: Static checks (pages, policies) and the redirect allow-list
         run: node --test test/checkout-integrity.test.ts packages/vertical-framework/test/pay-redirect-allowlist.test.ts
       - name: Radiology in a real browser
