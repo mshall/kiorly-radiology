@@ -2,6 +2,7 @@ import { CAPABILITY_CATALOGUE } from "./capabilities.ts";
 import type { CapabilityId } from "./capabilities.ts";
 import type { OrganizationType, VerticalManifest } from "./manifest.ts";
 import { enabledFlagKey, marketplaceFlagKey } from "./manifest.ts";
+import { connectivityOf, reachableOf } from "./contract-wire.ts";
 
 /**
  * The two independent operating dimensions (spec 3.3):
@@ -97,7 +98,7 @@ export function marketplaceDecision(m: VerticalManifest, ctx: OperatingContext):
   const r: string[] = [];
   if (!m.marketplace.eligible) r.push("VERTICAL_NOT_MARKETPLACE_ELIGIBLE");
   if (m.status === "SCAFFOLD") r.push("SCAFFOLD_NEVER_ENABLED");
-  if (ctx.kiorly !== "CONNECTED") r.push("KIORLY_DISCONNECTED");
+  if (connectivityOf(ctx) !== "CONNECTED") r.push("KIORLY_DISCONNECTED");
   if (!ctx.enabledFlags.includes(marketplaceFlagKey(m))) r.push("MARKETPLACE_FLAG_OFF");
   const s = ctx.marketplaceSwitches;
   if (!s.organization) r.push("ORGANIZATION_SWITCH_OFF");
@@ -105,6 +106,6 @@ export function marketplaceDecision(m: VerticalManifest, ctx: OperatingContext):
   if (!s.department) r.push("DEPARTMENT_SWITCH_OFF");
   if (!s.service) r.push("SERVICE_SWITCH_OFF");
   // Runtime unreachability pauses NEW marketplace intake only; it is not a configuration reason.
-  if (ctx.kiorlyReachable === false && r.length === 0) r.push("KIORLY_UNREACHABLE");
+  if (reachableOf(ctx) === false && r.length === 0) r.push("KIORLY_UNREACHABLE");
   return { acceptNew: r.length === 0, reasons: r, inFlight: IN_FLIGHT };
 }

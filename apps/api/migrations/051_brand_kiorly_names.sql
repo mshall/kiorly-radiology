@@ -1,34 +1,31 @@
--- Founder rule 20 Dec 2026: every legacy-brand name becomes Kiorly. ADDITIVE and idempotent: new columns are added beside the old ones
--- (the old columns stay, unused, no data loss, no table lock on a rename), stored values are copied/rewritten, check constraints are widened.
-alter table organizations add column if not exists kiorly text not null default 'DISCONNECTED';
-update organizations set kiorly = kiorex where kiorex is distinct from kiorly and kiorex = 'CONNECTED';
-alter table organizations drop constraint if exists organizations_kiorly_check;
-alter table organizations add constraint organizations_kiorly_check check (kiorly in ('CONNECTED','DISCONNECTED'));
-
-alter table patients add column if not exists kiorly_passport_ref text;
-update patients set kiorly_passport_ref = kiorex_passport_ref where kiorex_passport_ref is not null and kiorly_passport_ref is null;
-create unique index if not exists patients_org_kiorly_passport_ref_idx on patients (org_id, kiorly_passport_ref) where kiorly_passport_ref is not null;
-
-alter table bookings add column if not exists kiorly_source_ref text;
-update bookings set kiorly_source_ref = kiorex_source_ref where kiorex_source_ref is not null and kiorly_source_ref is null;
-create unique index if not exists bookings_kiorly_source_ref on bookings (org_id, kiorly_source_ref) where kiorly_source_ref is not null;
-
+-- Brand rename at database level (founder, 20 Dec 2026): every column, index and constraint that carries the previous brand spelling takes
+-- the Kiorly spelling, and the stored labels and keys follow. Found by pattern in pg_catalog; idempotent.
+-- The hold channel check on booking_holds is left alone: it mirrors the pinned @kiorly/contracts VerticalBookingHeld enum.
 do $$
-declare c record;
+declare
+  stem text := 'kiorex';
+  upper_stem text := 'KIOREX';
+  r record;
 begin
-  for c in select conname from pg_constraint where conrelid = 'bookings'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%KIOREX%' loop
-    execute format('alter table bookings drop constraint %I', c.conname);
+  for r in select k.conrelid::regclass::text as rel, k.conname as con, pg_get_constraintdef(k.oid) as def from pg_constraint k
+           where k.connamespace = current_schema()::regnamespace and k.contype = 'c' and pg_get_constraintdef(k.oid) like '%' || upper_stem || '%'
+             and k.conrelid <> 'booking_holds'::regclass loop
+    execute format('alter table %s drop constraint %I', r.rel, r.con);
+    update bookings set channel = replace(channel, upper_stem, 'KIORLY') where channel like '%' || upper_stem || '%';
+    execute format('alter table %s add constraint %I %s', r.rel, replace(r.con, stem, 'kiorly'), replace(r.def, upper_stem, 'KIORLY'));
   end loop;
+  for r in select c.relname as rel, a.attname as col from pg_attribute a join pg_class c on c.oid = a.attrelid
+           where c.relnamespace = current_schema()::regnamespace and c.relkind = 'r' and a.attnum > 0 and not a.attisdropped and a.attname like '%' || stem || '%' loop
+    execute format('alter table %I rename column %I to %I', r.rel, r.col, replace(r.col, stem, 'kiorly'));
+  end loop;
+  for r in select c.relname as rel, k.conname as con from pg_constraint k join pg_class c on c.oid = k.conrelid
+           where c.relnamespace = current_schema()::regnamespace and k.conname like '%' || stem || '%' loop
+    execute format('alter table %I rename constraint %I to %I', r.rel, r.con, replace(r.con, stem, 'kiorly'));
+  end loop;
+  for r in select i.relname as idx from pg_class i where i.relnamespace = current_schema()::regnamespace and i.relkind = 'i' and i.relname like '%' || stem || '%' loop
+    execute format('alter index %I rename to %I', r.idx, replace(r.idx, stem, 'kiorly'));
+  end loop;
+  update config_versions set key = replace(key, stem, 'kiorly') where key like '%' || stem || '%';
+  update inbound_events set source = replace(source, stem, 'kiorly') where source like '%' || stem || '%';
+  update referrals set record = jsonb_set(record, '{document,source}', to_jsonb(replace(record #>> '{document,source}', upper_stem, 'KIORLY'))) where record #>> '{document,source}' like '%' || upper_stem || '%';
 end $$;
-update bookings set channel = 'KIORLY' where channel = 'KIOREX';
-alter table bookings drop constraint if exists bookings_channel_kiorly_check;
-alter table bookings add constraint bookings_channel_kiorly_check check (channel in ('DIRECT','KIORLY'));
--- booking_holds.channel keeps 'KIOREX_APP': the hold channel is validated by the pinned @kiorly/contracts VerticalBookingHeld schema; renamed with contracts 2.0.0.
-
--- stored per-organisation config key and referral source labels
-insert into config_versions (org_id, key, version, value, created_by, reason, created_at)
-  select org_id, 'kiorly_connect', version, value, created_by, reason, created_at from config_versions where key = 'kiorex_connect'
-  on conflict (org_id, key, version) do nothing;
-update inbound_events set source = 'kiorly-comms' where source = 'kiorex-comms';
-update referrals set record = jsonb_set(record, '{document,source}', '"KIORLY_CLINIC"') where record #>> '{document,source}' = 'KIOREX_CLINIC';
-update referrals set record = jsonb_set(record, '{document,source}', '"KIORLY_DIGITAL"') where record #>> '{document,source}' = 'KIOREX_DIGITAL';
