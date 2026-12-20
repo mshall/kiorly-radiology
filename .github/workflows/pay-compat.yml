@@ -4,12 +4,18 @@ name: kiorly-pay-compat
 on:
   push: { branches: [main] }
   pull_request:
+concurrency:
+  group: pay-compat-${{ github.ref }}
+  # Superseded PR runs are cancelled; main runs are never cancelled (kx-test deploy hangs off main CI).
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   compat:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
+        with:
+          node-version: "24"
+          install-command: npm ci --no-audit --no-fund --ignore-scripts
       - run: npx kiorly-pay-compat --package apps/api/package.json --require ^1.3.0
