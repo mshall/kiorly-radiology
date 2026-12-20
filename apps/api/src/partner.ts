@@ -138,7 +138,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
     const kxRef = body?.patient?.kiorlyPatientRef === undefined ? undefined : str(body.patient.kiorlyPatientRef, "patient.kiorlyPatientRef");
     const patientKey = kxRef ? (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorly_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined : undefined;
-    const r = await engine.placeBookingHold(svcPrincipal(f.org_id, caller.clientId), { serviceId, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, channel: body?.channel === "WEB_WIDGET" ? "WEB_WIDGET" : "KIOREX_APP",
+    const r = await engine.placeBookingHold(svcPrincipal(f.org_id, caller.clientId), { serviceId, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, channel: body?.channel === "WEB_WIDGET" ? "WEB_WIDGET" : "KIORLY_APP",
       ...(patientKey ? { patientKey } : {}), ...(body?.holdMinutes !== undefined ? { holdMinutes: body.holdMinutes } : {}) });
     return { status: 201, body: { holdId: r.holdId, holdExpiresAt: r.holdExpiresAt, slotStartsAt: r.startsAt, slotEndsAt: r.endsAt, ...(r.depositRequiredMinor ? { depositRequiredMinor: r.depositRequiredMinor, currency: r.currency, depositCharged: false } : {}) } };
   }

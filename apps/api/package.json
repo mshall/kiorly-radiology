@@ -10,10 +10,10 @@
   },
   "dependencies": {
     "@kiorly/commerce-kernel": "file:../../vendor/kiorly-commerce-kernel-0.1.1.tgz",
-    "@kiorly/contracts": "file:../../vendor/kiorly-contracts-1.91.0.tgz",
-    "@kiorly/engines": "file:../../vendor/kiorly-engines-0.26.0.tgz",
+    "@kiorly/contracts": "file:../../vendor/kiorly-contracts-2.0.0.tgz",
+    "@kiorly/engines": "file:../../vendor/kiorly-engines-1.0.0.tgz",
     "@kiorly/patient-identity": "file:../../vendor/kiorly-patient-identity-0.5.0.tgz",
-    "@kiorly/pay-contract": "file:../../vendor/kiorly-pay-contract-1.4.0.tgz",
+    "@kiorly/pay-contract": "file:../../vendor/kiorly-pay-contract-2.0.0.tgz",
     "@kiorly/radiology-adapters": "*",
     "@kiorly/radiology-domain": "*",
     "@kiorly/vertical-framework": "*",

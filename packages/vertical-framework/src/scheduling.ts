@@ -80,8 +80,8 @@ export function freeSlots(rule: SlotRule, i: { from: string; to: string; now: st
   return out;
 }
 
-export type HoldChannel = "KIOREX_APP" | "WEB_WIDGET" | "STAFF";
-export const HOLD_CHANNELS: readonly HoldChannel[] = ["KIOREX_APP", "WEB_WIDGET", "STAFF"];
+export type HoldChannel = "KIORLY_APP" | "WEB_WIDGET" | "STAFF";
+export const HOLD_CHANNELS: readonly HoldChannel[] = ["KIORLY_APP", "WEB_WIDGET", "STAFF"];
 export type HoldState = "HELD" | "CONFIRMED" | "EXPIRED" | "RELEASED";
 export interface BookingHold extends Interval {
   holdId: string; product: VerticalProduct; orgRef: string; serviceRef: string; resourceRef?: string; channel: HoldChannel; patientRef?: string;
