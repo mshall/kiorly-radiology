@@ -1,5 +1,5 @@
--- S08 shared Kiorex survey page (contracts 1.63.0; 4 Dec 2026, additive): one opaque survey reference per completed visit, carried in the sv1 token the
--- review invitation links to; Kiorex sends the answer back to POST /vertical/v1/surveys/{surveyRef}/responses.
+-- S08 shared Kiorly survey page (contracts 1.63.0; 4 Dec 2026, additive): one opaque survey reference per completed visit, carried in the sv1 token the
+-- review invitation links to; Kiorly sends the answer back to POST /vertical/v1/surveys/{surveyRef}/responses.
 create table if not exists survey_invitations (
   org_id text not null, survey_ref text not null, booking_id text not null, patient_key text not null, expires_at timestamptz not null, created_at timestamptz not null,
   primary key (org_id, survey_ref), unique (org_id, booking_id)
