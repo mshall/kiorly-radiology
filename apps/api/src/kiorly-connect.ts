@@ -13,6 +13,7 @@ import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
 import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorly-connect.logic.ts";
 import { withKiorlyEnv } from "./env-alias.ts";
+import { breakerFetch, MarketplaceCircuitOpenError } from "./marketplace-breaker.ts";
 
 /**
  * Provider policy advice from the shared engines helper (engines 0.14.0 providerOnboarding.adviceFor, OB-06): no local copy of the policy mapping. The
@@ -87,6 +88,20 @@ const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhos
 const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorex-connect-status:${orgId}`).digest("base64url");
 const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
 const newSecret = () => randomBytes(32).toString("base64url");
+
+/**
+ * DS-2 SP-6: the Connect intake POST is Radiology's non-essential marketplace call (a centre can retry it; care and billing never wait on it).
+ * It goes through the shared timeout + circuit breaker (marketplace-breaker.ts). While the circuit is open the call fails fast and the request
+ * answers PROVIDER_ERROR honestly ("temporarily unavailable") without touching the network; nothing is recorded as REQUESTED in that case.
+ */
+export async function postConnectIntake(url: string, init: { headers: Record<string, string>; body: string }, deps: { fetchImpl?: typeof fetch; now?: () => number; threshold?: number; cooldownMs?: number } = {}): Promise<Response> {
+  try {
+    return await breakerFetch("CONNECT_INTAKE", url, { method: "POST", headers: init.headers, body: init.body, timeoutMs: 8_000 }, deps);
+  } catch (e) {
+    if (e instanceof MarketplaceCircuitOpenError) throw new DomainError("PROVIDER_ERROR", "Kiorly marketplace is temporarily unavailable; try again shortly");
+    throw new DomainError("PROVIDER_ERROR", "Kiorly could not be reached");
+  }
+}
 
 export function marketplaceConnectApi(d: Deps) {
   const { db } = d;
@@ -204,12 +219,7 @@ export function marketplaceConnectApi(d: Deps) {
     const ts = Math.floor(Date.now() / 1000);
     const host = marketplaceHost();
     const headers = signIntakeRequest({ secret: code ?? intakeKey!, body, timestamp: ts, enrolmentCode: code });
-    let res: Response;
-    try {
-      res = await fetch(`${host}/api/v1${INTAKE_PATH}`, { method: "POST", headers, body, signal: AbortSignal.timeout(8000) });
-    } catch {
-      throw new DomainError("PROVIDER_ERROR", "Kiorly could not be reached");
-    }
+    const res = await postConnectIntake(`${host}/api/v1${INTAKE_PATH}`, { headers, body });
     if (!res.ok) {
       throw new DomainError(
         res.status === 401 ? "INVALID_SIGNATURE" : "CONFLICT",

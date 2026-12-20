@@ -12,6 +12,7 @@ import { emit } from "./outbox.ts";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
+import { readFlagConfig } from "./flag-lkg.ts";
 import { radiologyManifest } from "@kiorly/radiology-domain";
 
 type Row = Record<string, any>;
@@ -21,8 +22,8 @@ export const FLAG_PACS = "radiology.pacs.dicomweb";
  * flag is on only with gate evidence recorded, and a flag whose dependency is off is off. A key the manifest does not declare keeps the configured value.
  */
 export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean> {
-  const r = await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId]);
-  const v = (r.rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[]; gateEvidence?: Record<string, string> };
+  // DS-2 SP-6: live config_versions value when the source answers (identical to before), last-known-good value when it cannot be read (flag-lkg.ts)
+  const v = await readFlagConfig(c, orgId);
   const enabled = v.enabled ?? []; const disabled = v.disabled ?? []; const evidence = v.gateEvidence ?? {};
   const defs = radiologyManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked, defaultOn: !!f.defaultOn && !f.launchLocked, ...(ORG_SCOPE.get(f.key) ? { orgScope: ORG_SCOPE.get(f.key) } : {}) }));
   if (!defs.some((d) => d.key === key)) return enabled.includes(key);
@@ -46,7 +47,8 @@ export async function effectiveFlags(c: Tx, orgId: string): Promise<Record<strin
 export async function featureOn(c: Tx, orgId: string, key: string): Promise<boolean> {
   const def = radiologyManifest.featureFlags.find((f) => f.key === key); if (!def) return false;
   if (def.launchLocked || ORG_SCOPE.has(key)) return flagOn(c, orgId, key);
-  const v = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId])).rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[] };
+  // DS-2 SP-6: live config_versions value when the source answers, last-known-good value when it cannot be read (flag-lkg.ts)
+  const v = await readFlagConfig(c, orgId);
   // the default comes from the contracts catalogue (founder defaults, 1.56.0): an unlocked catalogue flag is ON unless the organisation switched it off
   return CATALOGUE_ON.has(key) || def.defaultOn ? !(v.disabled ?? []).includes(key) : (v.enabled ?? []).includes(key);
 }
