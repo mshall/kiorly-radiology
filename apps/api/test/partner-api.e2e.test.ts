@@ -30,7 +30,7 @@ const call = async (b: string, method: string, path: string, auth?: string, body
 const digest = "c".repeat(64);
 const announce = async (ref: string, patientRef = "clinic-pt") => w.app.deliverInbound(svc(S.orgId), { source: "kiorex", event: { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:00:00.000Z",
   data: { referralId: ref, clinicId: "clinic-x", patientRef, version: 1, modality: "US", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: digest, trustLevel: "PLATFORM_ATTESTED", consentToken: `ct-${ref}` } } });
-const bookBody = (sourceRef: string, ref: string, at: string, extra: Record<string, unknown> = {}) => ({ sourceRef, facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at, patient: { kiorexPatientRef: "kxp-partner-1" }, referral: { referralId: ref, version: 1, digestSha256: digest, consentToken: `ct-${ref}` }, ...extra });
+const bookBody = (sourceRef: string, ref: string, at: string, extra: Record<string, unknown> = {}) => ({ sourceRef, facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at, patient: { kiorlyPatientRef: "kxp-partner-1" }, referral: { referralId: ref, version: 1, digestSha256: digest, consentToken: `ct-${ref}` }, ...extra });
 const flags = (on: boolean) => w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox", ...(on ? ["radiology.partner_api"] : [])], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.inbound_inbox": "G", ...(on ? { "radiology.partner_api": "G-test" } : {}) } }, "partner test");
 
 before(async () => {
@@ -95,7 +95,7 @@ test("book: a linked patient with the received referral and its consent token is
 test("refusals: patient not linked, referral never received, digest or version mismatch, wrong consent token, withdrawn referral, marketplace closed", async () => {
   const at = "2027-01-12T08:00:00.000Z"; await announce("rr-p3");
   const code = async (body: unknown) => (await call(base, "POST", "/partner/v1/bookings", token(), body)).body.code;
-  assert.equal(await code(bookBody("kx_r1", "rr-p3", at, { patient: { kiorexPatientRef: "kxp-unknown" } })), "PATIENT_NOT_LINKED");
+  assert.equal(await code(bookBody("kx_r1", "rr-p3", at, { patient: { kiorlyPatientRef: "kxp-unknown" } })), "PATIENT_NOT_LINKED");
   assert.equal(await code(bookBody("kx_r2", "rr-never", at)), "REFERRAL_REQUIRED");
   assert.equal(await code({ ...bookBody("kx_r3", "rr-p3", at), referral: { referralId: "rr-p3", version: 1, digestSha256: "d".repeat(64), consentToken: "ct-rr-p3" } }), "REFERRAL_NOT_VALID");
   assert.equal(await code({ ...bookBody("kx_r4", "rr-p3", at), referral: { referralId: "rr-p3", version: 1, digestSha256: digest, consentToken: "wrong" } }), "REFERRAL_NOT_VALID");

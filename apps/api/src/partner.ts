@@ -100,7 +100,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const caller = await verify(auth, "radiology.partner.book");
     const sourceRef = str(body?.sourceRef, "sourceRef", /^[A-Za-z0-9_.:-]{1,80}$/); const f = await facility(str(body?.facilityId, "facilityId"));
     const serviceId = str(body?.serviceId, "serviceId"); const at = iso(body?.slotStartsAt, "slotStartsAt");
-    const kxRef = str(body?.patient?.kiorexPatientRef, "patient.kiorexPatientRef");
+    const kxRef = str(body?.patient?.kiorlyPatientRef, "patient.kiorlyPatientRef");
     const ref = body?.referral ?? {}; const referralId = str(ref.referralId, "referral.referralId"); const version = Number(ref.version);
     const digest = str(ref.digestSha256, "referral.digestSha256", /^[a-f0-9]{64}$/); const consentToken = typeof ref.consentToken === "string" && ref.consentToken.length <= 4000 ? ref.consentToken : "";
     if (!Number.isInteger(version) || version < 1 || !consentToken) throw new DomainError("INVALID_INPUT", "referral version and consent token are required");
@@ -136,7 +136,7 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
     const serviceId = str(body?.serviceId, "serviceId"); const at = iso(body?.slotStartsAt, "slotStartsAt");
     const slot = (await freeSlots(f.org_id, f.id, serviceId, at, new Date(Date.parse(at) + SLOT_MIN * 60_000).toISOString())).find((s) => s.startsAt === at);
     if (!slot) throw new DomainError("SLOT_UNAVAILABLE", "that time is no longer available");
-    const kxRef = body?.patient?.kiorexPatientRef === undefined ? undefined : str(body.patient.kiorexPatientRef, "patient.kiorexPatientRef");
+    const kxRef = body?.patient?.kiorlyPatientRef === undefined ? undefined : str(body.patient.kiorlyPatientRef, "patient.kiorlyPatientRef");
     const patientKey = kxRef ? (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [kxRef]))).rows[0]?.patient_key as string | undefined : undefined;
     const r = await engine.placeBookingHold(svcPrincipal(f.org_id, caller.clientId), { serviceId, equipmentId: slot.equipmentId, start: slot.startsAt, end: slot.endsAt, channel: body?.channel === "WEB_WIDGET" ? "WEB_WIDGET" : "KIOREX_APP",
       ...(patientKey ? { patientKey } : {}), ...(body?.holdMinutes !== undefined ? { holdMinutes: body.holdMinutes } : {}) });
@@ -181,18 +181,18 @@ export function partnerApi(d: { db: Db; now: () => string }, engine: Engine, ver
   }
   /** The patient linked by this per-centre reference in the facility's organisation; null when unknown (the list then answers [], never a 404). */
   async function linked(facilityId: unknown, marketplacePatientRef: string) {
-    const f = await facility(str(facilityId, "facilityId")); const ref = str(marketplacePatientRef, "kiorexPatientRef");
+    const f = await facility(str(facilityId, "facilityId")); const ref = str(marketplacePatientRef, "kiorlyPatientRef");
     const key = (await db.tenant(f.org_id, (c) => c.query("select patient_key from patients where kiorex_passport_ref=$1", [ref]))).rows[0]?.patient_key as string | undefined;
     return { f, key };
   }
-  async function patientReports(auth: string | undefined, kiorexPatientRef: string, facilityId: unknown) {
-    await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorexPatientRef); if (!key) return [];
+  async function patientReports(auth: string | undefined, kiorlyPatientRef: string, facilityId: unknown) {
+    await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorlyPatientRef); if (!key) return [];
     const rows = (await db.tenant(f.org_id, (c) => c.query(`select r.id report_id, v.version_no, v.state, e.accession, e.modality, e.branch_id, v.data->'seal'->>'signedAt' signed_at
       from reports r join exams e on e.id=r.exam_id join report_versions v on v.report_id=r.id and v.version_no=r.current_version where e.patient_key=$1 and v.state='RELEASED' order by signed_at desc nulls last`, [key]))).rows;
     return rows.map((r) => ({ reportId: r.report_id, versionNo: Number(r.version_no), state: "RELEASED", accession: r.accession, modality: r.modality, facilityId: r.branch_id, signedAt: r.signed_at ?? null }));
   }
-  async function patientReportRead(auth: string | undefined, kiorexPatientRef: string, reportId: string, facilityId: unknown) {
-    const caller = await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorexPatientRef);
+  async function patientReportRead(auth: string | undefined, kiorlyPatientRef: string, reportId: string, facilityId: unknown) {
+    const caller = await verify(auth, "radiology.partner.reports"); const { f, key } = await linked(facilityId, kiorlyPatientRef);
     if (!key) throw new DomainError("NOT_FOUND", "report");
     const out = await engine.patientReport({ userId: `kiorex:${caller.clientId}`, orgId: f.org_id, role: "PATIENT", patientKey: key, permissions: [], departmentIds: [] } as unknown as Principal, str(reportId, "reportId"))
       .catch((e) => { if (e instanceof DomainError && ["NOT_FOUND", "FORBIDDEN", "REPORT_NOT_RELEASED"].includes(e.code)) throw new DomainError("NOT_FOUND", "report"); throw e; });

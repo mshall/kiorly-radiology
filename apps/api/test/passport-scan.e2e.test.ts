@@ -34,22 +34,22 @@ test("pending, then granted with only the granted fields and a draft; scanning c
 
 test("CREATE stores the pseudonym (not patient_key); a second scan is linked; a duplicate CREATE and a CREATE of an existing person are refused", async () => {
   const r = who.reception(A.orgId); const g = await scan(A, "approve", "p1");
-  const c = await w.app.passportConfirm(r, { action: "CREATE", kiorexPatientRef: g.kiorexPatientRef, draft: { fullName: g.draft.fullName, dob: g.draft.dob, phone: g.draft.phone, sex: g.draft.sex } });
-  assert.match(c.patientKey, /^pk_/); assert.notEqual(c.patientKey, g.kiorexPatientRef, "the pseudonym never becomes patient_key");
-  const row = await w.db.system(async (x) => (await x.query("select patient_key, kiorex_passport_ref from patients where org_id=$1 and kiorex_passport_ref=$2", [A.orgId, g.kiorexPatientRef])).rows[0]);
+  const c = await w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: g.kiorlyPatientRef, draft: { fullName: g.draft.fullName, dob: g.draft.dob, phone: g.draft.phone, sex: g.draft.sex } });
+  assert.match(c.patientKey, /^pk_/); assert.notEqual(c.patientKey, g.kiorlyPatientRef, "the pseudonym never becomes patient_key");
+  const row = await w.db.system(async (x) => (await x.query("select patient_key, kiorex_passport_ref from patients where org_id=$1 and kiorex_passport_ref=$2", [A.orgId, g.kiorlyPatientRef])).rows[0]);
   assert.equal(row.patient_key, c.patientKey);
   const again = await w.app.passportRedeem(r, tok("granted", "p1")) as any;
   assert.equal(again.linkedPatientKey, c.patientKey);
-  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorexPatientRef: g.kiorexPatientRef, draft: { fullName: "Someone Else", dob: "1990-01-01", sex: "F" as const, phone: "01099990001" } }), "PASSPORT_REF_ALREADY_LINKED");
+  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: g.kiorlyPatientRef, draft: { fullName: "Someone Else", dob: "1990-01-01", sex: "F" as const, phone: "01099990001" } }), "PASSPORT_REF_ALREADY_LINKED");
   // an existing person (same phone, name and dob) cannot be silently re-created: staff must LINK
   const existing = await w.app.registerPatient(r, { fullName: "كريم سمير عادل", dob: "1984-11-02", phone: "01000000102", sex: "M" });
   const k = await w.app.passportRedeem(r, tok("granted", "p2")) as any;
   assert.equal(k.match.candidates[0].patientKey, existing.patientKey);
-  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorexPatientRef: k.kiorexPatientRef, draft: { fullName: k.draft.fullName, dob: k.draft.dob, phone: k.draft.phone, sex: k.draft.sex } }), "PATIENT_ALREADY_EXISTS");
+  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: k.kiorlyPatientRef, draft: { fullName: k.draft.fullName, dob: k.draft.dob, phone: k.draft.phone, sex: k.draft.sex } }), "PATIENT_ALREADY_EXISTS");
   assert.equal(await w.db.system(async (x) => (await x.query("select kiorex_passport_ref from patients where patient_key=$1", [existing.patientKey])).rows[0].kiorex_passport_ref), null, "never linked automatically");
   // a lookalike in another script is stopped by the older dob + phone rule (DUPLICATE_SUSPECTED) unless staff justify it
-  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorexPatientRef: k.kiorexPatientRef, draft: { fullName: "Karim Samir Adel", dob: "1984-11-02", sex: "M" as const, phone: "+201000000102" } }), "DUPLICATE_SUSPECTED");
-  const l = await w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: k.kiorexPatientRef, patientKey: existing.patientKey });
+  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: k.kiorlyPatientRef, draft: { fullName: "Karim Samir Adel", dob: "1984-11-02", sex: "M" as const, phone: "+201000000102" } }), "DUPLICATE_SUSPECTED");
+  const l = await w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: k.kiorlyPatientRef, patientKey: existing.patientKey });
   assert.deepEqual([l.action, l.patientKey, "alreadyLinked" in l ? l.alreadyLinked : null], ["LINK", existing.patientKey, false]);
 });
 
@@ -58,14 +58,14 @@ test("LINK refuses a ref linked elsewhere, a patient linked to a different perso
   const a = await scan(A, "approve", "p3");
   const c1 = await w.app.registerPatient(r, { fullName: "Link Target One", sex: "F" as const, dob: "1970-01-01", phone: "01077770001" });
   const c2 = await w.app.registerPatient(r, { fullName: "Link Target Two", sex: "F" as const, dob: "1971-01-01", phone: "01077770002" });
-  await w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: a.kiorexPatientRef, patientKey: c1.patientKey });
-  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: a.kiorexPatientRef, patientKey: c2.patientKey }), "PASSPORT_REF_ALREADY_LINKED");
+  await w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: a.kiorlyPatientRef, patientKey: c1.patientKey });
+  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: a.kiorlyPatientRef, patientKey: c2.patientKey }), "PASSPORT_REF_ALREADY_LINKED");
   const b = await scan(A, "approve", "p4");
-  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: b.kiorexPatientRef, patientKey: c1.patientKey }), "PATIENT_LINKED_TO_OTHER_PASSPORT");
+  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: b.kiorlyPatientRef, patientKey: c1.patientKey }), "PATIENT_LINKED_TO_OTHER_PASSPORT");
   const foreign = await w.app.registerPatient(who.reception(B.orgId), { fullName: "Other Org Person", sex: "F" as const, dob: "1980-01-01", phone: "01077770003" });
-  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: b.kiorexPatientRef, patientKey: foreign.patientKey }), "NOT_FOUND");
-  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorexPatientRef: "nope", draft: { fullName: "X Y", dob: "1990-01-01", phone: "01011110000" } }), "PASSPORT_REF_INVALID");
-  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorexPatientRef: b.kiorexPatientRef }), "PATIENT_KEY_REQUIRED");
+  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: b.kiorlyPatientRef, patientKey: foreign.patientKey }), "NOT_FOUND");
+  await rejectsCode(w.app.passportConfirm(r, { action: "CREATE", kiorlyPatientRef: "nope", draft: { fullName: "X Y", dob: "1990-01-01", phone: "01011110000" } }), "PASSPORT_REF_INVALID");
+  await rejectsCode(w.app.passportConfirm(r, { action: "LINK", kiorlyPatientRef: b.kiorlyPatientRef }), "PATIENT_KEY_REQUIRED");
 });
 
 test("expired, invalid and replayed codes give closed codes; deny, expire and revoke end the request without data", async () => {
@@ -85,7 +85,7 @@ test("cross-organisation isolation, permission and audit content", async () => {
   const r = who.reception(A.orgId); const p = await w.app.passportRedeem(r, tok("approve", "p5")) as any;
   await rejectsCode(w.app.passportApproval(who.reception(B.orgId), p.approvalId), "PASSPORT_APPROVAL_NOT_FOUND");
   const mine = await scan(A, "approve", "p5"); const theirs = await scan(B, "approve", "p5");
-  assert.notEqual(mine.kiorexPatientRef, theirs.kiorexPatientRef); assert.equal(theirs.match.candidates.length, 0);
+  assert.notEqual(mine.kiorlyPatientRef, theirs.kiorlyPatientRef); assert.equal(theirs.match.candidates.length, 0);
   await rejectsCode(w.app.passportRedeem(who.tech(A.orgId, { permissions: ["radiology.view"] }), tok("granted")), "FORBIDDEN");
   const text = JSON.stringify([...(await audits(A.orgId, "PASSPORT_SCAN_OUTCOME")), ...(await audits(A.orgId, "PASSPORT_SCAN_REFUSED")), ...(await audits(A.orgId, "PATIENT_PASSPORT_LINKED"))]);
   assert.ok(text.length > 10);
