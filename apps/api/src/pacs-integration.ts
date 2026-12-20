@@ -12,6 +12,7 @@ import { emit } from "./outbox.ts";
 import { requirePermission } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Deps } from "./deps.ts";
+import { flagBlockedByControlPlane } from "./flag-snapshot-cache.ts";
 import { radiologyManifest } from "@kiorly/radiology-domain";
 
 type Row = Record<string, any>;
@@ -25,9 +26,10 @@ export async function flagOn(c: Tx, orgId: string, key: string): Promise<boolean
   const v = (r.rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[]; gateEvidence?: Record<string, string> };
   const enabled = v.enabled ?? []; const disabled = v.disabled ?? []; const evidence = v.gateEvidence ?? {};
   const defs = radiologyManifest.featureFlags.map((f) => ({ key: f.key, dependsOn: ((f as { dependsOn?: string[] }).dependsOn ?? []) as readonly string[], launchLocked: !!f.launchLocked, defaultOn: !!f.defaultOn && !f.launchLocked, ...(ORG_SCOPE.get(f.key) ? { orgScope: ORG_SCOPE.get(f.key) } : {}) }));
-  if (!defs.some((d) => d.key === key)) return enabled.includes(key);
+  if (!defs.some((d) => d.key === key)) return enabled.includes(key) && !flagBlockedByControlPlane(key, false);
   // GA (4 Dec 2026): a default-ON flag (never a launch-locked one) is ON unless the organisation switched it off (flags.disabled); any other flag only when enabled
-  const orgValue = (d: { key: string; defaultOn: boolean }) => (enabled.includes(d.key) || (d.defaultOn && !disabled.includes(d.key)) ? "ON" as const : "OFF" as const);
+  // stage-1 last-known-good cache: the control-plane snapshot can only restrict (global/market OFF, gate not satisfied, cold or expired launch-locked); standalone = never blocks
+  const orgValue = (d: { key: string; defaultOn: boolean; launchLocked?: boolean }) => ((enabled.includes(d.key) || (d.defaultOn && !disabled.includes(d.key))) && !flagBlockedByControlPlane(d.key, !!d.launchLocked) ? "ON" as const : "OFF" as const);
   const snapshot: flagGate.FlagSnapshot = { product: "kiorly-radiology", version: 1, generatedAt: "1970-01-01T00:00:00.000Z",
     flags: defs.map((d) => ({ key: d.key, launchLocked: d.launchLocked, gateSatisfied: !d.launchLocked || !!evidence[d.key]?.trim(), values: { orgs: { [orgId]: orgValue(d) } } })) };
   // engines 0.13.1: a Radiology centre has no Clinic edition or specialty packs, so a flag the catalogue scopes to editions or packs fails closed here
@@ -47,6 +49,7 @@ export async function featureOn(c: Tx, orgId: string, key: string): Promise<bool
   const def = radiologyManifest.featureFlags.find((f) => f.key === key); if (!def) return false;
   if (def.launchLocked || ORG_SCOPE.has(key)) return flagOn(c, orgId, key);
   const v = ((await c.query("select value from config_versions where org_id=$1 and key='flags' order by version desc limit 1", [orgId])).rows[0]?.value ?? {}) as { enabled?: string[]; disabled?: string[] };
+  if (flagBlockedByControlPlane(key, false)) return false; // stage-1 last-known-good cache: a global/market OFF in the control-plane snapshot
   // the default comes from the contracts catalogue (founder defaults, 1.56.0): an unlocked catalogue flag is ON unless the organisation switched it off
   return CATALOGUE_ON.has(key) || def.defaultOn ? !(v.disabled ?? []).includes(key) : (v.enabled ?? []).includes(key);
 }
