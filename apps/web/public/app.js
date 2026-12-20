@@ -1242,7 +1242,7 @@ $("#ptregister").addEventListener("click", async () => {
   const registration = !v.regMode ? undefined : v.regMode === "F_INTERNATIONAL" ? { mode: v.regMode, travelDocument: { number: v.docNumber, issuingCountry: v.docCountry } } : { mode: v.regMode, representative: { name: v.guardianName, relationship: v.guardianRelation } };
   const draft = clean({ fullName: v.fullName, dob: v.dob, phone: v.phone, sex: v.sex, nationalId: v.nationalId, registration });
   try {
-    const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorexPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);
+    const r = passportRef ? await api("POST", "/v1/patients/identity/passport/confirm", { action: "CREATE", kiorlyPatientRef: passportRef, draft }) : await api("POST", "/v1/patients", draft);
     passportRef = null; ptStatus.textContent = `${tr("ptRegistered")}: ${r.patientKey}`; show(r);
   } catch (err) {
     ptStatus.textContent = errText(err);
@@ -1269,12 +1269,12 @@ function renderPassport(g) {
   ppResult.append(el("h3", tr("ptMatches")));
   const ul = el("ul", undefined, "list");
   showMatches(ul, g.match.candidates, "ppLink", async (c) => {
-    try { await api("POST", "/v1/patients/identity/passport/confirm", { action: "LINK", kiorexPatientRef: g.kiorexPatientRef, patientKey: c.patientKey }); ppStatus.textContent = tr("ppLinkedDone"); } catch (err) { ppStatus.textContent = errText(err); }
+    try { await api("POST", "/v1/patients/identity/passport/confirm", { action: "LINK", kiorlyPatientRef: g.kiorlyPatientRef, patientKey: c.patientKey }); ppStatus.textContent = tr("ppLinkedDone"); } catch (err) { ppStatus.textContent = errText(err); }
   }, g.linkedPatientKey);
   ppResult.append(ul);
   if (g.draft && !g.linkedPatientKey) {
     const b = el("button", tr("ppFill")); b.type = "button";
-    b.addEventListener("click", () => { for (const [k, v] of [["fullName", g.draft.fullName], ["dob", g.draft.dob], ["phone", g.draft.phone], ["sex", g.draft.sex]]) if (v) ptForm.elements[k].value = v; passportRef = g.kiorexPatientRef; ptStatus.textContent = tr("ptFilled"); ptForm.elements.fullName.focus(); });
+    b.addEventListener("click", () => { for (const [k, v] of [["fullName", g.draft.fullName], ["dob", g.draft.dob], ["phone", g.draft.phone], ["sex", g.draft.sex]]) if (v) ptForm.elements[k].value = v; passportRef = g.kiorlyPatientRef; ptStatus.textContent = tr("ptFilled"); ptForm.elements.fullName.focus(); });
     ppResult.append(b);
   }
   ppResult.append(el("p", tr("ppNever"), "hint"));

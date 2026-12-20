@@ -10,6 +10,15 @@ import { withKiorlyEnv } from "./env-alias.ts";
  * Nothing here ever logs or stores the token or a returned value.
  */
 
+/**
+ * TEMPORARY (readers-first deploy sequencing, 20 Dec 2026): the marketplace still emits the legacy-spelled key on the redeem
+ * response until its rename PR merges. Prefer kiorlyPatientRef; fall back to the old key ONLY here.
+ * TODO(remove with the marketplace passport-redeem rename PR): delete the fallback line so only kiorlyPatientRef is read.
+ */
+export function readRedeemPatientRef(j: Record<string, unknown>): string {
+  return String(j.kiorlyPatientRef ?? j.kiorexPatientRef);
+}
+
 export type PassportMode = "mock" | "real";
 export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (withKiorlyEnv(env).KIORLY_PASSPORT_MODE === "real" ? "real" : "mock");
 
@@ -20,7 +29,7 @@ export interface PassportFields { name?: { ar?: string | null; en?: string | nul
 
 export type PassportResult =
   | { kind: "PENDING"; approvalId: string; expiresAt?: string; pollAfterSeconds: number }
-  | { kind: "GRANTED"; kiorexPatientRef: string; subjectKind: "SELF" | "DEPENDANT"; contactIsGuardian: boolean; grantedFields: string[]; notGrantedFields: string[]; fields: PassportFields }
+  | { kind: "GRANTED"; kiorlyPatientRef: string; subjectKind: "SELF" | "DEPENDANT"; contactIsGuardian: boolean; grantedFields: string[]; notGrantedFields: string[]; fields: PassportFields }
   | { kind: "DENIED" | "EXPIRED" | "REVOKED" | "ALREADY_DELIVERED" };
 
 /** Refusal from Kiorly (or the mock): `code` is the stable Kiorly code, e.g. PASSPORT_TOKEN_EXPIRED. */
@@ -77,7 +86,7 @@ export class MockMarketplacePassportClient implements MarketplacePassportClient 
     const grantedFields = want.filter((f) => allow.includes(f));
     const fields: PassportFields = {};
     for (const f of grantedFields) { if (f === "name") fields.name = { ...person.name }; else if (f === "dob") fields.dob = person.dob; else if (f === "sex") fields.sex = person.sex; else if (f === "phone") fields.phone = person.phone; else if (f === "nationalIdLast4") fields.nationalIdLast4 = person.nationalIdLast4; }
-    return { kind: "GRANTED", kiorexPatientRef: MockMarketplacePassportClient.refOf(orgId, person.key), subjectKind: "SELF", contactIsGuardian: false, grantedFields, notGrantedFields: want.filter((f) => !allow.includes(f)), fields };
+    return { kind: "GRANTED", kiorlyPatientRef: MockMarketplacePassportClient.refOf(orgId, person.key), subjectKind: "SELF", contactIsGuardian: false, grantedFields, notGrantedFields: want.filter((f) => !allow.includes(f)), fields };
   }
 
   async redeem(orgId: string, _conn: PassportConn | null, i: RedeemInput): Promise<PassportResult> {
@@ -145,7 +154,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
     if (status === 202 || s === "PENDING_PATIENT_APPROVAL") return { kind: "PENDING", approvalId: String(j.approvalId ?? ""), expiresAt: typeof j.expiresAt === "string" ? j.expiresAt : undefined, pollAfterSeconds: Number(j.pollAfterSeconds ?? 3) };
     if (s === "GRANTED") {
       const f = (j.fields ?? {}) as PassportFields;
-      return { kind: "GRANTED", kiorexPatientRef: String(j.kiorexPatientRef), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
+      return { kind: "GRANTED", kiorlyPatientRef: readRedeemPatientRef(j), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
     }
     if (s === "DENIED" || s === "EXPIRED" || s === "REVOKED" || s === "ALREADY_DELIVERED") return { kind: s };
     throw new PassportClientError(502, "PASSPORT_BAD_RESPONSE");
