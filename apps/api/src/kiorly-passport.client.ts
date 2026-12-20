@@ -9,15 +9,6 @@ import { createHash, createHmac, randomUUID } from "node:crypto";
  * Nothing here ever logs or stores the token or a returned value.
  */
 
-/**
- * TEMPORARY (readers-first deploy sequencing, 20 Dec 2026): the marketplace still emits the legacy-spelled key on the redeem
- * response until its rename PR merges. Prefer kiorlyPatientRef; fall back to the old key ONLY here.
- * TODO(remove with the marketplace passport-redeem rename PR): delete the fallback line so only kiorlyPatientRef is read.
- */
-export function readRedeemPatientRef(j: Record<string, unknown>): string {
-  return String(j.kiorlyPatientRef ?? j.kiorexPatientRef);
-}
-
 export type PassportMode = "mock" | "real";
 export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (env.KIORLY_PASSPORT_MODE === "real" ? "real" : "mock");
 
@@ -153,7 +144,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
     if (status === 202 || s === "PENDING_PATIENT_APPROVAL") return { kind: "PENDING", approvalId: String(j.approvalId ?? ""), expiresAt: typeof j.expiresAt === "string" ? j.expiresAt : undefined, pollAfterSeconds: Number(j.pollAfterSeconds ?? 3) };
     if (s === "GRANTED") {
       const f = (j.fields ?? {}) as PassportFields;
-      return { kind: "GRANTED", kiorlyPatientRef: readRedeemPatientRef(j), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
+      return { kind: "GRANTED", kiorlyPatientRef: String(j.kiorlyPatientRef), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
     }
     if (s === "DENIED" || s === "EXPIRED" || s === "REVOKED" || s === "ALREADY_DELIVERED") return { kind: s };
     throw new PassportClientError(502, "PASSPORT_BAD_RESPONSE");

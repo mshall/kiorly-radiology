@@ -37,7 +37,7 @@ test("providers, services and slots for a connected centre; unknown client, repl
 
 test("a hold from the app confirmed into a booking; forms due listed and filled from the app; plans are not Radiology's", async () => {
   const at = "2027-01-12T07:00:00.000Z";
-  const h = await call("POST", "/holds", { org: S.orgId, body: { holdRef: "kx-hold-1", product: "RADIOLOGY", orgRef: S.orgId, serviceRef: S.usService, startsAt: at, endsAt: "2027-01-12T07:30:00.000Z", channel: "KIOREX_APP", patientRef: S.patientKey } });
+  const h = await call("POST", "/holds", { org: S.orgId, body: { holdRef: "kx-hold-1", product: "RADIOLOGY", orgRef: S.orgId, serviceRef: S.usService, startsAt: at, endsAt: "2027-01-12T07:30:00.000Z", channel: "KIORLY_APP", patientRef: S.patientKey } });
   assert.equal(h.status, 201, JSON.stringify(h.body)); assert.equal(h.body.status, "HELD");
   const c = await call("POST", `/holds/${h.body.holdId}/confirm`, { org: S.orgId, body: {} }); assert.equal(c.status, 200, JSON.stringify(c.body)); assert.equal(c.body.status, "CONFIRMED"); assert.ok(c.body.bookingRef);
   await w.app.saveFormDraft(who.admin(S.orgId), { templateRef: "us-prep", kind: "QUESTIONNAIRE", title: { en: "Before your ultrasound", ar: "قبل الأشعة التلفزيونية" }, fields: [{ id: "fasted", kind: "YES_NO", label: { en: "Have you fasted?", ar: "هل أنت صائم؟" }, required: true }] });

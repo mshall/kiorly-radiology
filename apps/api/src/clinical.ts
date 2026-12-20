@@ -24,7 +24,6 @@ import type { Deps } from "./deps.ts";
 import { captureCharge } from "./ris.ts";
 import { screeningRulesFor } from "./safety-rules.ts";
 import { referralWithdrawn } from "./inbox.ts";
-import { bookingChannelWire } from "./contract-wire.ts";
 
 type Row = Record<string, any>;
 const nf = (x: unknown, what: string) => { if (!x) throw new DomainError("NOT_FOUND", what); return x as Row; };
@@ -209,7 +208,7 @@ export function clinicalApi(d: Deps) {
       if (!r.replayed) {
         if (["cancel", "reject", "mark_no_show"].includes(event)) await releaseSlot(c, bookingId);
         await audit(c, p.orgId, p.userId, `BOOKING_${event.toUpperCase()}`, "booking", bookingId);
-        if (event === "confirm") await emit(c, p.orgId, "RadiologyAppointmentBooked", { bookingId, branchId: b.branch_id, channel: bookingChannelWire(b.channel), patientKey: b.patient_key }, `RadiologyAppointmentBooked:${bookingId}`, now);
+        if (event === "confirm") await emit(c, p.orgId, "RadiologyAppointmentBooked", { bookingId, branchId: b.branch_id, channel: b.channel, patientKey: b.patient_key }, `RadiologyAppointmentBooked:${bookingId}`, now);
         if (event === "check_in") await emit(c, p.orgId, "RadiologyPatientCheckedIn", { bookingId, branchId: b.branch_id }, `RadiologyPatientCheckedIn:${bookingId}`, now);
       }
       return { state: r.tracked.state, replayed: r.replayed };

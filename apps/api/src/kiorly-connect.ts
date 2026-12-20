@@ -1,4 +1,3 @@
-import { OPERATING_MODE_MARKETPLACE, OPERATING_MODE_STANDALONE } from "./contract-wire.ts";
 /**
  * Mode B: standalone Radiology asks to join the Kiorly marketplace (ADR-040).
  * Intake signing is `@kiorly/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
@@ -24,7 +23,7 @@ function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus
   try {
     return providerOnboarding.adviceFor({
       verticals: ["RADIOLOGY"], market: (input.market ?? "EG").toUpperCase().slice(0, 2) || "EG", organizationType: "SINGLE_BRANCH",
-      operatingMode: marketplaceIntent ? OPERATING_MODE_MARKETPLACE : OPERATING_MODE_STANDALONE, status: "CONFIGURATION_IN_PROGRESS",
+      operatingMode: marketplaceIntent ? "KIORLY_MARKETPLACE" : "KIORLY_STANDALONE", status: "CONFIGURATION_IN_PROGRESS",
       verification: { verificationMode: "FIXTURE", agreementsSigned: input.termsAccepted, subscriptionReady: true, payReady: false, workspaceProvisioned: true, marketplaceEligible: marketplaceIntent },
     });
   } catch (e) {
@@ -193,7 +192,7 @@ export function marketplaceConnectApi(d: Deps) {
       clientSecret,
       webhookSecret,
       readiness: {
-        operatingMode: OPERATING_MODE_MARKETPLACE,
+        operatingMode: "KIORLY_MARKETPLACE",
         counts: { facilities: state.steps.find((s) => s.key === "facility")?.detail?.branches, services: state.steps.find((s) => s.key === "catalogue")?.detail?.services },
         documents: { licence: state.steps.find((s) => s.key === "licence")?.status === "done" },
         termsAcceptedAt: doc0.terms?.at,
