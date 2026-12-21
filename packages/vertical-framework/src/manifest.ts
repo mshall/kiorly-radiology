@@ -18,6 +18,8 @@ export interface FeatureFlagDef {
   defaultOn: boolean;
   /** Needs gate evidence before it can be on in production (ADR-024). */
   launchLocked: boolean;
+  /** SP-5: owner of the flag decision (product lane). */
+  owner?: string;
 }
 export interface NavItem { id: string; labelKey: string; route: string; permission: string }
 export interface WidgetDef { id: string; labelKey: string; permission: string }
