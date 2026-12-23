@@ -1,5 +1,6 @@
 // G-P1-01: both APIs pin the same @kiorly/contracts version, the vendored tarball is the one pinned, and the pin lags the contracts index by at most one minor.
-// The index is read from KX_CONTRACTS_DIR or a kiorly-contracts checkout next to the repository; without one that check is skipped (and says so).
+// The index version is read from KX_CONTRACTS_DIR or a kiorly-contracts checkout next to the repository; without one it falls back to the committed
+// compat/contracts-index.json (raise it when you re-vendor). If neither is available the test FAILS: it never skips (AH-D2 #4).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
@@ -15,10 +16,11 @@ test("Radiology pins a vendored contracts version (Dental pins its own in kiorly
   assert.equal(JSON.parse(readFileSync(join(ROOT, "node_modules/@kiorly/contracts/package.json"), "utf8")).version, r, "the installed package is the pinned one");
 });
 
-test("the pin lags the contracts index by at most one minor", (t) => {
+test("the pin lags the contracts index by at most one minor", () => {
   const dir = [process.env.KX_CONTRACTS_DIR, join(ROOT, "..", "kiorly-contracts"), join(ROOT, "..", "kiorly-contracts"), join(ROOT, "..", "..", "kiorly-contracts"), join(ROOT, "..", "..", "kiorly-contracts")].find((x) => x && existsSync(join(x, "package.json")));
-  if (!dir) return t.skip("no kiorly-contracts checkout beside the repository (set KX_CONTRACTS_DIR)");
-  const index = JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version as string;
+  const fallback = join(ROOT, "compat", "contracts-index.json");
+  const index = (dir ? JSON.parse(readFileSync(join(dir, "package.json"), "utf8")).version : existsSync(fallback) ? JSON.parse(readFileSync(fallback, "utf8")).version : undefined) as string | undefined;
+  assert.ok(index, "contracts index version unknown: no kiorly-contracts checkout (set KX_CONTRACTS_DIR) and no compat/contracts-index.json");
   const [im, in_] = index.split(".").map(Number) as [number, number]; const [pm, pn] = pinOf("api")!.split(".").map(Number) as [number, number];
   assert.equal(pm, im, `major ${pm} != index ${im}`); assert.ok(in_ - pn <= 1, `pin ${pinOf("api")} lags the index ${index} by more than one minor`);
 });
