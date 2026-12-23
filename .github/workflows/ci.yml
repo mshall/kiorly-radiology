@@ -10,7 +10,25 @@ permissions:
 # Class B (V9): in-flight main CI is never cancelled (PR CI still supersedable) so the kx-test deploy can fire.
 concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: "${{ github.event_name == 'pull_request' }}" }
 jobs:
+  # Change detection (D-E PR 7). docs-only is deliberately narrow: only root README/CHANGELOG-type files and repo meta files.
+  # Guides, runbooks and other Docs trees are read by tests, so they count as code. Unknown or failed detection = run everything.
+  changes:
+    name: changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.c.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 1 }
+      - id: c
+        uses: mshall/kiorly-workspace/.github/actions/changes@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          docs-regex: '^(README|CHANGELOG|CONTRIBUTING)\.md$|^LICENSE$|^\.github/(CODEOWNERS|ISSUE_TEMPLATE/|pull_request_template\.md)'
+
   test:
+    needs: changes
+    if: github.event_name != 'pull_request' || needs.changes.outputs.code != 'false'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     services:
@@ -46,3 +64,17 @@ jobs:
       - run: npm run e2e:stack
       - if: always()
         run: bash scripts/orthanc-test-env.sh down; bash scripts/clamav-test-env.sh down
+
+  # Always runs; one stable required check. Passes only when every job passed, or when a PR is docs-only (heavy jobs skip; main always runs everything).
+  # A skip for any other reason, a failure or a cancel fails it. Add every new job of this file to `needs` (the self-test checks that).
+  ci-required:
+    name: ci-required
+    if: always()
+    needs: [changes, test]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: ${{ toJSON(needs) }}
+          docs-only: ${{ github.event_name == 'pull_request' && needs.changes.outputs.code == 'false' }}
