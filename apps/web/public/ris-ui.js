@@ -42,9 +42,16 @@ export function initRis({ api, tr, errText, el, $, getLang, T, show, onSignedOut
   const dlg = (id) => document.getElementById(id);
   const empty = (box, key) => { box.replaceChildren(el("p", tr(key), "hint")); };
 
+  /** "My Website": centre administrators only, and only when the deployment set the workspace address; the server checks every action there. */
+  function websiteLink() {
+    const a = $("#mywebsite"), site = document.querySelector('meta[name="kiorly-my-website"]')?.content;
+    if (!a) return;
+    a.hidden = !(site?.startsWith("https://") && can("radiology.admin")); if (!a.hidden) a.href = site;
+  }
+
   async function loadMe() {
-    try { me = await api("GET", "/v1/me"); tz = me.org.timezone || "UTC"; $("#orgchip").textContent = me.org.name; $("#orgchip").hidden = false; $("#whochip").textContent = `${me.clinicalRole ? tr("role_" + me.clinicalRole) : me.role}`; return true; }
-    catch (e) { me = null; $("#orgchip").hidden = true; $("#whochip").textContent = ""; if (e?.data?.error === "UNAUTHENTICATED") onSignedOut?.(); return false; }
+    try { me = await api("GET", "/v1/me"); tz = me.org.timezone || "UTC"; $("#orgchip").textContent = me.org.name; $("#orgchip").hidden = false; $("#whochip").textContent = `${me.clinicalRole ? tr("role_" + me.clinicalRole) : me.role}`; websiteLink(); return true; }
+    catch (e) { me = null; websiteLink(); $("#orgchip").hidden = true; $("#whochip").textContent = ""; if (e?.data?.error === "UNAUTHENTICATED") onSignedOut?.(); return false; }
   }
   async function loadCatalog() { try { catalog = await api("GET", "/v1/catalog"); } catch { catalog = null; } return catalog; }
 

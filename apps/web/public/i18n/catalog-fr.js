@@ -4,6 +4,7 @@
 export const REVIEW_STATUS = "MACHINE_DRAFT";
 export const FR = {
   "app": {
+    "myWebsite": "Mon site web",
     "title": "Kiorly Radiology",
     "notDiag": "Visionneuse d'aperçu : ne pas utiliser pour le diagnostic",
     "signin": "Session",

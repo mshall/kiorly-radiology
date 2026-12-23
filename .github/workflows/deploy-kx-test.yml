@@ -100,6 +100,8 @@ jobs:
           push: true
           provenance: false
           tags: ${{ env.KX_ECR_REGISTRY }}/radiology-web:${{ steps.meta.outputs.short_sha }}
+          build-args: |
+            MY_WEBSITE_URL=https://test.kiorly.com/pro/my-website
 
   release:
     needs: build-push

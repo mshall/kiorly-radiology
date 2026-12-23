@@ -88,3 +88,6 @@ main.solo { display: block; max-inline-size: 52rem; margin: 0 auto; padding: 1.5
 .langmenu button { min-block-size: 44px; min-inline-size: 44px; padding-inline: 12px; text-align: start; }
 .langmenu button[aria-current="true"] { font-weight: 700; outline: 2px solid var(--indigo, #3730A3); outline-offset: -2px; }
 .langmenu button:focus-visible, [data-lang-menu]:focus-visible { outline: 3px solid var(--indigo, #3730A3); outline-offset: 2px; }
+
+/* a hidden side link stays hidden (.side a sets display) */
+.side a[hidden] { display: none; }

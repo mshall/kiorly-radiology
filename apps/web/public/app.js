@@ -179,6 +179,9 @@ Object.assign(T.ar, {
   rvEdit: "تحديث الرد",
   rvRephrase: "تطلب Kiorly إعادة صياغة هذا الرد.",
 });
+// "My Website" menu entry (provider website workspace)
+Object.assign(T.en, { myWebsite: "My Website" });
+Object.assign(T.ar, { myWebsite: "موقعي الإلكتروني" });
 Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
