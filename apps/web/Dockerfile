@@ -5,6 +5,11 @@
 FROM nginxinc/nginx-unprivileged:1.27.5-alpine
 COPY ops/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/public /usr/share/nginx/html/app
+# "My Website" menu entry (provider website workspace): the address is a deployment value written into the page; empty keeps the entry hidden.
+ARG MY_WEBSITE_URL=""
+USER 0
+RUN sed -i "s#name=\"kiorly-my-website\" content=\"\"#name=\"kiorly-my-website\" content=\"${MY_WEBSITE_URL}\"#" /usr/share/nginx/html/app/index.html
+USER 101
 ENV API_UPSTREAM=radiology-api:4600
 ENV WEB_CSP="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 # Only the two variables above are substituted; nginx's own $uri, $host and similar are left alone.
