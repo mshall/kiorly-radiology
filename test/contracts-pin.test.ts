@@ -22,3 +22,8 @@ test("the pin lags the contracts index by at most one minor", (t) => {
   const [im, in_] = index.split(".").map(Number) as [number, number]; const [pm, pn] = pinOf("api")!.split(".").map(Number) as [number, number];
   assert.equal(pm, im, `major ${pm} != index ${im}`); assert.ok(in_ - pn <= 1, `pin ${pinOf("api")} lags the index ${index} by more than one minor`);
 });
+
+test("the vertical framework is the workspace package: no stale vendored or root-level copy of its tarball", () => {
+  const stale = [...readdirSync(join(ROOT, "vendor")).map((f) => `vendor/${f}`), ...readdirSync(ROOT)].filter((f) => /kiorly-vertical-framework-.*\.tgz$/.test(f));
+  assert.deepEqual(stale, [], "packages/vertical-framework is consumed through the workspace; use scripts/pack-kvf.ts to produce a tarball for another repository");
+});
