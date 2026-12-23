@@ -1,0 +1,95 @@
+# Self-test of the ci-required gate (D-E PR 7). Runs only when ci.yml or this file changes.
+# Negative fixtures prove the aggregate FAILS when a heavy job is skipped without authorisation, fails, or is cancelled,
+# and a wiring check proves ci.yml cannot silently drop a job from the gate. No secrets, standard runner.
+name: ci-aggregate-selftest
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/ci.yml"
+      - ".github/workflows/ci-aggregate-selftest.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-aggregate-selftest-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: wiring (ci-required needs every other job; skip only by classifier; pinned by SHA)
+        run: |
+          python3 - <<'PY'
+          import re, sys, yaml
+          wf = yaml.safe_load(open(".github/workflows/ci.yml"))
+          jobs = wf["jobs"]
+          agg = jobs["ci-required"]
+          errs = []
+          if agg.get("name") != "ci-required": errs.append("ci-required job must keep the check name ci-required")
+          if str(agg.get("if")).strip() != "always()": errs.append("ci-required must run with if: always()")
+          if agg.get("continue-on-error"): errs.append("ci-required must not continue-on-error")
+          missing = sorted(set(jobs) - {"ci-required"} - set(agg.get("needs", [])))
+          if missing: errs.append(f"jobs missing from ci-required needs: {missing}")
+          if "changes" not in jobs: errs.append("changes job missing")
+          for name, j in jobs.items():
+              if name in ("changes", "ci-required"): continue
+              cond = str(j.get("if", ""))
+              if j.get("continue-on-error"): errs.append(f"{name}: continue-on-error would fake a green")
+              if "changes" in j.get("needs", []) and "!= 'false'" not in cond:
+                  errs.append(f"{name}: skip condition must run everything unless classifier says code == 'false'")
+          text = open(".github/workflows/ci.yml").read()
+          for m in re.finditer(r"mshall/kiorly-workspace/\S+@(\S+)", text):
+              if not re.fullmatch(r"[0-9a-f]{40}", m.group(1)): errs.append(f"shared action not pinned by SHA: {m.group(0)}")
+          doc = re.search(r"docs-only:\s*(.*)", text).group(1)
+          if "== 'false'" not in doc: errs.append("aggregate docs-only must require code == 'false' (unknown classification fails)")
+          if errs: print("\n".join(errs)); sys.exit(1)
+          print("wiring ok:", sorted(jobs))
+          PY
+      - name: fixture, all jobs succeeded (must pass)
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"success"},"test":{"result":"success"}}'
+      - name: fixture, docs-only PR skipped the heavy job (must pass)
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"success"},"test":{"result":"skipped"}}'
+          docs-only: "true"
+      - name: NEGATIVE fixture, heavy job skipped without authorisation (must fail)
+        id: neg_skip
+        continue-on-error: true
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"success"},"test":{"result":"skipped"}}'
+          docs-only: "false"
+      - name: NEGATIVE fixture, heavy job failed even on a docs-only PR (must fail)
+        id: neg_fail
+        continue-on-error: true
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"success"},"test":{"result":"failure"}}'
+          docs-only: "true"
+      - name: NEGATIVE fixture, heavy job cancelled (must fail)
+        id: neg_cancel
+        continue-on-error: true
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"success"},"test":{"result":"cancelled"}}'
+      - name: NEGATIVE fixture, change detection itself failed (must fail)
+        id: neg_changes
+        continue-on-error: true
+        uses: mshall/kiorly-workspace/.github/actions/aggregate@7f70538c30ab1bb2dcddad033bd441893f51e7b3
+        with:
+          needs: '{"changes":{"result":"failure"},"test":{"result":"skipped"}}'
+          docs-only: "true"
+      - name: every negative fixture really failed (no fake green)
+        run: |
+          for o in "${{ steps.neg_skip.outcome }}" "${{ steps.neg_fail.outcome }}" "${{ steps.neg_cancel.outcome }}" "${{ steps.neg_changes.outcome }}"; do
+            test "$o" = failure || { echo "a negative fixture did not fail: $o"; exit 1; }
+          done
+          echo "all four negative fixtures failed as required"
