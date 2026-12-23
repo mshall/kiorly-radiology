@@ -12,6 +12,7 @@ concurrency:
 jobs:
   compat:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
