@@ -1,0 +1,68 @@
+# Release of @kiorly/vertical-framework (D-F, W48). Manual only, main only. Builds from the dispatched commit, requires a byte-identical second pack, creates the
+# immutable tag `kvf-v<version>` AT THAT COMMIT (refuses if the tag or release exists: tags are never moved, published artifacts never overwritten; a wrong version is
+# corrected by a NEW version), writes sha256 and a CycloneDX SBOM (npm sbom, no extra dependency), attests build provenance (GitHub Free, public repo) and attaches the files.
+# Consumers pin the sha256 in their lock file; nothing here changes a consumer.
+name: kvf-release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release; must equal packages/vertical-framework/package.json (for example 2.0.1)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: version, tag and release must be new
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must be MAJOR.MINOR.PATCH"; exit 1; }
+          pkg=$(node -p "require('./packages/vertical-framework/package.json').version")
+          [ "$pkg" = "$VERSION" ] || { echo "package.json is $pkg, not $VERSION"; exit 1; }
+          tag="kvf-v$VERSION"
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then echo "tag $tag exists: publish a new version"; exit 1; fi
+          if gh release view "$tag" >/dev/null 2>&1; then echo "release $tag exists: never overwritten"; exit 1; fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+      - run: npm run typecheck -w @kiorly/vertical-framework && npm run test -w @kiorly/vertical-framework
+      - name: byte-identical double pack
+        run: node scripts/kvf-repro-check.ts
+      - name: pack, checksum, SBOM
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/out"
+          node scripts/pack-kvf.ts "$RUNNER_TEMP/out"
+          cd "$RUNNER_TEMP/out"
+          sha256sum "kiorly-vertical-framework-$VERSION.tgz" > "kiorly-vertical-framework-$VERSION.tgz.sha256"
+          cd "$GITHUB_WORKSPACE"
+          npm sbom --workspace @kiorly/vertical-framework --sbom-format cyclonedx --sbom-type library > "$RUNNER_TEMP/out/kiorly-vertical-framework-$VERSION.cdx.json"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/out/kiorly-vertical-framework-${{ inputs.version }}.tgz
+            ${{ runner.temp }}/out/kiorly-vertical-framework-${{ inputs.version }}.cdx.json
+      - name: tag at this commit and publish the release
+        run: |
+          set -euo pipefail
+          awk -v v="$VERSION" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' packages/vertical-framework/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          printf '\nSource commit: %s\nsha256: %s\nVerify: gh attestation verify kiorly-vertical-framework-%s.tgz --repo %s\n' "$GITHUB_SHA" "$(cut -d' ' -f1 "$RUNNER_TEMP/out/kiorly-vertical-framework-$VERSION.tgz.sha256")" "$VERSION" "$GITHUB_REPOSITORY" >> "$RUNNER_TEMP/notes.md"
+          gh release create "$TAG" --target "$GITHUB_SHA" --title "@kiorly/vertical-framework $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "$RUNNER_TEMP"/out/*
