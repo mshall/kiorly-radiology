@@ -12,6 +12,7 @@ concurrency:
 jobs:
   compat:
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # P95 run is about 7 min; an unbounded job can hold one of the 20 account job slots for up to 6 h
     steps:
       - uses: actions/checkout@v4
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
