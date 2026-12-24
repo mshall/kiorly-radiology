@@ -9,7 +9,7 @@
 //   * anything else (unknown, gated, malformed) -> allowed only when the evaluator says ELIGIBLE_FOR_FOUNDER_REVIEW AND the
 //     manifest carries a matching, unexpired founder approval for this exact target, repo and sha. Otherwise refused.
 // There is no override flag or environment variable. LAUNCH_GUARD_* variables are ignored and reported.
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { evaluate, VERDICT_ELIGIBLE } from './launch-eval.mjs';
@@ -80,4 +80,10 @@ export async function main(argv = process.argv.slice(2), env = process.env) {
   if (!res.allowed) console.log('  This deployment path is closed until all gates G01-G20 are a current PASS and the founder approves this exact candidate.');
   return res.allowed ? 0 : 1;
 }
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().then((c) => process.exit(c));
+// Entry-point check on REAL paths: when the bundle sits under a symlinked directory (macOS /var -> /private/var, a symlinked workspace) the plain path compare
+// was false, main() never ran and the process exited 0 with no output, i.e. the guard silently allowed. Unresolvable paths count as "is the entry" (fail closed).
+const isEntry = (() => {
+  if (!process.argv[1]) return false;
+  try { return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url)); } catch { return true; }
+})();
+if (isEntry) main().then((c) => process.exit(c));

@@ -11,6 +11,7 @@
     "kx-test:lab": { "repos": ["kiorly-lab"] },
     "kx-test:dental": { "repos": ["kiorly-dental"] },
     "kx-test:radiology": { "repos": ["kiorly-radiology"] },
+    "kx-test:provider-services": { "repos": ["kiorly-provider-services"], "note": "provider service image and renderer to the existing kx-test ECR repository (same TEST host)" },
     "kx-test:release-host": { "repos": ["kiorly-workspace"], "note": "reusable kx-test release (SSM to the TEST host)" },
     "clinic-demo-test": { "repos": ["kiorly-clinic"], "note": "separate synthetic Demo TEST stack; never the pilot stack" }
   },
