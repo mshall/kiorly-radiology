@@ -14,7 +14,7 @@ import { renderNotFound, renderPortal } from "./passport-portal/portal-render.ts
 import { publicQrUrl } from "./passport-portal/portal-profile.core.ts";
 import { pickLocale } from "./passport-portal/portal-strings.ts";
 import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
-import { activeFlagCache } from "./flag-snapshot-cache.ts";
+import { flagCacheMeta } from "./flag-snapshot-cache.ts";
 
 const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIORLY_UNAVAILABLE: 503, KIORLY_UNAUTHENTICATED: 502,
   WORKSPACE_STALE: 409, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, ROOM_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
@@ -60,7 +60,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
     const g = await app.opsGauges().catch(() => null); const lines = ["# TYPE rm_http_requests_total counter"];
     for (const [k, v] of [...counters].sort()) lines.push(`rm_http_requests_total{class="${k}"} ${v}`);
     if (g) for (const [k, v] of Object.entries(g)) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
-    const fm = activeFlagCache()?.meta(); // flag cache gauges: versions, ages and counts only
+    const fm = flagCacheMeta(); // flag cache gauges: versions, ages and counts only
     if (fm) for (const [k, v] of Object.entries({ flag_cache_age_seconds: fm.ageSeconds ?? -1, flag_cache_state_code: ["FRESH", "STALE", "EXPIRED", "COLD"].indexOf(fm.state), flag_cache_refresh_failed_total: fm.refreshFailed, flag_cache_consecutive_failures: fm.consecutiveFailures, flag_cache_stale_reads_total: fm.servedStaleReads })) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
     for (const [w, b] of Object.entries(requestStats.availabilityReport(stats, AVAILABILITY).alert.burn)) lines.push(`rm_slo_burn_rate{slo="${AVAILABILITY.name}",window="${w}"} ${Number.isFinite(b) ? b : 1e9}`);
     lines.push("rm_up 1"); return lines.join("\n") + "\n";
@@ -340,7 +340,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   }
   add("GET", "/v1/schedule", ({ p, query }) => app.daySchedule(p, query.get("date") ?? ""));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
-  add("GET", "/v1/ops/flag-cache", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only"); return activeFlagCache()?.meta() ?? { state: "UNMANAGED" }; });
+  add("GET", "/v1/ops/flag-cache", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only"); return flagCacheMeta() ?? { state: "UNMANAGED" }; });
   add("GET", "/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return sloReport(); });
   add("POST", "/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body));
   add("GET", "/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
