@@ -1,6 +1,6 @@
 {
-  "policyVersion": 1,
-  "description": "Deploy-boundary launch block. Fail closed: a target that is not in testTargets is treated as gated, including every unknown target.",
+  "policyVersion": 2,
+  "description": "Deploy-boundary launch block. Fail closed: a target that is in neither testTargets nor liveTargets is treated as gated, including every unknown target. liveTargets is the routine-LIVE class (founder directive 25 Dec 2026): it never reads or requires G20 or the founder launch approval.",
   "manifestUrl": "https://raw.githubusercontent.com/mshall/kiorly-clinic/main/launch-gates/launch-manifest.json",
   "testResourceAllow": "(^|[/:._-])(kx-test|kiorly-clinics-management-demo)($|[/:._-])",
   "resourceDeny": "(^|[/:._-])(prod|production|live|pilot|public)($|[/:._-])",
@@ -12,6 +12,7 @@
     "kx-test:dental": { "repos": ["kiorly-dental"] },
     "kx-test:radiology": { "repos": ["kiorly-radiology"] },
     "kx-test:provider-services": { "repos": ["kiorly-provider-services"], "note": "provider service image and renderer to the existing kx-test ECR repository (same TEST host)" },
+    "kx-test:provider-sites": { "repos": ["kiorly-provider-sites"], "note": "snapshot data-plane image to the existing kx-test ECR repository; release only through the shared kx-test release workflow; PROVIDER_SITES_ENABLED and the route stay off" },
     "kx-test:release-host": { "repos": ["kiorly-workspace"], "note": "reusable kx-test release (SSM to the TEST host)" },
     "clinic-demo-test": { "repos": ["kiorly-clinic"], "note": "separate synthetic Demo TEST stack; never the pilot stack" }
   },
@@ -22,5 +23,52 @@
     "package-publish": "immutable package publish (kiorly-contracts)",
     "public-sites-release": "public website release (Huawei OBS release.sh)",
     "mobile-store-release": "EAS production build/submit/OTA channel"
+  },
+  "liveRules": {
+    "description": "Routine-LIVE class (reversible, gated, additive). A LIVE target is allowed only with exact-SHA required CI green, the same SHA verified on TEST (staging counts as TEST), an additive-migration check, a fresh restore point with a passed restore check, a documented rollback that needs no data rewrite, and a coordinator window reference. It never reads the launch manifest, G01-G20 or founderApproval, and it cannot be used for any blocked class.",
+    "targetPrefix": "live:",
+    "liveResourceDeny": "(^|[/:._-])(kx-test|demo|staging|sandbox)($|[/:._-])",
+    "testEnvironments": [
+      "kx-test",
+      "staging"
+    ],
+    "maxRestorePointAgeMinutes": 60,
+    "maxTestEvidenceAgeHours": 72,
+    "requiredCheckDefault": [
+      "ci-required"
+    ],
+    "blockedClasses": {
+      "g20": "launch approval G20 and gates G01-G20 are founder-only and never part of the routine-LIVE class",
+      "launch-approval": "commercial launch approval is founder-only",
+      "founder-approval": "the routine-LIVE class neither reads nor needs founder approval; an action that needs it is not routine",
+      "public-activation": "public activation (public site/route/domain/media exposure) is an activation gate, not a routine deploy",
+      "mfa-gated-flag": "MFA-gated flags are human-only",
+      "launch-locked-flag": "LAUNCH_LOCKED flags are human-only",
+      "flag-activation": "a routine LIVE deploy never changes a flag value; incomplete capabilities ship default OFF",
+      "public-registry-publish": "an immutable public registry publish cannot be unpublished and stays gated",
+      "destructive-operation": "destructive or irreversible infrastructure or data operations are founder-only",
+      "data-backfill": "data backfills, rewrites and deletes are founder-gated",
+      "ah-c2-cutover": "the AH-C2 three-database cutover is TEST-only until its LIVE criteria and founder approval",
+      "privileged-access-change": "privileged infrastructure access changes are founder-only",
+      "new-spend": "new unapproved spend is founder-only"
+    }
+  },
+  "liveTargets": {},
+  "liveTargetTemplate": {
+    "_note": "Documentation only (ignored by the guard). A product registers a LIVE target by adding a key \"live:<product>\" to liveTargets with exactly these fields; a registration test refuses any target that lacks a rollback document, an automatic-rollback decision, a restore-point kind or an explicit LIVE resource allow regex.",
+    "repos": [
+      "kiorly-<product>"
+    ],
+    "resourceAllow": "<regex that names the LIVE resources explicitly; must not match kx-test, demo, staging or sandbox>",
+    "testWorkflowPath": ".github/workflows/<the TEST deploy workflow whose run proves the same SHA on TEST>",
+    "requiredChecks": [
+      "ci-required"
+    ],
+    "migrationsDir": "<path of the additive migrations, or null if the product has no database>",
+    "rollbackDoc": "<path in the repo documenting a rollback that needs no data rewrite>",
+    "restorePointKind": "snapshot",
+    "progressiveRollout": false,
+    "automaticRollback": true,
+    "note": "<one line>"
   }
 }
