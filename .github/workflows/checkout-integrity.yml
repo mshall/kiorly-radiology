@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 20   # P95 run is about 7 min; an unbounded job can hold one of the 20 account job slots for up to 6 h
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env: { POSTGRES_PASSWORD: postgres }
         ports: ["5432:5432"]
         options: >-
