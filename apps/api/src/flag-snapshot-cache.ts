@@ -15,6 +15,9 @@ import { signControlPlaneRequest, verifySnapshot } from "@kiorly/contracts";
  *  - COLD: managed (control plane configured) but no snapshot and no cache on disk => launch-locked flags are OFF;
  *  - EXPIRED: the cache is older than KIORLY_FLAGS_MAX_STALE_MS (default 24 h, 0 = unbounded) => launch-locked flags are OFF, ordinary flags keep their last values;
  *  - a cache file whose signature does not verify is ignored (COLD).
+ * Monotonic and sticky (V20.2 s11, same rules as the provider-services consumer): a validly signed snapshot whose version is LOWER than the applied one is refused
+ * (rejectedRollback, last good copy kept; an equal version is idempotent; a lower one is accepted only through the operator override KIORLY_FLAGS_ACCEPT_VERSION_RESET=<product>),
+ * and an OFF is never lifted on this process's clock when its `expiresAt` passes: it stays OFF until a newer verified snapshot lifts it (the origin sweeps expired OFFs and bumps the version).
  * Standalone (no control plane configured) keeps today's behaviour exactly: the cache is not installed and nothing changes.
  *
  * Scope note: the snapshot's per-organisation OFF values are keyed by Kiorly organisation ids and are not applied here (a practice is switched off by its own
@@ -26,6 +29,8 @@ export type CacheState = "UNMANAGED" | "COLD" | "FRESH" | "STALE" | "EXPIRED";
 export interface FlagCacheConfig {
   url: string; productKey: string; secret: string; product: string;
   pollMs: number; staleMs: number; maxStaleMs: number | null; cachePath: string; market?: string;
+  /** Operator override (KIORLY_FLAGS_ACCEPT_VERSION_RESET=<product>): accept a lower version once, for a deliberate reset of the origin's version counter. */
+  acceptVersionReset?: boolean;
 }
 type Env = Record<string, string | undefined>;
 
@@ -55,6 +60,7 @@ export function flagCacheConfig(env: Env, product: string): FlagCacheConfig | nu
     url, productKey, secret, product, pollMs: num(env.KIORLY_FLAGS_POLL_MS, DEFAULT_POLL_MS, 1000), staleMs: num(env.KIORLY_FLAGS_STALE_ALERT_MS, DEFAULT_STALE_MS), maxStaleMs,
     cachePath: (env.KIORLY_FLAGS_CACHE_PATH ?? "").trim() || join(tmpdir(), `kiorly-flags-cache-${product}.json`),
     ...(env.KIORLY_FLAGS_MARKET?.trim() ? { market: env.KIORLY_FLAGS_MARKET.trim().toUpperCase() } : {}),
+    ...((env.KIORLY_FLAGS_ACCEPT_VERSION_RESET ?? "").trim() === product ? { acceptVersionReset: true } : {}),
   };
 }
 
@@ -71,7 +77,7 @@ function shapeError(b: unknown, product: string): string | null {
 
 export class FlagSnapshotCache {
   private snap: Snap | null = null; private byKey = new Map<string, SnapFlag>(); private etag: string | null = null; private fetchedAtMs: number | null = null;
-  private lastError: string | null = null; private refreshOk = 0; private refreshFailed = 0; private consecutive = 0; private nextProbeAt = 0; private servedStale = 0; private lastState: CacheState | null = null;
+  private lastError: string | null = null; private refreshOk = 0; private refreshFailed = 0; private consecutive = 0; private nextProbeAt = 0; private servedStale = 0; private rejectedRollback = 0; private lastState: CacheState | null = null;
   private timer: ReturnType<typeof setInterval> | null = null; private inflight: Promise<boolean> | null = null;
   readonly cfg: FlagCacheConfig; private readonly deps: { fetch?: typeof fetch; now?: () => number; log?: (line: string) => void };
   constructor(cfg: FlagCacheConfig, deps: { fetch?: typeof fetch; now?: () => number; log?: (line: string) => void } = {}) { this.cfg = cfg; this.deps = deps; }
@@ -104,17 +110,15 @@ export class FlagSnapshotCache {
     if (st === "STALE" || st === "EXPIRED") this.servedStale++;
     if (launchLocked && (st === "COLD" || st === "EXPIRED")) return true;
     const f = this.byKey.get(key); if (!f) return false;
-    const exp = f.expiresAt ? Date.parse(f.expiresAt) : NaN;
-    if (!(Number.isFinite(exp) && exp <= now)) {
-      if (f.values.global === "OFF") return true;
-      if (this.cfg.market && Object.entries(f.values.markets ?? {}).some(([m, v]) => m.toUpperCase() === this.cfg.market && v === "OFF")) return true;
-    }
+    // an OFF is never lifted on this clock (V20.2 s11): `expiresAt` is the origin's to enforce, and a lifted OFF arrives as a newer verified snapshot
+    if (f.values.global === "OFF") return true;
+    if (this.cfg.market && Object.entries(f.values.markets ?? {}).some(([m, v]) => m.toUpperCase() === this.cfg.market && v === "OFF")) return true;
     return (launchLocked || f.launchLocked) && f.gateSatisfied !== true;
   }
 
   meta(now = this.now()) {
     return { state: this.state(now), version: this.snap?.version ?? null, ageSeconds: this.fetchedAtMs == null ? null : Math.floor((now - this.fetchedAtMs) / 1000), maxStaleSeconds: this.cfg.maxStaleMs == null ? null : Math.floor(this.cfg.maxStaleMs / 1000),
-      refreshOk: this.refreshOk, refreshFailed: this.refreshFailed, consecutiveFailures: this.consecutive, breakerOpen: this.consecutive >= BREAKER_THRESHOLD, servedStaleReads: this.servedStale, lastError: this.lastError };
+      refreshOk: this.refreshOk, refreshFailed: this.refreshFailed, consecutiveFailures: this.consecutive, breakerOpen: this.consecutive >= BREAKER_THRESHOLD, servedStaleReads: this.servedStale, rejectedRollback: this.rejectedRollback, lastError: this.lastError };
   }
 
   refresh(): Promise<boolean> { return (this.inflight ??= this.doRefresh().finally(() => { this.inflight = null; })); }
@@ -128,6 +132,11 @@ export class FlagSnapshotCache {
       const body = (await res.json()) as unknown;
       const bad = shapeError(body, this.cfg.product); if (bad) throw new Error(`invalid snapshot: ${bad}`);
       if (!verifySnapshot(this.cfg.secret, body as Record<string, unknown>)) throw new Error("snapshot signature mismatch");
+      const incoming = (body as Snap).version;
+      if (this.snap && incoming < this.snap.version) {
+        if (!this.cfg.acceptVersionReset) { this.rejectedRollback++; throw new Error(`snapshot version ${incoming} is lower than the applied ${this.snap.version}: refused (anti-rollback)`); }
+        this.log(`version reset accepted by operator override (from ${this.snap.version} to ${incoming})`);
+      }
       this.set(body as Snap, res.headers.get("etag"), this.now()); this.persist(); return this.ok();
     } catch (e) {
       this.lastError = e instanceof Error ? e.message : String(e); this.refreshFailed++; this.consecutive++; this.nextProbeAt = this.now() + BREAKER_PROBE_MS;
