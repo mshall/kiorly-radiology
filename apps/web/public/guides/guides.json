@@ -1,0 +1,1351 @@
+{
+ "source": "@kiorly/ui-components@0.10.0",
+ "guides": [
+  {
+   "guideId": "radiology.clinician.addendum",
+   "module": "radiology",
+   "personas": [
+    "clinician"
+   ],
+   "deepLink": "/app/#rad",
+   "locales": {
+    "en": {
+     "title": "Add an addendum or correct a signed report",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Radiologist” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Check “Report”: select the signed or released report in the list."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Amend or add addendum”."
+      },
+      {
+       "id": "s4",
+       "text": "Choose “Addendum” to add information, or “Amendment” to correct the report in “Type”."
+      },
+      {
+       "id": "s5",
+       "text": "Type why the report is being changed in “Reason”."
+      },
+      {
+       "id": "s6",
+       "text": "Select “Create”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "إضافة ملحق أو تصحيح تقرير موقَّع",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «أخصائي الأشعة» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "راجع «التقرير»: اختر التقرير الموقَّع أو المُصدَر من القائمة."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «تعديل أو إضافة ملحق»."
+      },
+      {
+       "id": "s4",
+       "text": "اختر «ملحق» لإضافة معلومة أو «تعديل» لتصحيح التقرير من «النوع»."
+      },
+      {
+       "id": "s5",
+       "text": "اكتب لماذا يُغيَّر التقرير في خانة «السبب»."
+      },
+      {
+       "id": "s6",
+       "text": "اضغط على «إنشاء»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Ajouter un addendum ou rectifier un rapport signé",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Radiologue » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Vérifiez « Compte rendu » : sélectionnez le rapport signé ou délivré dans la liste."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Rectifier ou ajouter un addendum »."
+      },
+      {
+       "id": "s4",
+       "text": "Choisissez « Addendum » pour ajouter une information, ou « Rectificatif » pour corriger le rapport dans « Type »."
+      },
+      {
+       "id": "s5",
+       "text": "Saisissez pourquoi le rapport est modifié dans le champ « Motif »."
+      },
+      {
+       "id": "s6",
+       "text": "Sélectionnez « Créer »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Añadir una adenda o rectificar un informe firmado",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Radiólogo» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Revise «Informe»: seleccione el informe firmado o entregado en la lista."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Enmendar o añadir un anexo»."
+      },
+      {
+       "id": "s4",
+       "text": "Elija «Anexo» para añadir información o «Enmienda» para corregir el informe en «Tipo»."
+      },
+      {
+       "id": "s5",
+       "text": "Escriba por qué se cambia el informe en el campo «Motivo»."
+      },
+      {
+       "id": "s6",
+       "text": "Seleccione «Crear»."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.clinician.critical-result",
+   "module": "radiology",
+   "personas": [
+    "clinician"
+   ],
+   "deepLink": "/app/#rad",
+   "locales": {
+    "en": {
+     "title": "Raise a critical result so that someone must acknowledge it",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Radiologist” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Check “Report”: open the report that has the critical finding."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Critical result”."
+      },
+      {
+       "id": "s4",
+       "text": "Type what was found, in plain words in “What was found”."
+      },
+      {
+       "id": "s5",
+       "text": "Type the user ID of the responsible clinician in “Responsible clinician (user ID)”."
+      },
+      {
+       "id": "s6",
+       "text": "Type the user ID of the person to escalate to in “Escalate to (user ID)”."
+      },
+      {
+       "id": "s7",
+       "text": "Type the number of minutes allowed before escalation in “Acknowledge within (minutes)”."
+      },
+      {
+       "id": "s8",
+       "text": "Tick “Phone call”. Tick at least one phone or SMS channel (“SMS”); this fallback is required."
+      },
+      {
+       "id": "s9",
+       "text": "Select “Send”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "رفع نتيجة حرجة بحيث يجب أن يقر بها أحد",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «أخصائي الأشعة» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "راجع «التقرير»: افتح التقرير الذي فيه النتيجة الحرجة."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «نتيجة حرجة»."
+      },
+      {
+       "id": "s4",
+       "text": "اكتب ما تم العثور عليه بكلمات واضحة في خانة «ما تم العثور عليه»."
+      },
+      {
+       "id": "s5",
+       "text": "اكتب معرّف المستخدم للطبيب المسؤول في خانة «الطبيب المسؤول (معرّف المستخدم)»."
+      },
+      {
+       "id": "s6",
+       "text": "اكتب معرّف المستخدم لمن يُصعَّد إليه في خانة «التصعيد إلى (معرّف المستخدم)»."
+      },
+      {
+       "id": "s7",
+       "text": "اكتب عدد الدقائق المسموح بها قبل التصعيد في خانة «التأكيد خلال (دقائق)»."
+      },
+      {
+       "id": "s8",
+       "text": "فعّل خانة الاختيار «مكالمة هاتفية». اختر قناة هاتف أو رسائل على الأقل («رسالة نصية»)؛ هذا البديل مطلوب."
+      },
+      {
+       "id": "s9",
+       "text": "اضغط على «إرسال»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Signaler un résultat critique que quelqu'un doit acquitter",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Radiologue » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Vérifiez « Compte rendu » : ouvrez le rapport qui contient la découverte critique."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Critical result »."
+      },
+      {
+       "id": "s4",
+       "text": "Saisissez ce qui a été trouvé, en mots simples dans le champ « Ce qui a été constaté »."
+      },
+      {
+       "id": "s5",
+       "text": "Saisissez l'identifiant utilisateur du clinicien responsable dans le champ « Clinicien responsable (identifiant utilisateur) »."
+      },
+      {
+       "id": "s6",
+       "text": "Saisissez l'identifiant utilisateur de la personne à qui escalader dans le champ « Escalader à (identifiant utilisateur) »."
+      },
+      {
+       "id": "s7",
+       "text": "Saisissez le nombre de minutes avant l'escalade dans le champ « Prendre acte dans un délai de (minutes) »."
+      },
+      {
+       "id": "s8",
+       "text": "Cochez « Appel téléphonique ». Cochez au moins un canal téléphone ou SMS (« SMS ») ; ce secours est obligatoire."
+      },
+      {
+       "id": "s9",
+       "text": "Sélectionnez « Envoyer »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Notificar un resultado crítico que alguien debe reconocer",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Radiólogo» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Revise «Informe»: abra el informe que tiene el hallazgo crítico."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Critical result»."
+      },
+      {
+       "id": "s4",
+       "text": "Escriba lo que se encontró, en palabras claras en el campo «Qué se encontró»."
+      },
+      {
+       "id": "s5",
+       "text": "Escriba el ID de usuario del clínico responsable en el campo «Médico responsable (ID de usuario)»."
+      },
+      {
+       "id": "s6",
+       "text": "Escriba el ID de usuario de la persona a quien escalar en el campo «Escalar a (ID de usuario)»."
+      },
+      {
+       "id": "s7",
+       "text": "Escriba los minutos permitidos antes de escalar en el campo «Confirmar en un plazo de (minutos)»."
+      },
+      {
+       "id": "s8",
+       "text": "Marque «Llamada telefónica». Marque al menos un canal de teléfono o SMS («SMS»); este respaldo es obligatorio."
+      },
+      {
+       "id": "s9",
+       "text": "Seleccione «Enviar»."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.clinician.report-draft",
+   "module": "radiology",
+   "personas": [
+    "clinician"
+   ],
+   "deepLink": "/app/#rad",
+   "locales": {
+    "en": {
+     "title": "Write and save a report draft",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Radiologist” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Select “Start report”. Use it on an exam tagged “Ready to report”. To continue an existing draft, select the draft in the list instead."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Open images”. Review the images in the viewer, then come back to the report."
+      },
+      {
+       "id": "s4",
+       "text": "Choose a layout, or “Blank”. A layout only adds empty headings; you write the findings in “Report layout”."
+      },
+      {
+       "id": "s5",
+       "text": "Type how the examination was done in “Technique”."
+      },
+      {
+       "id": "s6",
+       "text": "Type what you see on the images in “Findings”."
+      },
+      {
+       "id": "s7",
+       "text": "Type your conclusion in “Impression”."
+      },
+      {
+       "id": "s8",
+       "text": "Select “Save draft”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "كتابة مسودة تقرير وحفظها",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «أخصائي الأشعة» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اضغط على «بدء التقرير». استخدمه على فحص بعلامة «جاهز للتقرير». ولمتابعة مسودة موجودة اخترها من القائمة بدلًا من ذلك."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «فتح الصور». راجع الصور في العارض ثم ارجع إلى التقرير."
+      },
+      {
+       "id": "s4",
+       "text": "اختر تخطيطًا أو «فارغ». التخطيط يضيف عناوين فارغة فقط؛ وأنت تكتب النتائج من «نموذج التقرير»."
+      },
+      {
+       "id": "s5",
+       "text": "اكتب كيف أُجري الفحص في خانة «التقنية»."
+      },
+      {
+       "id": "s6",
+       "text": "اكتب ما تراه في الصور في خانة «النتائج»."
+      },
+      {
+       "id": "s7",
+       "text": "اكتب خلاصتك في خانة «الانطباع»."
+      },
+      {
+       "id": "s8",
+       "text": "اضغط على «حفظ مسودة»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Rédiger et enregistrer un brouillon de rapport",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Radiologue » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Sélectionnez « Commencer le compte rendu ». Utilisez-le sur un examen portant l'étiquette « Prêt à être interprété ». Pour reprendre un brouillon existant, sélectionnez-le dans la liste."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Ouvrir les images ». Relisez les images dans la visionneuse, puis revenez au rapport."
+      },
+      {
+       "id": "s4",
+       "text": "Choisissez une mise en page, ou « Vierge ». Elle n'ajoute que des titres vides ; vous écrivez les observations dans « Modèle de compte rendu »."
+      },
+      {
+       "id": "s5",
+       "text": "Saisissez comment l'examen a été réalisé dans le champ « Technique »."
+      },
+      {
+       "id": "s6",
+       "text": "Saisissez ce que vous voyez sur les images dans le champ « Findings »."
+      },
+      {
+       "id": "s7",
+       "text": "Saisissez votre conclusion dans le champ « Conclusion »."
+      },
+      {
+       "id": "s8",
+       "text": "Sélectionnez « Enregistrer le brouillon »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Redactar y guardar un borrador de informe",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Radiólogo» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Seleccione «Iniciar el informe». Úselo en un examen con la etiqueta «Listo para informar». Para seguir un borrador existente, selecciónelo en la lista."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Abrir las imágenes». Revise las imágenes en el visor y vuelva al informe."
+      },
+      {
+       "id": "s4",
+       "text": "Elija un diseño, o «En blanco». Un diseño solo añade encabezados vacíos; usted escribe los hallazgos en «Plantilla de informe»."
+      },
+      {
+       "id": "s5",
+       "text": "Escriba cómo se realizó el examen en el campo «Técnica»."
+      },
+      {
+       "id": "s6",
+       "text": "Escriba lo que ve en las imágenes en el campo «Findings»."
+      },
+      {
+       "id": "s7",
+       "text": "Escriba su conclusión en el campo «Impresión diagnóstica»."
+      },
+      {
+       "id": "s8",
+       "text": "Seleccione «Guardar borrador»."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.clinician.share-report",
+   "module": "radiology",
+   "personas": [
+    "clinician"
+   ],
+   "deepLink": "/app/#rad",
+   "locales": {
+    "en": {
+     "title": "Share a released report with a time-limited link",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Radiologist” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Check “Report”: select the released report in the list."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Share”."
+      },
+      {
+       "id": "s4",
+       "text": "Choose “The patient”, “The referring clinician” or “Another party” in “Who”."
+      },
+      {
+       "id": "s5",
+       "text": "Choose “The patient asked”, “Referring clinician of record” or “Legal requirement” in “Consent basis”."
+      },
+      {
+       "id": "s6",
+       "text": "Type the name of the person who agreed to the sharing in “Who gave consent”."
+      },
+      {
+       "id": "s7",
+       "text": "Type how long the link works, from 1 to 168 hours in “Link valid for (hours, 1 to 168)”."
+      },
+      {
+       "id": "s8",
+       "text": "Select “Create link”. Copy the link now: “Copy this link now. It is shown only once.”"
+      }
+     ]
+    },
+    "ar": {
+     "title": "مشاركة تقرير مُصدَر برابط محدد المدة",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «أخصائي الأشعة» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "راجع «التقرير»: اختر التقرير المُصدَر من القائمة."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «مشاركة»."
+      },
+      {
+       "id": "s4",
+       "text": "اختر «المريض» أو «الطبيب المحوِّل» أو «جهة أخرى» من «لمن»."
+      },
+      {
+       "id": "s5",
+       "text": "اختر «بطلب من المريض» أو «الطبيب المحوِّل المسجّل» أو «مطلب قانوني» من «أساس الموافقة»."
+      },
+      {
+       "id": "s6",
+       "text": "اكتب اسم الشخص الذي وافق على المشاركة في خانة «من أعطى الموافقة»."
+      },
+      {
+       "id": "s7",
+       "text": "اكتب مدة عمل الرابط من 1 إلى 168 ساعة في خانة «صلاحية الرابط (بالساعات، من 1 إلى 168)»."
+      },
+      {
+       "id": "s8",
+       "text": "اضغط على «إنشاء رابط». انسخ الرابط الآن: «انسخ هذا الرابط الآن. يظهر مرة واحدة فقط.»"
+      }
+     ]
+    },
+    "fr": {
+     "title": "Partager un rapport délivré par un lien limité dans le temps",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Radiologue » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Vérifiez « Compte rendu » : sélectionnez le rapport délivré dans la liste."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Partager »."
+      },
+      {
+       "id": "s4",
+       "text": "Choisissez « Le patient », « Le clinicien adresseur » ou « Un tiers » dans « Qui »."
+      },
+      {
+       "id": "s5",
+       "text": "Choisissez « À la demande du patient », « Clinicien adresseur au dossier » ou « Legal requirement » dans « Base du consentement »."
+      },
+      {
+       "id": "s6",
+       "text": "Saisissez le nom de la personne qui a accepté le partage dans le champ « Who gave consent »."
+      },
+      {
+       "id": "s7",
+       "text": "Saisissez la durée de validité du lien, de 1 à 168 heures dans le champ « Lien valable (heures, de 1 à 168) »."
+      },
+      {
+       "id": "s8",
+       "text": "Sélectionnez « Créer le lien ». Copiez le lien maintenant : « Copiez ce lien maintenant. Il n'est affiché qu'une seule fois. »"
+      }
+     ]
+    },
+    "es": {
+     "title": "Compartir un informe entregado con un enlace de duración limitada",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Radiólogo» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Revise «Informe»: seleccione el informe entregado en la lista."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Compartir»."
+      },
+      {
+       "id": "s4",
+       "text": "Elija «El paciente», «El médico remitente» o «Otra parte» en «Quién»."
+      },
+      {
+       "id": "s5",
+       "text": "Elija «A petición del paciente», «Médico remitente registrado» o «Legal requirement» en «Base del consentimiento»."
+      },
+      {
+       "id": "s6",
+       "text": "Escriba el nombre de la persona que aceptó compartir en el campo «Who gave consent»."
+      },
+      {
+       "id": "s7",
+       "text": "Escriba cuánto tiempo funciona el enlace, de 1 a 168 horas en el campo «Enlace válido (horas, de 1 a 168)»."
+      },
+      {
+       "id": "s8",
+       "text": "Seleccione «Crear el enlace». Copie el enlace ahora: «Copie este enlace ahora. Solo se muestra una vez.»"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.clinician.sign-release",
+   "module": "radiology",
+   "personas": [
+    "clinician"
+   ],
+   "deepLink": "/app/#rad",
+   "locales": {
+    "en": {
+     "title": "Sign a report and release it",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Radiologist” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Check “Report”: select the draft in the list; the progress strip shows “Draft”, “Signed” and “Released”."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Sign (radiologists only)”. Confirm the question “Sign this report?” “Signing seals this version under your name. After signing, changes need an addendum or an amendment.”"
+      },
+      {
+       "id": "s4",
+       "text": "Select “Release”. Confirm the question “Release this report?”"
+      }
+     ]
+    },
+    "ar": {
+     "title": "توقيع تقرير وإصداره",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «أخصائي الأشعة» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "راجع «التقرير»: اختر المسودة من القائمة؛ ويعرض شريط التقدم «مسودة» و«موقَّع» و«صادر»."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «توقيع (لأخصائيي الأشعة فقط)». أكّد السؤال «توقيع هذا التقرير؟» «التوقيع يختم هذا الإصدار باسمك. بعد التوقيع يلزم ملحق أو تعديل لأي تغيير.»"
+      },
+      {
+       "id": "s4",
+       "text": "اضغط على «إصدار». أكّد السؤال «إصدار هذا التقرير؟»"
+      }
+     ]
+    },
+    "fr": {
+     "title": "Signer un rapport et le délivrer",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Radiologue » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Vérifiez « Compte rendu » : sélectionnez le brouillon dans la liste ; la barre de progression affiche « Brouillon », « Signé » et « Délivré »."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Signer (radiologues uniquement) ». Confirmez la question « Signer ce compte rendu ? » « La signature scelle cette version sous votre nom. Après la signature, toute modification passe par un addendum ou un rectificatif. »"
+      },
+      {
+       "id": "s4",
+       "text": "Sélectionnez « Délivrer ». Confirmez la question « Délivrer ce compte rendu ? »"
+      }
+     ]
+    },
+    "es": {
+     "title": "Firmar un informe y entregarlo",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Radiólogo» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Revise «Informe»: seleccione el borrador en la lista; la barra de progreso muestra «Borrador», «Firmado» y «Entregado»."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Firmar (solo radiólogos)». Confirme la pregunta «¿Firmar este informe?» «Firmar sella esta versión a su nombre. Tras firmar, los cambios requieren un anexo o una enmienda.»"
+      },
+      {
+       "id": "s4",
+       "text": "Seleccione «Entregar». Confirme la pregunta «¿Entregar este informe?»"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.day-schedule",
+   "module": "radiology",
+   "personas": [
+    "frontdesk"
+   ],
+   "deepLink": "/app/#schedule",
+   "locales": {
+    "en": {
+     "title": "See a day's schedule by machine",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Schedule” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Type the day you want to see in “Date”."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Show day”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "عرض جدول يوم حسب الجهاز",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الجدول» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اكتب اليوم الذي تريد رؤيته في خانة «التاريخ»."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «عرض اليوم»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Voir le planning d'une journée par machine",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Planning » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Saisissez le jour que vous voulez voir dans le champ « Date »."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Afficher le jour »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Ver la agenda de un día por máquina",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Agenda» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Escriba el día que quiere ver en el campo «Fecha»."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Mostrar el día»."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.referral-claim",
+   "module": "radiology",
+   "personas": [
+    "frontdesk"
+   ],
+   "deepLink": "/app/#reception",
+   "locales": {
+    "en": {
+     "title": "Claim a patient's digital referral",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Reception” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Type the reference printed on the patient's digital referral in “Reference”."
+      },
+      {
+       "id": "s3",
+       "text": "Type the proof the patient gives you, for example the code they received with the referral in “Patient proof”."
+      },
+      {
+       "id": "s4",
+       "text": "Select “Claim”. This is the button under the form, not the heading above it."
+      }
+     ]
+    },
+    "ar": {
+     "title": "استلام إحالة رقمية للمريض",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الاستقبال» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اكتب الرقم المرجعي المطبوع على الإحالة الرقمية للمريض في خانة «المرجع»."
+      },
+      {
+       "id": "s3",
+       "text": "اكتب الإثبات الذي يعطيه لك المريض، مثل الرمز الذي وصله مع الإحالة في خانة «إثبات هوية المريض»."
+      },
+      {
+       "id": "s4",
+       "text": "اضغط على «استلام إحالة». هذا هو الزر أسفل النموذج وليس العنوان أعلاه."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Prendre en charge la demande numérique d'un patient",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Accueil » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Saisissez la référence imprimée sur la demande numérique du patient dans le champ « Référence »."
+      },
+      {
+       "id": "s3",
+       "text": "Saisissez la preuve donnée par le patient, par exemple le code reçu avec la demande dans le champ « Justificatif du patient »."
+      },
+      {
+       "id": "s4",
+       "text": "Sélectionnez « Prendre en charge ». C'est le bouton sous le formulaire, pas le titre au-dessus."
+      }
+     ]
+    },
+    "es": {
+     "title": "Reclamar la derivación digital de un paciente",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Recepción» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Escriba la referencia impresa en la derivación digital del paciente en el campo «Referencia»."
+      },
+      {
+       "id": "s3",
+       "text": "Escriba la prueba que le da el paciente, por ejemplo el código recibido con la derivación en el campo «Comprobante del paciente»."
+      },
+      {
+       "id": "s4",
+       "text": "Seleccione «Reclamar». Es el botón debajo del formulario, no el título de arriba."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.frontdesk.schedule-booking",
+   "module": "radiology",
+   "personas": [
+    "frontdesk"
+   ],
+   "deepLink": "/app/#reception",
+   "locales": {
+    "en": {
+     "title": "Book an examination on a machine",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Reception” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Select “New booking”."
+      },
+      {
+       "id": "s3",
+       "text": "Choose the imaging service (it fixes the modality, for example ultrasound or X-ray) in “Service”."
+      },
+      {
+       "id": "s4",
+       "text": "Type the patient key shown for the patient after you looked them up or registered them in the Patients tab in “Patient”."
+      },
+      {
+       "id": "s5",
+       "text": "Choose the machine or room that matches the service in “Machine”."
+      },
+      {
+       "id": "s6",
+       "text": "Type the date and start time in “Start”."
+      },
+      {
+       "id": "s7",
+       "text": "Select “Create”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "حجز فحص على جهاز",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الاستقبال» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اضغط على «حجز جديد»."
+      },
+      {
+       "id": "s3",
+       "text": "اختر خدمة الأشعة (وهي تحدد نوع الجهاز مثل السونار أو الأشعة العادية) من «الخدمة»."
+      },
+      {
+       "id": "s4",
+       "text": "اكتب مفتاح المريض الظاهر بعد بحثك عنه أو تسجيله في تبويب المرضى في خانة «المريض»."
+      },
+      {
+       "id": "s5",
+       "text": "اختر الجهاز أو الغرفة المناسبة للخدمة من «الجهاز»."
+      },
+      {
+       "id": "s6",
+       "text": "اكتب التاريخ ووقت البدء في خانة «البدء»."
+      },
+      {
+       "id": "s7",
+       "text": "اضغط على «إنشاء»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Réserver un examen sur une machine",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Accueil » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Sélectionnez « Nouvelle réservation »."
+      },
+      {
+       "id": "s3",
+       "text": "Choisissez le service d'imagerie (il fixe la modalité, par exemple échographie ou radiographie) dans « Service »."
+      },
+      {
+       "id": "s4",
+       "text": "Saisissez la clé patient affichée après la recherche ou l'enregistrement dans l'onglet Patients dans le champ « Patient »."
+      },
+      {
+       "id": "s5",
+       "text": "Choisissez la machine ou la salle qui correspond au service dans « Machine »."
+      },
+      {
+       "id": "s6",
+       "text": "Saisissez la date et l'heure de début dans le champ « Démarrer »."
+      },
+      {
+       "id": "s7",
+       "text": "Sélectionnez « Créer »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Reservar un examen en una máquina",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Recepción» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Seleccione «Nueva reserva»."
+      },
+      {
+       "id": "s3",
+       "text": "Elija el servicio de imagen (fija la modalidad, por ejemplo ecografía o radiografía) en «Servicio»."
+      },
+      {
+       "id": "s4",
+       "text": "Escriba la clave del paciente que se muestra tras buscarlo o registrarlo en la pestaña Pacientes en el campo «Paciente»."
+      },
+      {
+       "id": "s5",
+       "text": "Elija la máquina o sala que corresponde al servicio en «Máquina»."
+      },
+      {
+       "id": "s6",
+       "text": "Escriba la fecha y la hora de inicio en el campo «Iniciar»."
+      },
+      {
+       "id": "s7",
+       "text": "Seleccione «Crear»."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.manager.billing",
+   "module": "radiology",
+   "personas": [
+    "manager"
+   ],
+   "deepLink": "/app/#billing",
+   "locales": {
+    "en": {
+     "title": "Invoice or void a captured charge",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Billing” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Select “Refresh”. Use the status filter at the top right of the page to see captured, invoiced or voided charges."
+      }
+     ]
+    },
+    "ar": {
+     "title": "فوترة أو إلغاء رسم مسجَّل",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الفواتير» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اضغط على «تحديث». استخدم مرشح الحالة أعلى يمين الصفحة لرؤية الرسوم المسجلة أو المفوترة أو الملغاة."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Facturer ou annuler une charge saisie",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Billing » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Sélectionnez « Actualiser ». Utilisez le filtre de statut en haut à droite de la page pour voir les charges saisies, facturées ou annulées."
+      }
+     ]
+    },
+    "es": {
+     "title": "Facturar o anular un cargo registrado",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Billing» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Seleccione «Actualizar». Use el filtro de estado en la parte superior derecha de la página para ver cargos registrados, facturados o anulados."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.technician.viewer-study",
+   "module": "radiology",
+   "personas": [
+    "technician"
+   ],
+   "deepLink": "/app/#tech",
+   "locales": {
+    "en": {
+     "title": "Open the images and link the right study",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Technician” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Select “Open images”. The image viewer opens in a new browser tab. It is for review and comparison only."
+      }
+     ]
+    },
+    "ar": {
+     "title": "فتح الصور وربط الدراسة الصحيحة",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الفني» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اضغط على «فتح الصور». يفتح عارض الصور في تبويب جديد بالمتصفح. وهو للمراجعة والمقارنة فقط."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Ouvrir les images et lier la bonne étude",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Technicien » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Sélectionnez « Ouvrir les images ». La visionneuse s'ouvre dans un nouvel onglet du navigateur. Elle sert uniquement à la relecture et à la comparaison."
+      }
+     ]
+    },
+    "es": {
+     "title": "Abrir las imágenes y vincular el estudio correcto",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Técnico» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Seleccione «Abrir las imágenes». El visor se abre en una pestaña nueva del navegador. Es solo para revisión y comparación."
+      }
+     ]
+    }
+   }
+  },
+  {
+   "guideId": "radiology.technician.worklist-exam",
+   "module": "radiology",
+   "personas": [
+    "technician"
+   ],
+   "deepLink": "/app/#tech",
+   "locales": {
+    "en": {
+     "title": "Run an examination from the technician worklist",
+     "status": "SOURCE",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Open the “Technician” tab in the side rail. If the rail shows only icons, hold the pointer over an icon to see its name, or expand the rail with the first button at its top."
+      },
+      {
+       "id": "s2",
+       "text": "Select “Place on booked machine”."
+      },
+      {
+       "id": "s3",
+       "text": "Select “Start examination”."
+      },
+      {
+       "id": "s4",
+       "text": "Select “Acquisition complete”."
+      },
+      {
+       "id": "s5",
+       "text": "Select “Quality check passed”."
+      }
+     ]
+    },
+    "ar": {
+     "title": "إجراء فحص من قائمة عمل الفني",
+     "status": "ARABIC_SOURCE_REVIEW_PENDING",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "افتح تبويب «الفني» من الشريط الجانبي. إذا ظهرت الأيقونات فقط فمرّر المؤشر على الأيقونة لترى اسمها، أو وسّع الشريط بالزر الأول في أعلاه."
+      },
+      {
+       "id": "s2",
+       "text": "اضغط على «الوضع على الجهاز المحجوز»."
+      },
+      {
+       "id": "s3",
+       "text": "اضغط على «بدء الفحص»."
+      },
+      {
+       "id": "s4",
+       "text": "اضغط على «اكتمل التصوير»."
+      },
+      {
+       "id": "s5",
+       "text": "اضغط على «نجح فحص الجودة»."
+      }
+     ]
+    },
+    "fr": {
+     "title": "Réaliser un examen depuis la liste de travail du technicien",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Ouvrez l'onglet « Technicien » dans la barre latérale. Si la barre n'affiche que des icônes, survolez une icône pour voir son nom, ou développez la barre avec le premier bouton en haut."
+      },
+      {
+       "id": "s2",
+       "text": "Sélectionnez « Placer sur la machine réservée »."
+      },
+      {
+       "id": "s3",
+       "text": "Sélectionnez « Démarrer l'examen »."
+      },
+      {
+       "id": "s4",
+       "text": "Sélectionnez « Acquisition terminée »."
+      },
+      {
+       "id": "s5",
+       "text": "Sélectionnez « Contrôle qualité réussi »."
+      }
+     ]
+    },
+    "es": {
+     "title": "Realizar un examen desde la lista de trabajo del técnico",
+     "status": "MACHINE_DRAFT",
+     "needsNativeReview": false,
+     "steps": [
+      {
+       "id": "s1",
+       "text": "Abra la pestaña «Técnico» en la barra lateral. Si la barra solo muestra iconos, pase el puntero sobre un icono para ver su nombre, o amplíe la barra con el primer botón de su parte superior."
+      },
+      {
+       "id": "s2",
+       "text": "Seleccione «Colocar en la máquina reservada»."
+      },
+      {
+       "id": "s3",
+       "text": "Seleccione «Iniciar el examen»."
+      },
+      {
+       "id": "s4",
+       "text": "Seleccione «Adquisición completada»."
+      },
+      {
+       "id": "s5",
+       "text": "Seleccione «Control de calidad superado»."
+      }
+     ]
+    }
+   }
+  }
+ ]
+}

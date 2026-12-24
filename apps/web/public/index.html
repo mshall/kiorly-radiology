@@ -121,6 +121,7 @@
   <button role="tab" data-tab="ops" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/><circle cx="18" cy="18" r="2"/></svg><span data-i="ops">Operations</span></button>
   <button role="tab" data-tab="admin" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span data-i="admin">Configuration</span></button>
   <button role="tab" data-tab="integrations" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0zM12 16v5"/></svg><span data-i="integrations">Integrations</span></button>
+  <button role="tab" data-tab="help" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5M9 8h7M9 12h5"/></svg><span data-i="helpTab">Guides</span></button>
 </div><a id="mywebsite" class="side-ext" href="#" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg><span data-i="myWebsite">My Website</span></a></nav>
 <main id="content" tabindex="-1">
 <h1 class="sr-only" data-i="title">Kiorly Radiology</h1>
@@ -349,6 +350,7 @@
     <form data-act="config" class="stack"><label><span>Key</span><input name="key" required></label><label><span>Value (JSON)</span><textarea name="value" rows="3" required>{}</textarea></label><label><span data-i="reason">Reason</span><input name="reason" required></label><button type="submit" data-i="saveSettings">Save</button></form>
     <form data-act="switch" class="stack"><label><span>Level</span><select name="level"><option>organization</option><option>branch</option><option>department</option><option>service</option></select></label><label><span>ID</span><input name="id" required></label><label class="check"><input type="checkbox" name="enabled"> <span data-i="enabled">Enabled</span></label><label><span data-i="reason">Reason</span><input name="reason" required></label><button type="submit" data-i="saveSettings">Save</button></form></details>
   </section>
+  <section id="help" class="panel" hidden><div id="helpbody"></div></section>
   <section id="integrations" class="panel" hidden>
     <div class="row"><h2 data-i="integrations">Integrations</h2><span class="spacer"></span><button id="ixrefresh" type="button" data-i="refresh">Refresh</button></div>
     <p id="ixmsg" role="status" aria-live="polite" class="hint"></p>

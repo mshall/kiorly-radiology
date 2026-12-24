@@ -44,8 +44,8 @@ const CAT = await import(pathToFileURL(join(WEB, "i18n/catalog-fr.js")).href) as
 const CAT_ES = await import(pathToFileURL(join(WEB, "i18n/catalog-es.js")).href) as { ES: Record<string, Record<string, string>>; HELD_ES: string[]; REVIEW_STATUS: string };
 const SRC = sourceCatalogues();
 
-test("the Arabic and English dictionaries are unchanged by this work (hash pinned from origin/main of 16 Dec 2026, re-pinned 20 Dec 2026 for the legacy-brand rename (text only); re-pinned 23 Dec 2026 for the one added key myWebsite)", () => {
-  assert.equal(sha(canonical(SRC)), "39c00f5050442c7773492baa83f22cf343eec8f0c042ace9a6cec1f70bd3003b");
+test("the Arabic and English dictionaries are unchanged by this work (hash pinned from origin/main of 16 Dec 2026, re-pinned 20 Dec 2026 for the legacy-brand rename (text only); re-pinned 23 Dec 2026 for the one added key myWebsite; re-pinned 24 Dec 2026 for the 13 Guides workspace keys help*, W-KFB)", () => {
+  assert.equal(sha(canonical(SRC)), "c507a6f784f5efd552565fbc8515317d874900508479200f5950857621e71503");
 });
 
 test("coverage matrix L01: French and Spanish cover every key of every surface, no blank, no placeholder or plural gap", () => {
