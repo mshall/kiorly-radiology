@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: wiring (ci-required needs every other job; skip only by classifier; pinned by SHA)
         run: |
           python3 - <<'PY'

@@ -28,12 +28,12 @@ jobs:
       RM_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       KX_REQUIRE_BROWSER: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
         with:
-          node-version: "24"
+          node-version: "26"
           install-command: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npm i --no-save --no-audit --no-fund playwright@1.65.1   # browser tooling only for this job (not a repo dependency)
+      - run: npm i --no-save --no-audit --no-fund playwright@1.66.1   # browser tooling only for this job (not a repo dependency)
       - uses: mshall/kiorly-workspace/.github/actions/playwright-cache@48179f42512f9631b972e648716e553bdc32052d
         with: { package: playwright }
       - name: Static checks (pages, policies) and the redirect allow-list
