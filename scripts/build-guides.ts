@@ -1,4 +1,4 @@
-// Build step for the in-app guide viewer (KFB, @kiorly/ui-components 0.10.0). The staff web is static (no bundler, no React), so this turns the markdown guides
+// Build step for the in-app guide viewer (KFB, @kiorly/ui-components 0.10.1). The staff web is static (no bundler, no React), so this turns the markdown guides
 // (Docs/guides/radiology/<locale>/<persona>/<name>.md) into three committed files under apps/web/public/guides/, all taken from the pinned package:
 //   guides.json     the guides, parsed by the package's own `guidesFromMarkdown`
 //   guide-model.js  the package's pure (React-free) guide model, sliced from dist/guides.js, so the browser runs the same filter, search and link rules

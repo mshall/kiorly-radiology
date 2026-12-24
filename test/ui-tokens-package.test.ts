@@ -11,8 +11,8 @@ test("apps/web/public/kiorly-tokens.css equals the tokens of the pinned @kiorly/
   assert.ok(readFileSync(`${root}apps/web/public/kiorly-tokens.css`).equals(packagedTokens()), "run: node scripts/sync-ui-tokens.ts");
 });
 
-test("exactly one ui-components tarball is vendored and it is the pinned one (release 0.10.0, sha256 from SHA256SUMS.txt)", () => {
+test("exactly one ui-components tarball is vendored and it is the pinned one (release 0.10.1, sha256 from SHA256SUMS.txt)", () => {
   const tgz = readdirSync(`${root}vendor`).filter((f) => f.startsWith("kiorly-ui-components-"));
   assert.deepEqual(tgz, [PINNED_TARBALL.replace("vendor/", "")]);
-  assert.equal(createHash("sha256").update(readFileSync(`${root}${PINNED_TARBALL}`)).digest("hex"), "1bbfc782b9f1a76e8e4b404a94a103cecce0c8869926e8399e32297fc5c43629");
+  assert.equal(createHash("sha256").update(readFileSync(`${root}${PINNED_TARBALL}`)).digest("hex"), "8c87ad5988b228a32cbbb1d9c29155d759fb2085c62edafebae105d59d3f3676");
 });

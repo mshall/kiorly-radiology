@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-export const PINNED_TARBALL = "vendor/kiorly-ui-components-0.10.0.tgz";
+export const PINNED_TARBALL = "vendor/kiorly-ui-components-0.10.1.tgz";
 export const PACKAGE_FILE = "package/dist/static/kiorly-tokens.css";
 const root = new URL("..", import.meta.url).pathname;
 const served = join(root, "apps/web/public/kiorly-tokens.css");
