@@ -26,7 +26,7 @@ async function scu(calling: string, called: string, contexts: { id: number; abst
   return new Promise((resolve, reject) => {
     const s = connect(port, "127.0.0.1"); let buf = Buffer.alloc(0); let assocType = 0; const replies: Map<number, Buffer>[] = []; const commands = messages.filter((m) => m.readUInt8(11) & 1).length; let done = 0;
     s.on("connect", () => s.write(associateRq({ calledAet: called, callingAet: calling, contexts })));
-    s.on("data", (c) => { buf = Buffer.concat([buf, c]);
+    s.on("data", (c) => { buf = Buffer.concat([buf, Buffer.from(c)]);
       while (buf.length >= 6 && buf.length >= 6 + buf.readUInt32BE(2)) {
         const type = buf.readUInt8(0), len = buf.readUInt32BE(2), body = buf.subarray(6, 6 + len); buf = buf.subarray(6 + len);
         if (type === 0x02) { assocType = 2; for (const m of messages) s.write(m); if (!messages.length) s.write(pdu(0x05, Buffer.alloc(4))); }
