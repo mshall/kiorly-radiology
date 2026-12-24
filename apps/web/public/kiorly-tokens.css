@@ -240,6 +240,8 @@
   --kx-product-surgical-text: #4338CA;
   --kx-product-medical-travel: #0284C7;
   --kx-product-medical-travel-text: #0072AD;
+  --kx-product-aesthetics: #E8735E;
+  --kx-product-aesthetics-text: #B8432E;
   --kx-product-lab: #7C3AED;
   --kx-product-lab-text: #7C3AED;
   --kx-product-kiorly: #0369A1;
@@ -306,6 +308,8 @@
   --kx-product-surgical-text: #A5B4FC;
   --kx-product-medical-travel: #7DD3FC;
   --kx-product-medical-travel-text: #7DD3FC;
+  --kx-product-aesthetics: #E8735E;
+  --kx-product-aesthetics-text: #EE8873;
   --kx-product-lab: #A78BFA;
   --kx-product-lab-text: #A78BFA;
   --kx-product-kiorly: #38BDF8;
@@ -373,6 +377,8 @@
     --kx-product-surgical-text: #A5B4FC;
     --kx-product-medical-travel: #7DD3FC;
     --kx-product-medical-travel-text: #7DD3FC;
+    --kx-product-aesthetics: #E8735E;
+    --kx-product-aesthetics-text: #EE8873;
     --kx-product-lab: #A78BFA;
     --kx-product-lab-text: #A78BFA;
     --kx-product-kiorly: #38BDF8;
@@ -404,6 +410,7 @@
 [data-kiorly-product="nurse"] { --kiorly-product-accent: #DB2777; --kiorly-product-accent-text: #CD106C; --kiorly-product-accent-soft: #FBE9F1; --kiorly-product-accent-solid: #DA2676; --kiorly-product-accent-hover: #C80168; --kiorly-product-accent-on: #FFFFFF; --kl-accent: #DB2777; }
 [data-kiorly-product="surgical"] { --kiorly-product-accent: #4338CA; --kiorly-product-accent-text: #4338CA; --kiorly-product-accent-soft: #ECEBFA; --kiorly-product-accent-solid: #4338CA; --kiorly-product-accent-hover: #3825B9; --kiorly-product-accent-on: #FFFFFF; --kl-accent: #4338CA; }
 [data-kiorly-product="medical-travel"] { --kiorly-product-accent: #0284C7; --kiorly-product-accent-text: #0072AD; --kiorly-product-accent-soft: #E6F3F9; --kiorly-product-accent-solid: #007BBB; --kiorly-product-accent-hover: #006CA5; --kiorly-product-accent-on: #FFFFFF; --kl-accent: #0284C7; }
+[data-kiorly-product="aesthetics"] { --kiorly-product-accent: #E8735E; --kiorly-product-accent-text: #B8432E; --kiorly-product-accent-soft: #FDF0ED; --kiorly-product-accent-solid: #E8735E; --kiorly-product-accent-hover: #FA836D; --kiorly-product-accent-on: #111827; --kl-accent: #E8735E; }
 :root[data-theme="dark"] [data-kiorly-product="core"],
 :root[data-theme="dark"][data-kiorly-product="core"],
 .dark [data-kiorly-product="core"],
@@ -444,6 +451,10 @@
 :root[data-theme="dark"][data-kiorly-product="medical-travel"],
 .dark [data-kiorly-product="medical-travel"],
 .dark[data-kiorly-product="medical-travel"] { --kiorly-product-accent: #7DD3FC; --kiorly-product-accent-text: #7DD3FC; --kiorly-product-accent-soft: #243649; --kiorly-product-accent-solid: #7DD3FC; --kiorly-product-accent-hover: #A4E1FF; --kiorly-product-accent-on: #101322; --kl-accent: #7DD3FC; }
+:root[data-theme="dark"] [data-kiorly-product="aesthetics"],
+:root[data-theme="dark"][data-kiorly-product="aesthetics"],
+.dark [data-kiorly-product="aesthetics"],
+.dark[data-kiorly-product="aesthetics"] { --kiorly-product-accent: #E8735E; --kiorly-product-accent-text: #EE8873; --kiorly-product-accent-soft: #2A1F2B; --kiorly-product-accent-solid: #E8735E; --kiorly-product-accent-hover: #FA836D; --kiorly-product-accent-on: #101322; --kl-accent: #E8735E; }
 @media (prefers-color-scheme: dark) {
   :root[data-theme="auto"] [data-kiorly-product="core"], :root[data-theme="auto"][data-kiorly-product="core"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kiorly-product-accent-solid: #38BDF8; --kiorly-product-accent-hover: #65CCFF; --kiorly-product-accent-on: #101322; --kl-accent: #38BDF8; }
   :root[data-theme="auto"] [data-kiorly-product="business"], :root[data-theme="auto"][data-kiorly-product="business"] { --kiorly-product-accent: #38BDF8; --kiorly-product-accent-text: #38BDF8; --kiorly-product-accent-soft: #173249; --kiorly-product-accent-solid: #38BDF8; --kiorly-product-accent-hover: #65CCFF; --kiorly-product-accent-on: #101322; --kl-accent: #38BDF8; }
@@ -455,6 +466,7 @@
   :root[data-theme="auto"] [data-kiorly-product="nurse"], :root[data-theme="auto"][data-kiorly-product="nurse"] { --kiorly-product-accent: #F472B6; --kiorly-product-accent-text: #F472B6; --kiorly-product-accent-soft: #39243D; --kiorly-product-accent-solid: #F472B6; --kiorly-product-accent-hover: #FF88C4; --kiorly-product-accent-on: #101322; --kl-accent: #F472B6; }
   :root[data-theme="auto"] [data-kiorly-product="surgical"], :root[data-theme="auto"][data-kiorly-product="surgical"] { --kiorly-product-accent: #A5B4FC; --kiorly-product-accent-text: #A5B4FC; --kiorly-product-accent-soft: #2B3049; --kiorly-product-accent-solid: #A5B4FC; --kiorly-product-accent-hover: #B9C6FF; --kiorly-product-accent-on: #101322; --kl-accent: #A5B4FC; }
   :root[data-theme="auto"] [data-kiorly-product="medical-travel"], :root[data-theme="auto"][data-kiorly-product="medical-travel"] { --kiorly-product-accent: #7DD3FC; --kiorly-product-accent-text: #7DD3FC; --kiorly-product-accent-soft: #243649; --kiorly-product-accent-solid: #7DD3FC; --kiorly-product-accent-hover: #A4E1FF; --kiorly-product-accent-on: #101322; --kl-accent: #7DD3FC; }
+  :root[data-theme="auto"] [data-kiorly-product="aesthetics"], :root[data-theme="auto"][data-kiorly-product="aesthetics"] { --kiorly-product-accent: #E8735E; --kiorly-product-accent-text: #EE8873; --kiorly-product-accent-soft: #2A1F2B; --kiorly-product-accent-solid: #E8735E; --kiorly-product-accent-hover: #FA836D; --kiorly-product-accent-on: #101322; --kl-accent: #E8735E; }
 }
 /* Logo colours: <KiorlyLogo theme="auto"> reads these so SSR and hydration never flash the wrong variant. */
 .kiorly-logo { --kl-primary: #3730A3; --kl-wordmark: #3730A3; --kl-coral: #E8735E; --kl-accent: var(--kl-accent-light, #0369A1); }

@@ -1,6 +1,6 @@
 // Guides workspace: the in-app step-by-step guides (KFB). Loaded on first open (dynamic import), so the initial page weight is unchanged.
 // The guides are Docs/guides/radiology/*.md turned into guides/guides.json by `npm run build:guides` (scripts/build-guides.ts); the filter, search, link and
-// bold-text rules are the pure model of @kiorly/ui-components 0.10.0 (guides/guide-model.js, generated from the package), and the markup and classes are the
+// bold-text rules are the pure model of @kiorly/ui-components 0.10.1 (guides/guide-model.js, generated from the package), and the markup and classes are the
 // package's GuideViewer (`.kui-guides*`, guides/guides.css). No HTML is ever built from guide text: only text nodes, <strong> and in-app links.
 import { guidesForPersonas, searchGuides, guideBlockFor, safeDeepLink, inlineSegments, isGuideUnreviewed, isRtlGuideLocale, toGuideLocale } from "./guides/guide-model.js";
 
@@ -73,7 +73,7 @@ export function initHelp({ tr, getLang, can, ensureMe, el, openTab }) {
     for (const s of block.steps) {
       const li = document.createElement("li");
       for (const seg of inlineSegments(s.text)) li.append(seg.bold ? el("strong", seg.text) : document.createTextNode(seg.text));
-      if (s.when) { const w = el("small", ` (${L.helpAppliesWhen}: ${s.when})`, "kui-guides__when"); w.dir = "auto"; li.append(w); }
+      // step conditions (`s.when`) stay hidden: the Radiology guides carry none, and a raw permission or flag token is not readable copy (it needs a labels.conditions dictionary first)
       steps.append(li);
     }
     body.append(badges, steps);

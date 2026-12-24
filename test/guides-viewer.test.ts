@@ -1,4 +1,4 @@
-// KFB in-app guide viewer (@kiorly/ui-components 0.10.0): the pin, the generated bundle, the role filter and the in-app links. No browser, no network.
+// KFB in-app guide viewer (@kiorly/ui-components 0.10.1): the pin, the generated bundle, the role filter and the in-app links. No browser, no network.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -14,11 +14,11 @@ const bundle = JSON.parse(read("apps/web/public/guides/guides.json")) as { sourc
 const model = await import(join(PUB, "guides/guide-model.js")) as { guidesForPersonas(g: Guide[], p: string[] | null): Guide[]; searchGuides(g: Guide[], q: string, l: string): Guide[]; safeDeepLink(l?: string): string | null };
 const help = await import(join(PUB, "help.js")) as { personasFor(can: (p: string) => boolean): string[] | null; tabOfLink(h: string): string | null };
 
-test("pin: @kiorly/ui-components 0.10.0 comes from the vendored release tarball, checksum verified", () => {
+test("pin: @kiorly/ui-components 0.10.1 comes from the vendored release tarball, checksum verified", () => {
   const dep = JSON.parse(read("package.json")).devDependencies["@kiorly/ui-components"];
-  assert.equal(dep, "file:vendor/kiorly-ui-components-0.10.0.tgz");
-  assert.equal(createHash("sha256").update(readFileSync(join(ROOT, "vendor/kiorly-ui-components-0.10.0.tgz"))).digest("hex"), "1bbfc782b9f1a76e8e4b404a94a103cecce0c8869926e8399e32297fc5c43629", "SHA256SUMS.txt of release v0.10.0");
-  assert.equal(JSON.parse(read("node_modules/@kiorly/ui-components/package.json")).version, "0.10.0", "the installed package is the pinned one");
+  assert.equal(dep, "file:vendor/kiorly-ui-components-0.10.1.tgz");
+  assert.equal(createHash("sha256").update(readFileSync(join(ROOT, "vendor/kiorly-ui-components-0.10.1.tgz"))).digest("hex"), "8c87ad5988b228a32cbbb1d9c29155d759fb2085c62edafebae105d59d3f3676", "SHA256SUMS.txt of release v0.10.1");
+  assert.equal(JSON.parse(read("node_modules/@kiorly/ui-components/package.json")).version, "0.10.1", "the installed package is the pinned one");
 });
 
 test("the committed guide bundle is exactly what `npm run build:guides` produces from the markdown and the pinned package", async () => {

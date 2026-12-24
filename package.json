@@ -24,7 +24,7 @@
   },
   "devDependencies": {
     "@kiorly/engines": "file:vendor/kiorly-engines-1.0.0.tgz",
-    "@kiorly/ui-components": "file:vendor/kiorly-ui-components-0.10.0.tgz",
+    "@kiorly/ui-components": "file:vendor/kiorly-ui-components-0.10.1.tgz",
     "typescript": "^7.1.2"
   }
 }
