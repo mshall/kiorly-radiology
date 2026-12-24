@@ -30,11 +30,14 @@ test("sidebar collapses and remembers; screen search opens only what the sidebar
   await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
   await page.goto(`${base}/app/`); await openTab(page, "overview");
   const width = () => page.locator("#sidenav").evaluate((n: HTMLElement) => Math.round(n.getBoundingClientRect().width));
-  assert.ok((await width()) < 90, "collapsed by default");
-  assert.equal(await page.getAttribute("#sidenav [data-tab=overview]", "title"), "Overview", "an icon-only item names itself");
+  assert.ok((await width()) > 200, "names are visible by default on a wide screen (W234-F18)");
+  const names = await page.locator("#sidenav [data-tab]:not([hidden]) > span").evaluateAll((els: HTMLElement[]) => els.map((e) => { const b = e.getBoundingClientRect(); return b.width > 1 && b.height > 1; }));
+  assert.ok(names.length >= 3 && names.every(Boolean), "every visible workspace shows its name, no hover needed");
   if (process.env.SHELL_SHOTS_DIR) await page.screenshot({ path: `${process.env.SHELL_SHOTS_DIR}/radiology-rail.png` });
+  await page.click(".kx-rail-toggle"); assert.ok((await width()) < 90, "a person can still collapse it");
+  assert.equal(await page.getAttribute("#sidenav [data-tab=overview]", "title"), "Overview", "an icon-only item names itself");
+  await page.reload(); await openTab(page, "overview"); assert.ok((await width()) < 90, "the choice survives a reload");
   await page.click(".kx-rail-toggle"); assert.ok((await width()) > 200);
-  await page.reload(); await openTab(page, "overview"); assert.ok((await width()) > 200, "the choice survives a reload");
   await page.keyboard.press("Control+k"); await page.waitForSelector(".kx-palette[open]");
   const offered = await page.locator(".kx-palette li").allTextContents();
   const hidden = await page.locator("#sidenav [data-tab][hidden]").allTextContents();
@@ -43,4 +46,17 @@ test("sidebar collapses and remembers; screen search opens only what the sidebar
   await page.keyboard.press("Enter");
   assert.equal(await page.getAttribute("#sidenav [data-tab=patients]", "aria-selected"), "true");
   assert.deepEqual(problems, []);
+});
+
+test("below 1024 px the rail starts collapsed and an explicit choice always wins (W234-F18)", async (ctx) => {
+  if (!ok) return ctx.skip("browser tooling not available");
+  const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "shell2" });
+  const token = w.tokens.sign(who.admin(s.orgId), 3600);
+  const context = await browser.newContext({ viewport: { width: 1000, height: 800 } }); const page = await context.newPage();
+  await page.addInitScript((t: string) => { try { sessionStorage.setItem("rm_token", t); } catch { /* */ } }, token);
+  await page.goto(`${base}/app/`); await openTab(page, "overview");
+  const width = () => page.locator("#sidenav").evaluate((n: HTMLElement) => Math.round(n.getBoundingClientRect().width));
+  assert.ok((await width()) < 90, "collapsed on a narrower desktop window with no stored choice");
+  await page.click(".kx-rail-toggle"); assert.ok((await width()) > 200);
+  await context.close();
 });
