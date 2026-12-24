@@ -51,7 +51,7 @@ Provider wiring (shared provider layer and host `@kiorly/engines` 0.10.0, `provi
 
 Not built, and why: E47 live scanning (a real scanner and a TCP transport are deployment items), E45 live PACS and FHIR conformance (needs a vendor PACS), E15 order contract (needs a cross-product contract version), E10 merge and unmerge (clinical review of merge rules; Radiology already uses the identity engine for matching), E38 and E30 providers (vendor contracts), shared room resource model (scheduling design decision), report revocation (clinical governance decision).
 
-Run the engine suites against a local database: `docker run -d -p 55437:5432 -e POSTGRES_PASSWORD=postgres postgres:17`, then `RM_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres KD_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres npm test`.
+Run the engine suites against a local database: `docker run -d -p 55437:5432 -e POSTGRES_PASSWORD=postgres postgres:18`, then `RM_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres KD_TEST_ADMIN_URL=postgres://postgres:postgres@localhost:55437/postgres npm test`.
 
 ---
 
