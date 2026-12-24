@@ -30,7 +30,11 @@
 
   var tools = el("div", "kx-shell-tools"), toggle = button("kx-rail-toggle", "M4 5h16v14H4zM9 5v14"), find = button("kx-find", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4");
   tools.append(toggle, find); nav.prepend(tools);
-  var collapsed = read("kx-rail") !== "open";
+  // Labels are visible by default on a wide screen (W234-F18): an icon-only rail made people hover to learn the names. A person's own choice (kx-rail) always wins;
+  // below 1024 px the rail stays collapsed until it is opened.
+  var wide = function () { return window.matchMedia ? window.matchMedia("(min-width: 1024px)").matches : true; };
+  var stored = read("kx-rail");
+  var collapsed = stored === "collapsed" || (stored !== "open" && !wide());
   var items = function () {
     return Array.prototype.filter.call(nav.querySelectorAll("[data-tab], a[href]"), function (n) { return !n.closest("[hidden]"); });
   };
