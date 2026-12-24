@@ -5,6 +5,9 @@ name: checkout-integrity
 on:
   push: { branches: [main] }
   pull_request:
+permissions:
+  contents: read
+
 concurrency:
   group: checkout-integrity-${{ github.ref }}
   # Superseded PR runs are cancelled; main runs are never cancelled (kx-test deploy hangs off main CI).

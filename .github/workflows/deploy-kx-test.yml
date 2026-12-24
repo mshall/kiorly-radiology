@@ -35,7 +35,7 @@ jobs:
        github.event.workflow_run.head_branch == 'main' &&
        (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch'))
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 45   # observed max 25 min (last 15 runs); was 90
     outputs:
       short_sha: ${{ steps.meta.outputs.short_sha }}
     steps:
@@ -105,7 +105,7 @@ jobs:
 
   release:
     needs: build-push
-    uses: mshall/kiorly-workspace/.github/workflows/kx-test-release.yml@main
+    uses: mshall/kiorly-workspace/.github/workflows/kx-test-release.yml@188aee2a10a7c64911640b0588e8249472aed59a
     with:
       tags: radiology-api=${{ needs.build-push.outputs.short_sha }} radiology-web=${{ needs.build-push.outputs.short_sha }}
       smoke_urls: https://radiology.test.kiorly.com/app/
