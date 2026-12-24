@@ -4,6 +4,9 @@ name: kiorly-pay-compat
 on:
   push: { branches: [main] }
   pull_request:
+permissions:
+  contents: read
+
 concurrency:
   group: pay-compat-${{ github.ref }}
   # Superseded PR runs are cancelled; main runs are never cancelled (kx-test deploy hangs off main CI).
