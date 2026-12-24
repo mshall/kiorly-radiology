@@ -44,6 +44,7 @@ jobs:
       KX_REQUIRE_BROWSER: "1"
       KX_REQUIRE_ORTHANC: "1"
       KX_REQUIRE_CLAMAV: "1"
+      KX_REQUIRE_DOCKER: "1"   # test/web-image-static.test.ts builds the shipped web image (docker is preinstalled on the runner)
     steps:
       - uses: actions/checkout@v7
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
