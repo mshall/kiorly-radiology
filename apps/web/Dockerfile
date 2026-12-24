@@ -2,7 +2,7 @@
 #   docker build -f apps/web/Dockerfile -t radiology-web .
 # Non-root nginx (uid 101) on port 8080. Serves apps/web/public at /app/ with the CSP the API's own static handler sends, and proxies every other path
 # to $API_UPSTREAM (default radiology-api:4600) so the UI and API share one origin. Probe: GET /web-healthz (the API's /healthz and /readyz pass through).
-FROM nginxinc/nginx-unprivileged:1.27.5-alpine
+FROM nginxinc/nginx-unprivileged:1.30-alpine
 COPY ops/web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY apps/web/public /usr/share/nginx/html/app
 # "My Website" menu entry (provider website workspace): the address is a deployment value written into the page; empty keeps the entry hidden.
