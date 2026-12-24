@@ -19,7 +19,7 @@ jobs:
     outputs:
       code: ${{ steps.c.outputs.code }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 1 }
       - id: c
         uses: mshall/kiorly-workspace/.github/actions/changes@7f70538c30ab1bb2dcddad033bd441893f51e7b3
@@ -46,7 +46,7 @@ jobs:
       KX_REQUIRE_CLAMAV: "1"
       KX_REQUIRE_DOCKER: "1"   # test/web-image-static.test.ts builds the shipped web image (docker is preinstalled on the runner)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
         with:
           node-version: "26"

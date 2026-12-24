@@ -28,7 +28,7 @@ jobs:
       RM_TEST_ADMIN_URL: postgres://postgres:postgres@localhost:5432/postgres
       KX_REQUIRE_BROWSER: "1"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
         with:
           node-version: "26"
