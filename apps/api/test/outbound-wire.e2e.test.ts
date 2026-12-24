@@ -70,6 +70,7 @@ test("a disconnected organisation, or a patient with no Kiorly link, queues noth
 test("a refusal (403) is dead at once; a 500 retries; replay needs the permission and a reason, is audited, and delivers once after the cause is fixed", async () => {
   await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_wire_2' where org_id=$1", [S.orgId]));
   const f = await fullFlow(w, S, { hh: "12" }); await w.app.releaseReport(f.rad, f.reportId);
+  await w.db.system((c) => c.query("update outbox set created_at = (event->>'occurredAt')::timestamptz where org_id=$1", [S.orgId])); // F-03: the dead-letter horizon runs from created_at, and this world's clock is not the database clock
   mode = "error"; assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(w.now())), { sent: 0, failed: 1, dead: 0 });
   const pend = (await rows(S.orgId)).find((r) => r.status === "PENDING")!; assert.equal(pend.attempts, 1); assert.match(pend.last_error!, /HTTP_500/);
   mode = "forbidden"; assert.deepEqual(await dispatchOutbox(w.db, send(), new Date(Date.parse(w.now()) + 3_600_000)), { sent: 0, failed: 0, dead: 1 });
