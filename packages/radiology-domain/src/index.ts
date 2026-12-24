@@ -19,3 +19,4 @@ export * from "./priors.ts";
 export * from "./key-images.ts";
 export * from "./reading-assignment.ts";
 export * from "./imaging-trace.ts";
+export * from "./imaging-cost.ts";
