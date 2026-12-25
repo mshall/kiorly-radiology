@@ -4,6 +4,7 @@ import { subscriptionApi } from "./subscription.ts";
 import { referenceApi } from "./reference-sync.ts";
 import { selfSignupApi } from "./self-signup.ts";
 import { financeIntelligenceApi } from "./finance-intelligence.ts";
+import { storageOverviewApi } from "./storage-overview.ts";
 import { fiApi } from "./fi.ts";
 import { effectiveFlags } from "./pacs-integration.ts";
 import { requirePermission as needPerm } from "./auth.ts";
@@ -95,7 +96,7 @@ export function buildApp(d0: Deps) {
     bookingEvent: bookingEvent as never, submitFormFor: forms.submitFormFor as never, checkEligibility: ins.checkEligibility as never, recordSurveyResponse: (o, s, r) => engagement!.recordSurveyResponse(o, s, r), recordProviderRating: (o, r) => engagement!.recordProviderRating(o, r) });
   return { ...vertical, ...setup, passportSubOf: (orgId: string, userId: string): Promise<string | null> => d.db.tenant(orgId, async (c) => (await c.query("select passport_sub from staff_links where org_id=$1 and id=$2 and status<>'REVOKED'", [orgId, userId])).rows[0]?.passport_sub ?? null), ...clinical, bookingEvent, ...online, payCallback, ...subscription, ...mobileFacade, matchPatients: identity.matchPatients, ...passportApi(d, setup.registerPatientCore, identity.matchPatients), ...pacsPublic, ...drivePublic, ...ris, ...auditChainApi(d.db, { ...(d.auditSealMarginMs !== undefined ? { sealMarginMs: d.auditSealMarginMs } : {}) }), ...inbox, ...partner, ...outboxApi(d), receiveCommsStatus: comms.receiveCommsStatus, commsStore: comms.commsStore, ...safetyRulesApi(d), ...queue, ...checkin, ...engagement, ...protocolsApi(d), ...doseApi(d), ...equipmentApi(d, { reportBreakdown: clinical.reportBreakdown }), ...accountantExportApi(d), ...outsideImportApi({ ...d, providerWiring: prov }), ...screeningProgrammeApi(d), ...readingQueueApi(d), ...reviewsApi(d), ...terminologyApi(d), ...referenceApi(d), ...passportPortalApi(d), ...selfSignupApi(d, (p, i) => ris!.onboardOrganization(p, i as never)), features: async (p: import("./auth.ts").Principal) => { needPerm(p, "radiology.view"); return { flags: await d.db.tenant(p.orgId, (c) => effectiveFlags(c, p.orgId)) }; }, ...reconciliationApi(d), ...referrerApi(d, { releasedReportDocument: (o, r, a) => ris!.releasedReportDocument(o, r, a) }), providerSettings: prov.setProviderSettings, providerSettingsList: prov.listProviderSettings, providerPacsStudies: prov.providerPacsStudies, insuranceEligibility: prov.insuranceEligibility, insuranceClaim: prov.insuranceClaim, registerPushDevice: prov.registerPushDevice,
     /** staff links work without Passport (invite, list, revoke); the server passes its own Passport-configured instance (main.ts) */
-    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...financeIntelligenceApi(d), ...accountingApi(d), ...fiApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
+    ...credentialsApi(d), ...followupsApi(d), ...priorsApi(d, { pacsFor: pacsInt.pacsFor as never }), ...holds, ...analyticsApi(d), ...financeIntelligenceApi(d), ...storageOverviewApi(d), ...accountingApi(d), ...fiApi(d), ...forms, ...dataProtectionApi(d), ...ins, ...inventoryApi(d), ...prepApi(d),
     ...marketplaceConnectApi(d),
     staffLinks: staffSignIn(d.db, d.tokens, {}) };
 }

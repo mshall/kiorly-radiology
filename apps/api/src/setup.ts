@@ -8,7 +8,7 @@ import { checkReferenceLevels } from "./dose.ts";
 import { checkLedgerVat } from "./accountant-export.ts";
 import { checkCodeMap } from "./terminology.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest } from "@kiorly/radiology-domain";
+import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest, parseQuota, parseCostRates } from "@kiorly/radiology-domain";
 import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
 import type { OperatingContext, OrganizationType, KiorlyConnectivity } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
@@ -21,7 +21,7 @@ import type { Deps } from "./deps.ts";
 import { isKuxfKillSwitch } from "./kuxf-flags.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds", "cost_inputs", "staff_reading_modalities", "staff_on_leave"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds", "cost_inputs", "imaging_storage_quota", "imaging_cost_rates", "staff_reading_modalities", "staff_on_leave"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -127,6 +127,10 @@ export function setupApi(d: Deps) {
       try { parseThresholds(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
     } else if (key === "cost_inputs") {
       try { parseCostInputs(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
+    } else if (key === "imaging_storage_quota") {
+      try { parseQuota(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
+    } else if (key === "imaging_cost_rates") {
+      try { parseCostRates(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
     } else if (key === "procedure_code_map") {
