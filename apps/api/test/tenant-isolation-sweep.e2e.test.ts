@@ -23,6 +23,7 @@ after(async () => { await new Promise((r) => srv.close(r)); await w.close(); });
 
 /** Tables that carry no org_id on purpose. Each entry says why; a new table must be added here or get row level security. */
 const NO_ORG_ID: Record<string, string> = {
+  country_accounting_policy: "D-FIN-PERIOD-CLOSE-1: global registry of country accounting parameters (same for every tenant, no tenant data; values UNVALIDATED)",
   schema_migrations: "migration bookkeeping, no tenant data",
   referrals: "cross-tenant by design (issuer and claimant); RLS on issuer_org_id / claimed_org_id",
   inbox: "idempotency keys only (source, key), no payload",
