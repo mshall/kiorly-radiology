@@ -18,6 +18,7 @@ import type { Principal } from "./auth.ts";
 import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type PatientRecord } from "@kiorly/patient-identity";
 import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThrow } from "./patient-identity.ts";
 import type { Deps } from "./deps.ts";
+import { isKuxfKillSwitch } from "./kuxf-flags.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
 export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds", "cost_inputs", "staff_reading_modalities", "staff_on_leave"] as const;
@@ -114,7 +115,7 @@ export function setupApi(d: Deps) {
       }
       // world-class features ship ON (contracts 1.56.0); an organisation may switch one OFF here (never a launch-locked flag or a safety control)
       // the master switch is not the centre's to turn off (suspension is the subscription's or a Kiorly administrator's act)
-      for (const f of ((v?.disabled ?? []) as string[])) { const def = defs.get(f); if (!def || def.launchLocked || f === "radiology.enabled") throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
+      for (const f of ((v?.disabled ?? []) as string[])) { if (isKuxfKillSwitch(f)) continue; const def = defs.get(f); if (!def || def.launchLocked || f === "radiology.enabled") throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
     } else if (key === "release_policy") {
       if (typeof v?.releaseRequiresPayment !== "boolean" || typeof v?.peerReviewRequired !== "boolean") throw new DomainError("INVALID_CONFIG", "release policy needs two booleans");
     } else if (key === "retention") {
