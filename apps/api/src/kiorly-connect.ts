@@ -11,6 +11,7 @@ import type { Principal } from "./auth.ts";
 import { requirePermission } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
+import { kiorlyMarketplaceBase, publicApiBase } from "./kiorly-peer.ts";
 import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorly-connect.logic.ts";
 
 /**
@@ -86,9 +87,7 @@ const isEnrolment = (code: unknown): code is string => typeof code === "string" 
  * (RM_MODE other than production: the local default host is only a developer convenience). A production deployment that sets neither has no Marketplace
  * to talk to, so the connection request answers KIORLY_NOT_CONFIGURED instead of sending a signed request to a loopback address.
  */
-export const marketplaceConfigured = (env: Record<string, string | undefined> = process.env): boolean => !!(env.KIORLY_BASE_URL?.trim() || env.KIORLY_API_URL?.trim()) || env.RM_MODE !== "production";
-const marketplaceHost = () => (process.env.KIORLY_BASE_URL ?? process.env.KIORLY_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
-const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhost:${process.env.PORT ?? "3300"}`).replace(/\/+$/, "");
+export const marketplaceConfigured = (env: Record<string, string | undefined> = process.env): boolean => kiorlyMarketplaceBase(env) !== null;
 const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorly-connect-status:${orgId}`).digest("base64url");
 const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
 const newSecret = () => randomBytes(32).toString("base64url");
@@ -174,6 +173,9 @@ export function marketplaceConnectApi(d: Deps) {
     requirePermission(p, "radiology.admin");
     kek(); // fail closed before anything is generated or sent
     if (!marketplaceConfigured()) throw new DomainError("KIORLY_NOT_CONFIGURED", "Kiorly connection is not configured for this deployment");
+    // W511: both origins are resolved before anything is generated, signed or sent; production never falls back to a loopback address
+    const host = kiorlyMarketplaceBase(), callbackBase = publicApiBase();
+    if (!host || !callbackBase) throw new DomainError("KIORLY_NOT_CONFIGURED", "Kiorly connection is not configured for this deployment");
     const state = await get(p);
     const doc0 = await loadDoc(p.orgId);
     if (!state.canRequest && state.status !== "REQUESTED") throw new DomainError("CONFLICT", "Finish every required Connect step first");
@@ -194,7 +196,7 @@ export function marketplaceConnectApi(d: Deps) {
       market: (org?.country as string) ?? "EG",
       locale: "en",
       contactEmail: o.contactEmail ?? doc0.contactEmail,
-      baseUrl: publicApiBase(),
+      baseUrl: callbackBase,
       clientKey,
       clientSecret,
       webhookSecret,
@@ -208,7 +210,6 @@ export function marketplaceConnectApi(d: Deps) {
       },
     });
     const ts = Math.floor(Date.now() / 1000);
-    const host = marketplaceHost();
     const headers = signIntakeRequest({ secret: code ?? intakeKey!, body, timestamp: ts, enrolmentCode: code });
     let res: Response;
     try {
