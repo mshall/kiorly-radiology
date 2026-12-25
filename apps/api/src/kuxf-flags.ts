@@ -8,7 +8,7 @@ import type { Tx } from "./db.ts";
  * key leaves it ON. The staff app treats an absent key as ON and only an explicit false as OFF, so every key is always written, true or false.
  * Nothing else is gated by them: they never change modules, entitlement, permissions or any clinical behaviour.
  */
-export const KUXF_KILL_SWITCH_KEYS = ["kuxf.deep_links", "kuxf.barcode", "kuxf.offline"] as const;
+export const KUXF_KILL_SWITCH_KEYS = ["kuxf.deep_links", "kuxf.barcode", "kuxf.offline", "kuxf.wallet", "kuxf.nfc"] as const;
 export const isKuxfKillSwitch = (key: string): boolean => (KUXF_KILL_SWITCH_KEYS as readonly string[]).includes(key);
 
 export async function kuxfFlags(c: Tx, orgId: string): Promise<Record<string, boolean>> {

@@ -17,7 +17,7 @@ import { createRadiologyFlagConsumer, flagCacheConfig } from "../src/radiology-f
  * `kuxf.offline`; class Module, default ON, no lock, no gate). The app treats an absent key as ON and only an explicit false as OFF, and this map lists
  * only flags that are ON, so a switched-off key has to be written as false. Real Postgres, synthetic data.
  */
-const KUXF = ["kuxf.deep_links", "kuxf.barcode", "kuxf.offline"] as const;
+const KUXF = ["kuxf.deep_links", "kuxf.barcode", "kuxf.offline", "kuxf.wallet", "kuxf.nfc"] as const;
 const SECRET = "test-flags-secret-0123456789";
 let w: World; let srv: Server; let base = ""; let S: Site; let S2: Site; let dir = ""; const clock = 1_800_000_000_000;
 before(async () => {
@@ -38,7 +38,7 @@ const boot = async (site: Site) => {
 };
 const strip = (b: Record<string, unknown>) => { const { flags: _f, serverTime: _s, ...rest } = b; return rest; };
 const kuxfOf = (f: Record<string, boolean>) => Object.fromEntries(KUXF.map((k) => [k, f[k]]));
-const ALL_ON = { "kuxf.deep_links": true, "kuxf.barcode": true, "kuxf.offline": true };
+const ALL_ON = { "kuxf.deep_links": true, "kuxf.barcode": true, "kuxf.offline": true, "kuxf.wallet": true, "kuxf.nfc": true };
 const env = () => ({ KIORLY_CONTROL_PLANE_URL: "http://cp.test", KIORLY_FLAGS_PRODUCT_KEY: "ff_radiology_test", KIORLY_FLAGS_SECRET: SECRET, KIORLY_FLAGS_CACHE_PATH: join(dir, "cache.json") });
 async function installSnapshot(flags: { key: string; off?: boolean }[]) {
   const body = { product: "kiorly-radiology", version: 1, generatedAt: "2026-12-19T10:00:00.000Z", flags: flags.map((f) => ({ key: f.key, class: "MODULE", scopes: ["GLOBAL", "MARKET", "ORG"], dependsOn: [], launchLocked: false, gateSatisfied: false, values: f.off ? { global: "OFF" } : {} })) };
@@ -70,7 +70,7 @@ test("an organisation override of one key turns only that key false, only for th
 
 test("the config validation accepts kuxf keys in disabled, never the master switch, and still refuses unknown keys", async () => {
   await w.app.setConfig(who.admin(S2.orgId), "flags", { enabled: [], disabled: [...KUXF] }, "kuxf test: all three off");
-  assert.deepEqual(kuxfOf((await boot(S2)).flags), { "kuxf.deep_links": false, "kuxf.barcode": false, "kuxf.offline": false });
+  assert.deepEqual(kuxfOf((await boot(S2)).flags), { "kuxf.deep_links": false, "kuxf.barcode": false, "kuxf.offline": false, "kuxf.wallet": false, "kuxf.nfc": false });
   await rejectsCode(w.app.setConfig(who.admin(S2.orgId), "flags", { enabled: [], disabled: ["radiology.enabled"] }, "no"), "INVALID_CONFIG");
   await rejectsCode(w.app.setConfig(who.admin(S2.orgId), "flags", { enabled: [], disabled: ["kuxf.unknown_key"] }, "no"), "INVALID_CONFIG");
   await w.app.setConfig(who.admin(S2.orgId), "flags", { enabled: [], disabled: [] }, "kuxf test: restored");
