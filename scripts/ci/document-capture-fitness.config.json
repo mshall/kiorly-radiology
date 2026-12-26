@@ -1,0 +1,6 @@
+{
+  "repo": "kiorly-radiology",
+  "roots": ["apps", "packages"],
+  "sdkHomes": [],
+  "ignoreFiles": []
+}
