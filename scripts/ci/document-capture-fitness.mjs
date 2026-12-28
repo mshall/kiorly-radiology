@@ -11,7 +11,7 @@
  *  - exempt by detection (no allowlist row needed): QR/barcode scanning files, data-only file inputs (csv, xlsx, json, audio)
  *  - allowlist: one entry per file, EXACT per-signal counts (a new site fails, a removed site fails until the entry is lowered: ratchet),
  *    each entry has an id (inventory row), class, owner, and an expiry date or a permanent-exemption reference. No wildcards.
- *  - exemption classes: clinical photography, Aesthetics/calibrated capture, DICOM imaging, generic media, A/V session, QR/barcode, brand image,
+ *  - exemption classes: clinical photography, calibrated capture, DICOM imaging, generic media, A/V session, QR/barcode, brand image,
  *    data import, generated output. Files of a clinical-original class may never contain a transformation site (canvas encode, enhance, crop).
  *
  * Usage: node scripts/ci/document-capture-fitness.mjs [--repo <root>] [--config <file>] [--allowlist <file>] [--today YYYY-MM-DD]
@@ -41,7 +41,7 @@ const DATA_ACCEPT_TOKEN = /^(\.(csv|xlsx|xls|json|sql|tsv)|text\/csv|application
 /** Exempt classes that need no migration. Everything else must be MIGRATE_TO_SDK with an owner and an expiry date. */
 export const PERMANENT_CLASSES = Object.freeze([
   "CLINICAL_PHOTOGRAPHY",
-  "AESTHETICS_CALIBRATED",
+  "CALIBRATED_CAPTURE",
   "DICOM_IMAGING",
   "GENERIC_MEDIA",
   "AV_SESSION",
@@ -52,7 +52,7 @@ export const PERMANENT_CLASSES = Object.freeze([
   "SDK_HELPER_PENDING_RETIREMENT",
 ]);
 /** Classes holding originals that must never be transformed (no canvas encode, no enhance/crop helper). */
-export const ORIGINAL_CLASSES = Object.freeze(["CLINICAL_PHOTOGRAPHY", "AESTHETICS_CALIBRATED", "DICOM_IMAGING"]);
+export const ORIGINAL_CLASSES = Object.freeze(["CLINICAL_PHOTOGRAPHY", "CALIBRATED_CAPTURE", "DICOM_IMAGING"]);
 /** A capture or picker option that asks the platform to compress lossily (quality below 1). Never allowed in a clinical-original file. */
 export const LOSSY_QUALITY = /\b(?:quality|compressImageQuality|imageQuality|compressionQuality)\s*:\s*(?:0?\.\d+|0)(?![\d.])/;
 export const TRANSFORM_HELPER_IMPORT = /(?:enhance-image|crop-image|image-crop-dialog|camera-capture|enhanceImage|cropImage|downscale|recompress)/;
