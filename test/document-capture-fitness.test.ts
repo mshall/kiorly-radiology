@@ -17,8 +17,8 @@ const ROOT = resolve(import.meta.dirname, "..");
 const script = join(ROOT, "scripts", "ci", "document-capture-fitness.mjs");
 const configFile = join(ROOT, "scripts", "ci", "document-capture-fitness.config.json");
 const allowlistFile = join(ROOT, "scripts", "ci", "document-capture-allowlist.json");
-/** SHA-256 of Clinic origin/main `scripts/ci/document-capture-fitness.mjs` (canonical copy c443becf...9ac7b). */
-const ENGINE_SHA256 = "c443becfe6945a8c6856a31e36d4facc88fe32a838a1a5a03cdf0b5a0989ac7b";
+/** SHA-256 of Clinic origin/main `scripts/ci/document-capture-fitness.mjs` (canonical copy 790a20d5...99933). */
+const ENGINE_SHA256 = "790a20d5effb29d31bfa9ae7c5786bc7e076c5d260a74fed9977db22f6a99933";
 const TODAY = "2026-12-26";
 
 type Entry = { id: string; file: string; signals: Record<string, number>; class: string; owner: string; expiry: string | null; expiryRef: string };
