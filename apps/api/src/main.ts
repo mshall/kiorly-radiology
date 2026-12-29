@@ -25,7 +25,9 @@ import { commsClient } from "@kiorly/engines";
 import { createPayClient } from "@kiorly/pay-contract/client";
 import { signControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
 import { loadRadiologyConfig } from "./config.ts";
-import { FlagSnapshotCache, flagCacheConfig, installFlagCache } from "./flag-snapshot-cache.ts";
+import { installFlagCache } from "./flag-snapshot-cache.ts";
+import { createRadiologyFlagConsumer, flagCacheConfig } from "./radiology-flag-snapshot.factory.ts";
+import { passportConn } from "./kiorly-peer.ts";
 import { guardedFetch } from "./marketplace-circuit.ts";
 
 // Fails closed: refuses to start without real secrets (no defaults). PSP, PACS and notification adapters are NOT wired here:
@@ -57,7 +59,7 @@ if (driveMode === "mock") {
 } else if (driveMode !== "off") throw new Error("RM_DRIVE_MODE must be off, mock or real");
 // Stage 1 of the marketplace/provider separation: last-known-good flag cache. Off (standalone, today's behaviour) unless KIORLY_CONTROL_PLANE_URL is set; a half-configured control plane refuses to start.
 const flagCfg = flagCacheConfig(env, "kiorly-radiology");
-if (flagCfg) { const fc = new FlagSnapshotCache(flagCfg); fc.load(); installFlagCache(fc); fc.start(); }
+if (flagCfg) { const fc = createRadiologyFlagConsumer(flagCfg, env); await fc.loadPersisted(); installFlagCache(fc); fc.startPolling(); }
 const app = buildApp({
   secrets, pacsPolicy, pacsLogger, drive, publicBaseUrl,
   db, attestor, tokens, imageSecret: env.RM_IMAGE_SECRET ?? "", checkinSecret: env.RM_CHECKIN_SECRET, ...(env.KIORLY_API_URL && env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { kiorlyReviews: { baseUrl: env.KIORLY_API_URL, clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK, fetch: guardedFetch("PARTNER_API", { timeoutMs: 8000 }) } } : {}), providerStream: tcpStreamTransport({ allowedHosts: parseAllowList(env.RM_PROVIDER_STREAM_HOSTS) }) as never, referrerPassport: env.RM_PASSPORT_ISSUER ? passportSignIn({ issuer: env.RM_PASSPORT_ISSUER, clientId: env.RM_PASSPORT_REFERRER_CLIENT_ID?.trim() || env.RM_PASSPORT_WEB_CLIENT_ID?.trim() || "kiorly-radiology-web", ...(env.RM_PASSPORT_JWKS_URL ? { jwksUrl: env.RM_PASSPORT_JWKS_URL } : {}) }) : null, ...(env.RM_KIORLY_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_WEBHOOK ? { surveySigner: { clientKey: env.RM_KIORLY_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_WEBHOOK } } : {}), identityKey: env.RM_IDENTITY_KEY, verticalClients: env.RM_VERTICAL_CLIENT_KEY && env.KX_SECRET_RADIOLOGY_VERTICAL ? [{ clientKey: env.RM_VERTICAL_CLIENT_KEY, secret: env.KX_SECRET_RADIOLOGY_VERTICAL }] : [], ...pdfFontFrom(env.RM_PDF_FONT_PATH), now: () => new Date().toISOString(), passport: passportDeps(env, mode === "production"), productionMode: mode === "production",
@@ -111,8 +113,7 @@ buildServer(app, tokens, { db, staff: staffSignIn(db, tokens, env), metricsToken
 function passportDeps(e: NodeJS.ProcessEnv, production: boolean) {
   // production never runs the mock: without partner credentials the real client answers 503 PASSPORT_NOT_CONNECTED (fail closed)
   if (passportMode(e) !== "real" && !production) return { client: new MockMarketplacePassportClient(), conn: () => null };
-  const baseUrl = e.KIORLY_BASE_URL, clientKey = e.KIORLY_PARTNER_CLIENT_KEY, clientSecret = e.KIORLY_PARTNER_CLIENT_SECRET;
-  return { client: new RealMarketplacePassportClient(), conn: () => (baseUrl && clientKey && clientSecret ? { baseUrl, clientKey, clientSecret } : null) };
+  return { client: new RealMarketplacePassportClient(), conn: () => passportConn(e) }; // W511: KIORLY_PASSPORT_BASE_URL, else KIORLY_BASE_URL; null = PASSPORT_NOT_CONNECTED
 }
 // ADR-101 retention: hourly, rows final more than 7 days ago keep only recipient ref/kind/subjectRef and lose their variables (push tokens, contact data). Always on (no-op when empty); RM_COMMS_PURGE=off stops it.
 if (env.RM_COMMS_PURGE !== "off") setInterval(() => { app.commsStore.purgeFinal(Date.now()).catch((e) => console.error(`worker comms-purge failed: ${(e as { code?: string }).code ?? "ERROR"}`)); }, 3_600_000).unref();

@@ -1,5 +1,6 @@
 import { createPublicKey, verify as verifySig } from "node:crypto";
-import type { JsonWebKey } from "node:crypto";
+import type { webcrypto } from "node:crypto";
+type JsonWebKey = webcrypto.JsonWebKey;
 import { DomainError } from "@kiorly/radiology-domain";
 
 /**

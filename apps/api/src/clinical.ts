@@ -398,11 +398,13 @@ export function clinicalApi(d: Deps) {
       return e;
     });
     const results: { sop: string; duplicate: boolean }[] = [];
+    let newBytes = 0; // bytes this call added to the archive (a repeated instance adds nothing); recorded on the study reference for the storage overview
     const pacs = await pacsOf(p.orgId);
     try {
       for (const i of study.instances) {
         const r = await ingestInstance(pacs, i.bytes, { sopInstanceUid: i.sopInstanceUid, seriesInstanceUid: study.seriesInstanceUid, studyInstanceUid: study.studyInstanceUid, accessionNumber: ex.accession }, i.declaredSha256);
         results.push({ sop: i.sopInstanceUid, duplicate: r.duplicate });
+        if (!r.duplicate) newBytes += i.bytes.byteLength;
       }
     } catch (e) {
       if (["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) {
@@ -416,7 +418,7 @@ export function clinicalApi(d: Deps) {
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.filter((s) => !setAside.has(s.studyInstanceUid)).map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
     return db.tenant(p.orgId, async (c) => {
       const cur = await loadExam(c, p, examId, "radiology.acquire");
-      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome]);
+      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation,bytes) values($1,$2,$3,$4,$5,$6,$7) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation, bytes = case when study_refs.bytes is null and study_refs.instance_count > 0 then null else coalesce(study_refs.bytes,0) + excluded.bytes end where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome, newBytes]);
       if (outcome !== "MATCHED") {
         if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${cur.state_version}:${outcome}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome });

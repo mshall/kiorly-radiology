@@ -1,0 +1,9 @@
+{
+  "name": "@kiorly/ts-api",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript 7 ships only the native compiler (tsc); the JavaScript compiler API (transpileModule, ScriptTarget) is only in the 6.x line. The @kiorly/engines testkit rule D1 parses sources through that API, so it is resolved from here under the name typescript (archFitness typescriptFrom). Dev only, never installed in an image.",
+  "devDependencies": {
+    "typescript": "npm:typescript@~6.0.3"
+  }
+}

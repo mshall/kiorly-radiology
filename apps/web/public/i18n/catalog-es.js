@@ -4,6 +4,7 @@
 export const REVIEW_STATUS = "MACHINE_DRAFT";
 export const ES = {
   "app": {
+    "myWebsite": "Mi sitio web",
     "title": "Kiorly Radiology",
     "notDiag": "Visor de vista previa: no apto para diagnóstico",
     "signin": "Sesión",
@@ -952,6 +953,19 @@ export const ES = {
     "tourRole": "Mostrar la guía para",
     "tourProgress": "Progreso",
     "tourDone": "hecho",
+    "helpTab": "Guías",
+    "helpTitle": "Guías paso a paso",
+    "helpSubtitle": "Guías breves para el trabajo de su rol en Kiorly Radiology. Cada una puede abrir la pantalla que describe.",
+    "helpSearch": "Buscar en las guías",
+    "helpShown": "Guías mostradas",
+    "helpDraft": "Traducción provisional",
+    "helpFallback": "Se muestra en inglés",
+    "helpNeedsFeature": "Requiere una función que puede estar desactivada",
+    "helpOpen": "Abrir esta pantalla",
+    "helpAppliesWhen": "Se aplica cuando",
+    "helpEmpty": "Ninguna guía coincide con su búsqueda.",
+    "helpNone": "Todavía no hay guías para su rol.",
+    "helpLoadFailed": "No se pudieron cargar las guías. Inténtelo de nuevo.",
     "tourGo": "Abrir",
     "tourStart": "Iniciar el recorrido guiado",
     "tourHide": "Ocultar",
