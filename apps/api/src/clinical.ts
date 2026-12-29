@@ -155,7 +155,7 @@ export function clinicalApi(d: Deps) {
   }
   const releaseSlot = (c: Tx, bookingId: string) => c.query("update equipment_slots set active=false where booking_id=$1", [bookingId]);
 
-  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIOREX"; holdId?: string }) {
+  async function createBooking(p: Principal, i: { bookingId?: string; serviceId: string; patientKey: string; equipmentId: string; start: string; end: string; referralId?: string; referralItemId?: string; channel?: "DIRECT" | "KIORLY"; holdId?: string }) {
     requirePermission(p, "radiology.register");
     const id = i.bookingId ?? randomUUID(); const now = d.now(); const channel = i.channel ?? "DIRECT";
     return db.tenant(p.orgId, async (c) => {
@@ -167,7 +167,7 @@ export function clinicalApi(d: Deps) {
       const { radiologyManifest } = await import("@kiorly/radiology-domain");
       const mode = resolveOperatingMode(radiologyManifest, ctx);
       if (!mode.verticalAvailable) throw new DomainError("VERTICAL_NOT_AVAILABLE", mode.unavailableReasons.join(","));
-      if (channel === "KIOREX" && !marketplaceDecision(radiologyManifest, ctx).acceptNew) throw new DomainError("MARKETPLACE_CLOSED", "new marketplace bookings are not accepted");
+      if (channel === "KIORLY" && !marketplaceDecision(radiologyManifest, ctx).acceptNew) throw new DomainError("MARKETPLACE_CLOSED", "new marketplace bookings are not accepted");
       const pat = (await c.query("select 1 from patients where patient_key=$1", [i.patientKey])).rows[0]; if (!pat) throw new DomainError("NOT_FOUND", "patient");
       // referral or an approved walk-in
       let referral: ReferralRecord | null = null;
@@ -398,11 +398,13 @@ export function clinicalApi(d: Deps) {
       return e;
     });
     const results: { sop: string; duplicate: boolean }[] = [];
+    let newBytes = 0; // bytes this call added to the archive (a repeated instance adds nothing); recorded on the study reference for the storage overview
     const pacs = await pacsOf(p.orgId);
     try {
       for (const i of study.instances) {
         const r = await ingestInstance(pacs, i.bytes, { sopInstanceUid: i.sopInstanceUid, seriesInstanceUid: study.seriesInstanceUid, studyInstanceUid: study.studyInstanceUid, accessionNumber: ex.accession }, i.declaredSha256);
         results.push({ sop: i.sopInstanceUid, duplicate: r.duplicate });
+        if (!r.duplicate) newBytes += i.bytes.byteLength;
       }
     } catch (e) {
       if (["PACS_UNAVAILABLE", "PACS_TIMEOUT"].includes((e as DomainError).code)) {
@@ -416,7 +418,7 @@ export function clinicalApi(d: Deps) {
     const outcome = reconcileStudy({ accessionNumber: ex.accession, patientKey: ex.patient_key }, found.filter((s) => !setAside.has(s.studyInstanceUid)).map((s) => ({ ...s, patientKey: s.patientKey === "UNKNOWN" ? (study.patientKeyInStudy ?? ex.patient_key) : s.patientKey })));
     return db.tenant(p.orgId, async (c) => {
       const cur = await loadExam(c, p, examId, "radiology.acquire");
-      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation) values($1,$2,$3,$4,$5,$6) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome]);
+      await c.query("insert into study_refs(org_id,exam_id,study_instance_uid,accession,instance_count,reconciliation,bytes) values($1,$2,$3,$4,$5,$6,$7) on conflict (org_id,study_instance_uid) do update set instance_count=excluded.instance_count, reconciliation=excluded.reconciliation, bytes = case when study_refs.bytes is null and study_refs.instance_count > 0 then null else coalesce(study_refs.bytes,0) + excluded.bytes end where study_refs.exam_id=excluded.exam_id", [p.orgId, examId, study.studyInstanceUid, ex.accession, found.find((s) => s.studyInstanceUid === study.studyInstanceUid)?.instanceCount ?? 0, outcome, newBytes]);
       if (outcome !== "MATCHED") {
         if (cur.state === "ACQUIRED") await transitionRow(c, "exams", examMachine, examId, "study_mismatch", { key: `sm:${examId}:${cur.state_version}:${outcome}`, actor: p.userId, at: now });
         await audit(c, p.orgId, p.userId, "STUDY_RECONCILIATION_FAILED", "exam", examId, { outcome });
@@ -599,7 +601,7 @@ export function clinicalApi(d: Deps) {
       await d.onReportReleased?.(c, p, { reportId, versionNo: v.versionNo, examId: ex.id });
       // contracts 1.19.0 needs patientRef, contentHash and releasedAt. patientRef is the patient's per-centre Kiorly reference (Passport link), never the local key;
       // a patient with no Kiorly link has no Kiorly reader, so the event is then kept local (outbox.ts).
-      const kxRef = (await c.query("select kiorex_passport_ref from patients where patient_key=$1", [ex.patient_key])).rows[0]?.kiorex_passport_ref as string | null | undefined;
+      const kxRef = (await c.query("select kiorly_passport_ref from patients where patient_key=$1", [ex.patient_key])).rows[0]?.kiorly_passport_ref as string | null | undefined;
       await emit(c, p.orgId, "RadiologyReportReleased", { reportId, versionNo: v.versionNo, patientKey: ex.patient_key, contentHash: v.seal!.contentHash, releasedAt: now, ...(kxRef ? { patientRef: kxRef } : {}) }, `RadiologyReportReleased:${reportId}:${v.versionNo}`, now);
       let notified = false;
       if (ex.referral_id) {

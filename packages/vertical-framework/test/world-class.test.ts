@@ -57,7 +57,7 @@ test("S01: slots follow local opening hours, skip busy time widened by the turno
   assert.throws(() => freeSlots({ ...rule, timeZone: "Mars/Olympus" }, { from: NOW, to: NOW, now: NOW, busy: [] }), /time zone/);
 });
 test("S01: a hold blocks the slot until confirmed or expired; double booking is refused; resolutions are idempotent; payloads match the contract", () => {
-  const base = { holdId: "hold_1", product: "DENTAL" as const, orgRef: "org_1", serviceRef: "svc_clean", startsAt: "2027-03-01T08:00:00.000Z", endsAt: "2027-03-01T08:30:00.000Z", channel: "KIOREX_APP" as const, patientRef: "pt_1", depositRequiredMinor: depositFor(80000, { kind: "PERCENT", percent: 25 }), currency: "EGP" };
+  const base = { holdId: "hold_1", product: "DENTAL" as const, orgRef: "org_1", serviceRef: "svc_clean", startsAt: "2027-03-01T08:00:00.000Z", endsAt: "2027-03-01T08:30:00.000Z", channel: "KIORLY_APP" as const, patientRef: "pt_1", depositRequiredMinor: depositFor(80000, { kind: "PERCENT", percent: 25 }), currency: "EGP" };
   assert.equal(base.depositRequiredMinor, 20000);
   const h = placeHold(base, { now: NOW, bookings: [], holds: [] });
   assert.equal(h.state, "HELD"); assert.equal(h.holdExpiresAt, "2027-03-01T06:10:00.000Z");

@@ -19,7 +19,7 @@ import type { Principal } from "../apps/api/src/auth.ts";
 import { who, dicomLike, integrity } from "../apps/api/test/helpers.ts";
 
 const ADMIN = process.env.E2E_ADMIN_URL; if (!ADMIN) throw new Error("E2E_ADMIN_URL is required (a private Postgres; never a shared or live database)");
-if (/kiorly|kiorex_platform|kiorex_account/.test(new URL(ADMIN).pathname)) throw new Error("refusing a shared database name");
+if (/kiorly|kiorly_platform|kiorly_account/.test(new URL(ADMIN).pathname)) throw new Error("refusing a shared database name");
 const RUN = `${process.pid}_${Math.floor(Math.random() * 1e5)}`;
 const SECRET = "e2e-webhook-secret-0123456789abcdef", TOKEN = "e2e-token-secret-0123456789abcdef0123456";
 const results: { step: string; ok: boolean; detail?: string }[] = [];
@@ -65,12 +65,12 @@ async function call(base: string, token: string | null, method: string, path: st
 const R = (p: Principal, method: string, path: string, body?: unknown, key?: string) => call(RBASE, rt.sign(p, 600), method, path, body, key);
 const code = (r: { body: any }) => r.body?.code ?? r.body?.error;
 const must = async (r: Promise<{ status: number; body: any }>, what: string) => { const x = await r; if (x.status >= 300) throw new Error(`${what}: ${x.status} ${JSON.stringify(x.body).slice(0, 300)}`); return x.body; };
-const svc = (org: string): Principal => ({ userId: "kiorex-platform", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
+const svc = (org: string): Principal => ({ userId: "kiorly-marketplace", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
 const waitFor = async (pred: () => boolean, ms = 20_000) => { const t = Date.now(); while (Date.now() - t < ms) { if (pred()) return true; await sleep(200); } return false; };
 
 async function radiologySite(label: string, connected: boolean) {
   const id = `${label}_${randomUUID().slice(0, 6)}`; const A = who.kiorly(id), adm = who.admin(id);
-  await must(R(A, "POST", "/v1/admin/organizations", { id, name: id, orgCode: id.replace(/[^a-z0-9]/gi, "").slice(-5).toUpperCase(), structure: "INDEPENDENT_ORGANIZATION", kiorex: connected ? "CONNECTED" : "DISCONNECTED", hostVerticals: [] }), "provision");
+  await must(R(A, "POST", "/v1/admin/organizations", { id, name: id, orgCode: id.replace(/[^a-z0-9]/gi, "").slice(-5).toUpperCase(), structure: "INDEPENDENT_ORGANIZATION", kiorly: connected ? "CONNECTED" : "DISCONNECTED", hostVerticals: [] }), "provision");
   const s = { orgId: id, branchId: `${id}_b`, deptId: `${id}_d`, ct: `${id}_ctm`, ctService: `${id}_ct`, patientKey: "" };
   await must(R(adm, "POST", "/v1/branches", { id: s.branchId, name: "Main" }), "branch");
   await must(R(adm, "POST", "/v1/departments", { id: s.deptId, branchId: s.branchId, type: "radiology", name: "Radiology" }), "department");
@@ -116,17 +116,17 @@ try {
   // ================= Flow 1: Clinic referral -> imaging -> released report -> patient view (connected centre) =================
   const S = await radiologySite("e2e", true);
   const pdb = new pg.Client({ connectionString: url(dbs.rad) }); await pdb.connect();
-  await pdb.query("update patients set kiorex_passport_ref='kxp_e2e_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]); // stands in for the Passport scan link (not exercised here)
+  await pdb.query("update patients set kiorly_passport_ref='kxp_e2e_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]); // stands in for the Passport scan link (not exercised here)
   const ev1 = issued("cr-e2e-1", 1, "clinic-pt-1");
-  const d1 = await R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: ev1 });
+  const d1 = await R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: ev1 });
   check("Clinic referral announced through the inbox (service identity)", d1.status === 200 && d1.body.outcome === "APPLIED", JSON.stringify(d1.body));
-  const d1b = await R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: ev1 });
+  const d1b = await R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: ev1 });
   check("failure path: the same event again is a duplicate (no second effect)", d1b.body.outcome === "DUPLICATE_IGNORED");
-  const staffDeliver = await R(who.reception(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-x", 1, "p") });
+  const staffDeliver = await R(who.reception(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: issued("cr-x", 1, "p") });
   check("failure path: a staff token cannot deliver inbound events", staffDeliver.status === 403);
-  const bad = await R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-1", patientKey: S.patientKey, consentToken: "wrong", procedureCode: "CT-HEAD", bodyRegion: "HEAD" });
+  const bad = await R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-1", patientKey: S.patientKey, consentToken: "wrong", procedureCode: "CT-HEAD", bodyRegion: "HEAD" });
   check("failure path: a wrong consent token is refused (422 REFERRAL_NOT_VALID)", bad.status === 422 && code(bad) === "REFERRAL_NOT_VALID", `${bad.status} ${code(bad)}`);
-  const acc = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-1", patientKey: S.patientKey, consentToken: "ct-cr-e2e-1-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept");
+  const acc = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-1", patientKey: S.patientKey, consentToken: "ct-cr-e2e-1-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept");
   check("reception accepts the referral with the patient's consent token (MANUALLY_CONFIRMED)", acc.trust === "MANUALLY_CONFIRMED", acc.referralId);
   const f1 = await examToSigned(S, acc.referralId); const reportId = await f1.rest();
   const rel = await must(R(f1.rad, "POST", `/v1/reports/${reportId}/release`, {}), "release");
@@ -143,8 +143,8 @@ try {
   check("patient read-through: the sealed document opens for the patient", doc.status === 200);
 
   // ================= Flow 2: critical finding with acknowledgement =================
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-e2e-2", 1, "clinic-pt-1") }), "announce 2");
-  const acc2 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-2", patientKey: S.patientKey, consentToken: "ct-cr-e2e-2-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 2");
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: issued("cr-e2e-2", 1, "clinic-pt-1") }), "announce 2");
+  const acc2 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-2", patientKey: S.patientKey, consentToken: "ct-cr-e2e-2-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 2");
   const f2 = await examToSigned(S, acc2.referralId); const rep2 = await f2.rest();
   const cf = await must(R(f2.rad, "POST", `/v1/reports/${rep2}/critical`, { description: "synthetic critical finding", responsibleClinicianId: "dr-ref", channels: ["PHONE_CALL"], chain: [{ level: 0, recipientUserId: "dr-ref", ackWithinMinutes: 10 }] }), "critical");
   const crit = await R(who.reception(S.orgId), "GET", "/v1/critical");
@@ -158,15 +158,15 @@ try {
   check("a critical finding never holds the report back (release succeeds; the acknowledgement loop runs separately)", blockedRelease.status === 200 && (rel2.status === 200 || rel2.status === 409), `release ${blockedRelease.status}, repeat ${rel2.status}`);
 
   // ================= Failure paths: cancel race, revoked consent, cross-tenant =================
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-e2e-3", 1, "clinic-pt-3") }), "announce 3");
-  const acc3 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-3", patientKey: S.patientKey, consentToken: "ct-cr-e2e-3-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 3");
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: issued("cr-e2e-3", 1, "clinic-pt-3") }), "announce 3");
+  const acc3 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-3", patientKey: S.patientKey, consentToken: "ct-cr-e2e-3-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 3");
   const f3 = await examToSigned(S, acc3.referralId);
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: announce("RadiologyReferralCancelled", "cr-e2e-3", { referralId: "cr-e2e-3", clinicId: "clinic-e2e", patientRef: "clinic-pt-3", version: 1, reasonCode: "CLINICAL_CHANGE", cancelledAt: new Date().toISOString() }) }), "cancel 3");
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: announce("RadiologyReferralCancelled", "cr-e2e-3", { referralId: "cr-e2e-3", clinicId: "clinic-e2e", patientRef: "clinic-pt-3", version: 1, reasonCode: "CLINICAL_CHANGE", cancelledAt: new Date().toISOString() }) }), "cancel 3");
   const st3 = await R(f3.tech, "POST", `/v1/exams/${f3.examId}/start`, {});
   check("race: a cancellation after booking stops the exam from starting (409 REFERRAL_WITHDRAWN)", st3.status === 409 && code(st3) === "REFERRAL_WITHDRAWN", `${st3.status} ${code(st3)}`);
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-e2e-4", 1, "clinic-pt-4") }), "announce 4");
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: announce("PatientConsentRevoked", "con-4", { patientId: "clinic-pt-4", consentId: "con-4", purposeCode: "CARE_COORDINATION", eventVersion: 1, tenantId: "t", correlationId: randomUUID() }) }), "revoke 4");
-  const acc4 = await R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-4", patientKey: S.patientKey, consentToken: "ct-cr-e2e-4-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" });
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: issued("cr-e2e-4", 1, "clinic-pt-4") }), "announce 4");
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: announce("PatientConsentRevoked", "con-4", { patientId: "clinic-pt-4", consentId: "con-4", purposeCode: "CARE_COORDINATION", eventVersion: 1, tenantId: "t", correlationId: randomUUID() }) }), "revoke 4");
+  const acc4 = await R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-4", patientKey: S.patientKey, consentToken: "ct-cr-e2e-4-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" });
   check("revoked consent: the announced referral can no longer be accepted (409 REFERRAL_WITHDRAWN)", acc4.status === 409 && code(acc4) === "REFERRAL_WITHDRAWN", `${acc4.status} ${code(acc4)}`);
   const T2 = await radiologySite("e2eb", true);
   const cross = await R(who.radiologist(T2.orgId), "GET", `/v1/reports/${reportId}`);
@@ -178,8 +178,8 @@ try {
 
   // ================= Kiorly offline, then back =================
   kxDown = true; const before = kxReceived.length;
-  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorex", event: issued("cr-e2e-5", 1, "clinic-pt-1") }), "announce 5");
-  const acc5 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorex", referralId: "cr-e2e-5", patientKey: S.patientKey, consentToken: "ct-cr-e2e-5-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 5");
+  await must(R(svc(S.orgId), "POST", "/v1/inbound/events", { source: "kiorly", event: issued("cr-e2e-5", 1, "clinic-pt-1") }), "announce 5");
+  const acc5 = await must(R(who.reception(S.orgId), "POST", "/v1/referral-intake/accept", { source: "kiorly", referralId: "cr-e2e-5", patientKey: S.patientKey, consentToken: "ct-cr-e2e-5-1", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }), "accept 5");
   const f5 = await examToSigned(S, acc5.referralId); const rep5 = await f5.rest();
   const rel5 = await R(f5.rad, "POST", `/v1/reports/${rep5}/release`, {});
   check("Kiorly offline: clinical work and release continue", rel5.status === 200);

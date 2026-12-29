@@ -1,5 +1,6 @@
 import { DomainError } from "@kiorly/radiology-domain";
 import { effectiveFlags } from "./pacs-integration.ts";
+import { kuxfFlags } from "./kuxf-flags.ts";
 import type { Db } from "./db.ts";
 import type { Principal } from "./auth.ts";
 import { requirePermission } from "./auth.ts";
@@ -8,7 +9,7 @@ import { requirePermission } from "./auth.ts";
  * Staff mobile app (Kiorly, `com.kiorly.app`) backend-for-frontend for Radiology.
  * `GET /v1/mobile/bootstrap` answers the same shape every Kiorly product answers: who, which organisation, which modules, which flags.
  * Modules and flags are derived on the server from the caller's permissions and the organisation's feature flags; the app only presents them.
- * A flag that is absent is OFF. Nothing here returns patient data.
+ * A radiology flag that is absent is OFF; the KUXF kill switches (`kuxf.*`) are always written, true or false. Nothing here returns patient data.
  */
 export const MOBILE_MODULES: readonly { key: string; permission: string; screens: readonly string[]; flag?: string }[] = [
   { key: "radiology.schedule", permission: "radiology.view", screens: ["/radiology/schedule"] },
@@ -35,6 +36,7 @@ export function mobileApi(db: Db, now: () => string) {
       // GA: the effective flags (defaults, the organisation's switches and launch gates), not only the explicit enabled list
       const eff = await effectiveFlags(c, p.orgId);
       const flags = Object.fromEntries(Object.entries(eff).filter(([, on]) => on).map(([k]) => [k, true]));
+      Object.assign(flags, await kuxfFlags(c, p.orgId)); // KUXF kill switches (W436): written true or false, the app treats an absent key as ON
       const masterOn = !!eff["radiology.enabled"];
       const modules = MOBILE_MODULES.map((m) => ({ key: m.key, enabled: masterOn && p.permissions.includes(m.permission) && (!m.flag || (eff[m.flag] ?? false)), screens: [...m.screens] }));
       return {

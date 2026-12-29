@@ -1,7 +1,7 @@
 // Lighthouse budget for the Radiology staff web and the public report pages (UX audit, 3 Dec 2026).
 // Boots both APIs on throwaway synthetic databases (same helpers as the tests), launches Playwright's Chromium with a debugging port and runs Lighthouse
 // (navigation, mobile emulation with simulated throttling, the Lighthouse default) against each page. Exits 1 when any budget is broken.
-//   RM_TEST_ADMIN_URL / KD_TEST_ADMIN_URL   test PostgreSQL;  KX_LIGHTHOUSE=<path to the lighthouse package> (default: a sibling kiorex-platform install)
+//   RM_TEST_ADMIN_URL / KD_TEST_ADMIN_URL   test PostgreSQL;  KX_LIGHTHOUSE=<path to the lighthouse package> (default: a sibling kiorly-marketplace install)
 //   KX_LIGHTHOUSE_OUT=<folder>   also writes one JSON summary there
 import { createRequire } from "node:module";
 import { writeFileSync, mkdirSync } from "node:fs";
@@ -9,7 +9,7 @@ import { createServer } from "node:net";
 import type { AddressInfo } from "node:net";
 
 const here = new URL(".", import.meta.url).pathname; const req = createRequire(here);
-const LH = process.env.KX_LIGHTHOUSE ?? `${here}../../../kiorex-platform/node_modules/lighthouse/core/index.js`;
+const LH = process.env.KX_LIGHTHOUSE ?? `${here}../../../kiorly-marketplace/node_modules/lighthouse/core/index.js`;
 const pw = (() => { for (const p of ["playwright", `${here}../../../node_modules/playwright`]) { try { return req(p); } catch { /* next */ } } throw new Error("playwright is required"); })();
 const lighthouse = (await import(LH)).default;
 

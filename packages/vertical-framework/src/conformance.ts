@@ -23,22 +23,22 @@ export function runConformance(m: VerticalManifest): ConformanceResult {
   const allEnt = m.entitlements.map((e) => e.key);
 
   for (const structure of m.organizationTypes) {
-    for (const kiorex of ["CONNECTED", "DISCONNECTED"] as const) {
+    for (const kiorly of ["CONNECTED", "DISCONNECTED"] as const) {
       const base: OperatingContext = {
-        structure, kiorex, country, grantedEntitlements: allEnt, enabledFlags: allFlags,
+        structure, kiorly, country, grantedEntitlements: allEnt, enabledFlags: allFlags,
         hostOrganizationVerticals: structure === "INTEGRATED_DEPARTMENT" ? ["clinic"] : [],
         marketplaceSwitches: { organization: true, branch: true, department: true, service: true },
-        kiorexReachable: true,
+        kiorlyReachable: true,
       };
       const r = resolveOperatingMode(m, base);
-      const tag = `${structure}/${kiorex}`;
-      check(r.hardKiorexDependency === false, `${tag}: hard Kiorly dependency`);
+      const tag = `${structure}/${kiorly}`;
+      check(r.hardKiorlyDependency === false, `${tag}: hard Kiorly dependency`);
       if (m.status === "SCAFFOLD") { check(!r.verticalAvailable, `${tag}: scaffold became available`); continue; }
       check(r.verticalAvailable, `${tag}: not available with everything granted: ${r.unavailableReasons.join(",")}`);
       const nonMarket = m.capabilities.filter((c) => !CAPABILITY_CATALOGUE[c].marketplaceFacing);
       check(nonMarket.every((c) => r.effectiveCapabilities.includes(c)), `${tag}: a non-marketplace capability is missing`);
-      if (kiorex === "DISCONNECTED") check(!r.marketplaceActive, `${tag}: marketplace active while disconnected`);
-      const down = resolveOperatingMode(m, { ...base, kiorexReachable: false });
+      if (kiorly === "DISCONNECTED") check(!r.marketplaceActive, `${tag}: marketplace active while disconnected`);
+      const down = resolveOperatingMode(m, { ...base, kiorlyReachable: false });
       check(nonMarket.every((c) => down.effectiveCapabilities.includes(c)), `${tag}: Kiorly outage removed a non-marketplace capability`);
       check(!down.marketplaceActive, `${tag}: marketplace accepting bookings while Kiorly unreachable`);
       const off = resolveOperatingMode(m, { ...base, enabledFlags: [] });
@@ -56,7 +56,7 @@ export function runConformance(m: VerticalManifest): ConformanceResult {
   }
   // Unsupported structure must not resolve as available.
   for (const s of STRUCTURES.filter((x) => !m.organizationTypes.includes(x))) {
-    const r = resolveOperatingMode(m, { structure: s, kiorex: "DISCONNECTED", country, grantedEntitlements: allEnt, enabledFlags: allFlags, hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true } });
+    const r = resolveOperatingMode(m, { structure: s, kiorly: "DISCONNECTED", country, grantedEntitlements: allEnt, enabledFlags: allFlags, hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true } });
     check(!r.verticalAvailable, `${s}: unsupported structure resolved as available`);
   }
   return { passed: failures.length === 0, failures, checks };

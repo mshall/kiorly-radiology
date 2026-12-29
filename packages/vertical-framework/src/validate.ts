@@ -8,7 +8,7 @@ export interface Issue { path: string; code: string; message: string }
 const ID_RE = /^[a-z][a-z0-9-]{1,31}$/;
 const KEY_RE = /^[a-z][a-z0-9_.-]*$/;
 const EVENT_RE = /^[A-Z][A-Za-z0-9]+$/;
-/** Legacy integration event names (Clinic's original UPPER_SNAKE events in kiorex-contracts). New events are PascalCase. */
+/** Legacy integration event names (Clinic's original UPPER_SNAKE events in kiorly-contracts). New events are PascalCase. */
 const LEGACY_EVENT_RE = /^[A-Z][A-Z0-9]*(_[A-Z0-9]+)+$/;
 const LIVE: ReadonlySet<string> = new Set(["BETA", "GA"]);
 const COUNTRY_RE = /^([A-Z]{2}|\*)$/;

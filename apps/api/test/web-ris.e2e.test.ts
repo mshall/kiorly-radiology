@@ -12,7 +12,7 @@ import { buildServer } from "../src/http.ts";
 /** Real browser pass over the RIS workspaces: drag-to-reschedule calendar, technician, reporting (template, sign, release, sealed document, share, public pages), critical results, billing, onboarding; then axe in light, dark, Arabic RTL and phone. */
 const here = new URL(".", import.meta.url).pathname; const req = createRequire(here);
 const find = (c: string[]) => c.find((p) => existsSync(p));
-const AXE = find([process.env.AXE_CORE_PATH ?? "", `${here}../../../node_modules/axe-core/axe.min.js`, `${here}../../../../kiorly-lab/node_modules/axe-core/axe.min.js`, `${here}../../../../kiorex-platform/node_modules/axe-core/axe.min.js`].filter(Boolean));
+const AXE = find([process.env.AXE_CORE_PATH ?? "", `${here}../../../node_modules/axe-core/axe.min.js`, `${here}../../../../kiorly-lab/node_modules/axe-core/axe.min.js`, `${here}../../../../kiorly-marketplace/node_modules/axe-core/axe.min.js`].filter(Boolean));
 let pw: any = null; try { pw = req("playwright"); } catch { try { pw = req(`${here}../../../../node_modules/playwright`); } catch { /* */ } }
 let w: World; let server: ReturnType<typeof buildServer>; let base = ""; let browser: any; let ok = false;
 before(async () => {
@@ -98,7 +98,7 @@ test("Reporting through the browser: template, save, sign, release, sealed docum
 test("Pre-exam in the browser: ID checked, safety screening by the radiologist (technologist refused when a physician must decide), placed on the booked machine, started", async (ctx) => {
   if (!ok) return ctx.skip("browser tooling not available");
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ui_pre" }); const recep = who.reception(s.orgId);
-  const clinic = `clinic_${s.orgId}`; await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CPR", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
+  const clinic = `clinic_${s.orgId}`; await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CPR", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" });
   const ref = await w.app.issueDigitalReferral(who.doctor(clinic), { referralId: "ref_pre", patientKey: s.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
   await w.app.claim(recep, { reference: ref.secureReference, patientProof: `ok:${s.patientKey}` });
   const bk = await w.app.createBooking(recep, { serviceId: s.ctService, patientKey: s.patientKey, equipmentId: s.ct, ...slot("14"), referralId: "ref_pre", referralItemId: "i1" });

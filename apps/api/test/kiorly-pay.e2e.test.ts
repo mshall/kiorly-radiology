@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { randomUUID } from "node:crypto";
-import { signControlPlaneRequest, signWebhook, validateEvent, verifyControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
+import { CONTROL_PLANE_PRODUCT_KEY_HEADER, signControlPlaneRequest, signWebhook, validateEvent, verifyControlPlaneRequest, verifyWebhook } from "@kiorly/contracts";
 import { createPayClient } from "@kiorly/pay-contract/client";
 import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
@@ -23,13 +23,13 @@ const pay = createServer((req, res) => {
     const send = (s: number, o: unknown) => { res.statusCode = s; res.setHeader("content-type", "application/json"); res.end(JSON.stringify(o)); };
     if (!payUp) return send(503, { code: "INTERNAL", message: "down" });
     const v = verifyControlPlaneRequest({ secret: PRODUCT_SECRET, method: req.method!, path: req.url!, body, headers: req.headers as never });
-    if (!v.ok || (req.headers["x-kiorly-product-key"] ?? req.headers["x-kiorex-product-key"]) !== PRODUCT_KEY) return send(401, { code: "UNKNOWN_PRODUCT_KEY", message: "bad signature" });
+    if (!v.ok || req.headers[CONTROL_PLANE_PRODUCT_KEY_HEADER.toLowerCase()] !== PRODUCT_KEY) return send(401, { code: "UNKNOWN_PRODUCT_KEY", message: "bad signature" });
     calls.push({ path: req.url!, body });
     const key = req.headers["idempotency-key"] as string | undefined; if (req.method === "POST" && !key) return send(400, { code: "IDEMPOTENCY_KEY_REQUIRED" });
     if (key && byKey.has(`${req.url}|${key}`)) return send(201, byKey.get(`${req.url}|${key}`));
     const b = body ? JSON.parse(body) : {}; const base = "/api/v1/kiorly-pay/v1";
     let m: RegExpMatchArray | null;
-    if (req.url === `${base}/payment-links`) { // kiorex-platform c4f93d02: the link's intent is created up front and returned as intentId
+    if (req.url === `${base}/payment-links`) { // kiorly-marketplace c4f93d02: the link's intent is created up front and returned as intentId
       const intentId = `pi_${randomUUID().slice(0, 8)}`; const it: Intent = { id: intentId, orgId: b.merchantRef.orgId, merchantId: b.merchantRef.merchantId, subject: b.subject, amountMinor: b.amount.amountMinor, currency: b.amount.currency, status: "REQUIRES_METHOD", captured: 0, refunded: 0, seq: 0 };
       intents.set(intentId, it); const id = `pl_${randomUUID().slice(0, 8)}`; const out = { id, intentId, url: `https://pay.example/l/${id}`, qr: { kind: "LINK", content: `https://pay.example/l/${id}` }, expiresAt: new Date(Date.now() + 72 * 3600e3).toISOString(), status: "ACTIVE" };
       byKey.set(`${req.url}|${key}`, out); return send(201, out);
@@ -65,9 +65,9 @@ const FLAGS = ["radiology.enabled", "radiology.marketplace", "radiology.kiorly_p
 const enable = (s: Site) => w.app.setConfig(who.kiorly(s.orgId), "flags", { enabled: FLAGS, gateEvidence: Object.fromEntries(FLAGS.map((f) => [f, "TEST-GATE"])) }, "enable");
 const merchants = (s: Site) => w.app.setConfig(who.kiorly(s.orgId), "kiorly_pay", { standaloneMerchantId: `m_a_${s.orgId}`, marketplaceMerchantId: `m_b_${s.orgId}`, currency: "EGP", country: "EG" }, "onboarded with Kiorly Pay");
 const daySlot = (k: number) => { const s = new Date(Date.UTC(2027, 0, 11 + Math.floor(k / 8), 8 + (k % 8) * 1, 0)); return { start: s.toISOString(), end: new Date(s.getTime() + 30 * 60000).toISOString() }; };
-let n = 0; const booking = async (s: Site, channel: "DIRECT" | "KIOREX" = "DIRECT") => {
+let n = 0; const booking = async (s: Site, channel: "DIRECT" | "KIORLY" = "DIRECT") => {
   const r = who.reception(s.orgId); const b = await w.app.createBooking(r, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...daySlot(n++) }); // one booking per hour, a new day every 8 bookings
-  if (channel === "KIOREX") await sql("update bookings set channel='KIOREX' where id=$1", [b.bookingId]);
+  if (channel === "KIORLY") await sql("update bookings set channel='KIORLY' where id=$1", [b.bookingId]);
   return { id: b.bookingId as string, amount: Number((await sql("select amount_minor from payments where booking_id=$1", [b.bookingId]))[0].amount_minor) };
 };
 const payment = async (bookingId: string) => (await sql("select state, paid_minor, refunded_minor from payments where booking_id=$1", [bookingId]))[0];
@@ -121,7 +121,7 @@ test("full payment after the deposit closes the booking; the ledger mirrors exac
 });
 
 test("model B stays off: a booking that came through Kiorly cannot be paid online until founder decision FD-R05 (listing, price display, commission); nothing reaches the gateway", async () => {
-  const b = await booking(S, "KIOREX"); const before = calls.length;
+  const b = await booking(S, "KIORLY"); const before = calls.length;
   const r = await call(who.reception(S.orgId), "POST", `/v1/bookings/${b.id}/online-payments`, { purpose: "FULL" });
   assert.equal(r.status, 409); assert.equal(r.body.error, "MARKETPLACE_PAYMENT_NOT_ENABLED");
   assert.equal(calls.length, before, "no intent was created"); assert.equal(await psp(S.orgId, "MARKETPLACE"), 0);

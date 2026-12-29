@@ -16,7 +16,7 @@ export interface Service { serviceRef: string; name: string; nameAr?: string; du
 export interface Slot { startsAt: string; endsAt: string; clinicianRef?: string }
 export interface FormDue { templateRef: string; version: number; kind: "INTAKE" | "CONSENT" | "QUESTIONNAIRE" | "OUTCOME"; title: string; titleAr?: string; dueBy?: string; reason: "BEFORE_VISIT" | "OUTCOME_CHECK" | "CONSENT"; lastSubmittedAt?: string; scores?: unknown[] }
 export interface Hold { holdId: string; status: "HELD" | "CONFIRMED" | "EXPIRED" | "RELEASED"; expiresAt: string; bookingRef?: string; depositRequiredMinor?: number; currency?: string }
-export interface HoldRequest { holdRef: string; product: VerticalProduct; orgRef: string; clinicianRef?: string; serviceRef: string; startsAt: string; endsAt: string; channel: "KIOREX_APP" | "WEB_WIDGET"; patientRef?: string }
+export interface HoldRequest { holdRef: string; product: VerticalProduct; orgRef: string; clinicianRef?: string; serviceRef: string; startsAt: string; endsAt: string; channel: "KIORLY_APP" | "WEB_WIDGET"; patientRef?: string }
 
 export interface VerticalPorts {
   product: VerticalProduct;
@@ -143,7 +143,7 @@ export async function handleVerticalRequest(req: VerticalRequest, ports: Vertica
     if (m === "POST" && parts.length === 1) return run(async () => {
       if (!ports.createHold) return notServed(); const o = await org("online_booking", false, body.orgRef); if (typeof o !== "string") return o;
       const h = body as unknown as HoldRequest;
-      if (!REF.test(String(h.holdRef ?? "")) || h.product !== ports.product || (h.orgRef !== undefined && h.orgRef !== o) || !REF.test(String(h.serviceRef ?? "")) || !ISO.test(String(h.startsAt ?? "")) || !ISO.test(String(h.endsAt ?? "")) || !["KIOREX_APP", "WEB_WIDGET"].includes(String(h.channel)) || (h.patientRef !== undefined && !REF.test(String(h.patientRef))))
+      if (!REF.test(String(h.holdRef ?? "")) || h.product !== ports.product || (h.orgRef !== undefined && h.orgRef !== o) || !REF.test(String(h.serviceRef ?? "")) || !ISO.test(String(h.startsAt ?? "")) || !ISO.test(String(h.endsAt ?? "")) || !["KIORLY_APP", "WEB_WIDGET"].includes(String(h.channel)) || (h.patientRef !== undefined && !REF.test(String(h.patientRef))))
         return err(400, "INVALID_INPUT", "holdRef, product, orgRef, serviceRef, startsAt, endsAt and channel are required (organisation-local patientRef only)");
       return { status: 201, body: pick(await ports.createHold!(o, { ...h, orgRef: o }, caller), HOLD_KEYS) };
     });

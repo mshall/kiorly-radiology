@@ -11,7 +11,7 @@ import { join, resolve } from "node:path";
 const { archFitness } = createRequire(import.meta.url)("@kiorly/engines/testkit") as { archFitness: any };
 const root = resolve(import.meta.dirname, ".."); const file = join(import.meta.dirname, "engine-fitness-baseline.json");
 const baseline = (() => { try { return JSON.parse(readFileSync(file, "utf8")); } catch { return { engineImports: [], modules: [], duplicates: [] }; } })();
-const r = archFitness.productFitness({ root, moduleRoots: [], baseline });
+const r = archFitness.productFitness({ root, moduleRoots: [], baseline, typescriptFrom: [join(root, "tools", "ts-api")] });
 
 test("scans the real runtime sources of both products", () => assert.ok(r.files > 40, `scanned ${r.files} files`));
 test("regenerates the baseline on request", { skip: !process.env.UPDATE_BASELINE }, () => writeFileSync(file, JSON.stringify({ engineImports: r.engineImports.found, modules: r.modules.found, duplicates: r.duplicates.found }, null, 2) + "\n"));

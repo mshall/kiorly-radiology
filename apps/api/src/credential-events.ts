@@ -12,7 +12,7 @@ import { rowToCredential } from "./credentials.ts";
  * kind, the status, the validity date and the source only: no name, no licence number, no issuer, no document (ADR-029: nothing licence-bearing
  * reaches a Passport token; this is an event to Kiorly ops, not a claim). Statuses: VERIFIED (four-eyes verification), REVOKED, EXPIRING (once
  * per credential and expiry date, when the first expiry alert is raised), EXPIRED. SUSPENDED has no contract status and sends nothing.
- * Delivery needs the Kiorly receiver to accept the type from the radiology source (kiorex-platform RADIOLOGY_SOURCE_EVENTS) before the founder
+ * Delivery needs the Kiorly receiver to accept the type from the radiology source (kiorly-marketplace RADIOLOGY_SOURCE_EVENTS) before the founder
  * switches the flag on.
  */
 export const FLAG_CREDENTIAL_EVENTS = "radiology.credential_events";

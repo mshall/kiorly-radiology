@@ -394,12 +394,12 @@ test("radiology manifest passes the framework conformance suite across all four 
 
 test("the four combinations run through one engine definition: Kiorly disconnected keeps every internal capability", () => {
   const m = radiologyManifest;
-  const base = (structure: OperatingContext["structure"], kiorex: OperatingContext["kiorex"]): OperatingContext => ({
-    structure, kiorex, country: "EG", grantedEntitlements: m.entitlements.map((e) => e.key), enabledFlags: m.featureFlags.map((f) => f.key),
-    hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true }, kiorexReachable: kiorex === "CONNECTED",
+  const base = (structure: OperatingContext["structure"], kiorly: OperatingContext["kiorly"]): OperatingContext => ({
+    structure, kiorly, country: "EG", grantedEntitlements: m.entitlements.map((e) => e.key), enabledFlags: m.featureFlags.map((f) => f.key),
+    hostOrganizationVerticals: ["clinic"], marketplaceSwitches: { organization: true, branch: true, department: true, service: true }, kiorlyReachable: kiorly === "CONNECTED",
   });
   const results = (["INDEPENDENT_ORGANIZATION", "INTEGRATED_DEPARTMENT"] as const).flatMap((s) => (["CONNECTED", "DISCONNECTED"] as const).map((k) => resolveOperatingMode(m, base(s, k))));
-  assert.ok(results.every((r) => r.verticalAvailable && !r.hardKiorexDependency));
+  assert.ok(results.every((r) => r.verticalAvailable && !r.hardKiorlyDependency));
   assert.deepEqual(results.map((r) => r.marketplaceActive), [true, false, true, false]);
   const internal = results.map((r) => r.effectiveCapabilities.filter((c) => c !== "marketplace-publishing" && c !== "patient-results-access").length);
   assert.equal(new Set(internal).size, 1);

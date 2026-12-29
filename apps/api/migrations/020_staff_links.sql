@@ -1,4 +1,4 @@
--- Staff sign-in through Kiorex Passport (4 Dec 2026, additive). A centre admin invites a person by phone and role; the first Passport sign-in with that
+-- Staff sign-in through Kiorly Passport (4 Dec 2026, additive). A centre admin invites a person by phone and role; the first Passport sign-in with that
 -- VERIFIED phone binds the Passport subject; afterwards the subject alone signs in. Passport proves identity, this table grants access. No clinical data.
 create table if not exists staff_links (
   org_id text not null, id text not null, role text not null, phone text, display_name text, passport_sub text,

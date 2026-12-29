@@ -62,7 +62,7 @@ export interface Site { orgId: string; branchId: string; deptId: string; ctServi
 export async function buildSite(w: World, o: { structure: "INDEPENDENT_ORGANIZATION" | "INTEGRATED_DEPARTMENT"; connected: boolean; label?: string }): Promise<Site> {
   const id = `${o.label ?? "org"}_${randomUUID().slice(0, 8)}`; const code = id.replace(/[^a-z0-9]/gi, "").slice(-5).toUpperCase().padStart(3, "X");
   const A = who.kiorly(id), adm = who.admin(id);
-  await w.app.provisionOrganization(A, { id, name: id, orgCode: code, structure: o.structure, kiorex: o.connected ? "CONNECTED" : "DISCONNECTED", hostVerticals: o.structure === "INTEGRATED_DEPARTMENT" ? ["clinic", "pharmacy"] : [] });
+  await w.app.provisionOrganization(A, { id, name: id, orgCode: code, structure: o.structure, kiorly: o.connected ? "CONNECTED" : "DISCONNECTED", hostVerticals: o.structure === "INTEGRATED_DEPARTMENT" ? ["clinic", "pharmacy"] : [] });
   const s: Site = { orgId: id, branchId: `${id}_b`, deptId: `${id}_d`, ctService: `${id}_ct`, usService: `${id}_us`, ct: `${id}_ctm`, us: `${id}_usm`, patientKey: "" };
   await w.app.addBranch(adm, { id: s.branchId, name: "Main" });
   await w.app.addDepartment(adm, { id: s.deptId, branchId: s.branchId, type: "radiology", name: "Radiology" });
@@ -95,7 +95,7 @@ export const slot = (hh: string, mm = "00", len = 30) => { const s = new Date(`2
 /** Runs one complete, valid clinical flow with the doctor's digital referral. Returns ids for further assertions. */
 export async function fullFlow(w: World, s: Site, o: { hh?: string; until?: "acquired" } = {}): Promise<any> {
   const clinic = `clinic_${s.orgId}`; const doc = who.doctor(clinic);
-  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLN", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" }).catch(() => undefined);
+  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLN", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" }).catch(() => undefined);
   const refId = `ref_${randomUUID().slice(0, 8)}`;
   const issued = await w.app.issueDigitalReferral(doc, { referralId: refId, patientKey: s.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
   const recep = who.reception(s.orgId), tech = who.tech(s.orgId), rad = who.radiologist(s.orgId);

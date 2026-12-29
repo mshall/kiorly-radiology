@@ -1,5 +1,4 @@
 import { signControlPlaneRequest, type RegistryResolver } from "@kiorly/contracts";
-import { withKiorlyEnv } from "./env-alias.ts";
 
 const PATH = "/api/v1/identity-resolver/matches";
 
@@ -8,7 +7,7 @@ const PATH = "/api/v1/identity-resolver/matches";
  * UNMAPPED. Names are not sent: the registry matches on licence registrations and the Passport subject only.
  */
 export function registryResolver(raw: Record<string, string | undefined> = process.env, send: typeof fetch = fetch): RegistryResolver | undefined {
-  const env = withKiorlyEnv(raw);
+  const env = raw;
   const base = env.KIORLY_IDENTITY_URL?.replace(/\/+$/, "");
   const productKey = env.KIORLY_IDENTITY_PRODUCT_KEY;
   const productSecret = env.KIORLY_IDENTITY_PRODUCT_SECRET;

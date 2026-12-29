@@ -1,9 +1,12 @@
-# G7 version drift: the Radiology API must stay compatible with the Kiorly Pay contract (@kiorly/pay-contract ^1.3.0), checked by the contract's own tool.
+# G7 version drift: the Radiology API must stay compatible with the Kiorly Pay contract (@kiorly/pay-contract ^2.0.0), checked by the contract's own tool.
 # Lightweight on purpose: no database, no deploy. The full suites run on a private PostgreSQL (see README).
 name: kiorly-pay-compat
 on:
   push: { branches: [main] }
   pull_request:
+permissions:
+  contents: read
+
 concurrency:
   group: pay-compat-${{ github.ref }}
   # Superseded PR runs are cancelled; main runs are never cancelled (kx-test deploy hangs off main CI).
@@ -12,10 +15,11 @@ concurrency:
 jobs:
   compat:
     runs-on: ubuntu-latest
+    timeout-minutes: 20   # P95 run is about 7 min; an unbounded job can hold one of the 20 account job slots for up to 6 h
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: mshall/kiorly-workspace/.github/actions/setup-node-cached@48179f42512f9631b972e648716e553bdc32052d
         with:
-          node-version: "24"
+          node-version: "26"
           install-command: npm ci --no-audit --no-fund --ignore-scripts
-      - run: npx kiorly-pay-compat --package apps/api/package.json --require ^1.3.0
+      - run: npx kiorly-pay-compat --package apps/api/package.json --require ^2.0.0

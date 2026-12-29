@@ -51,8 +51,8 @@ test("providers list only declared fields and only organisations with online boo
 });
 test("forms due, holds (1.56.0 routes may name the organisation in the body), domain errors keep their codes, unserved routes say so", async () => {
   assert.equal(((await handleVerticalRequest(req("GET", "/patients/pk_1/forms-due", { org: "org_a" }), ports)).body as { items: unknown[] }).items.length, 1);
-  assert.equal((await handleVerticalRequest(req("POST", "/holds", { body: { holdRef: "h2", product: "DENTAL", orgRef: "org_a", serviceRef: "ct", startsAt: "2027-01-10T08:00:00Z", endsAt: "2027-01-10T08:30:00Z", channel: "KIOREX_APP" } }), ports)).status, 400, "wrong product");
-  const h = await handleVerticalRequest(req("POST", "/holds", { body: { holdRef: "h3", product: "RADIOLOGY", orgRef: "org_a", serviceRef: "ct", startsAt: "2027-01-10T08:00:00Z", endsAt: "2027-01-10T08:30:00Z", channel: "KIOREX_APP", patientRef: "pk_1" } }), ports);
+  assert.equal((await handleVerticalRequest(req("POST", "/holds", { body: { holdRef: "h2", product: "DENTAL", orgRef: "org_a", serviceRef: "ct", startsAt: "2027-01-10T08:00:00Z", endsAt: "2027-01-10T08:30:00Z", channel: "KIORLY_APP" } }), ports)).status, 400, "wrong product");
+  const h = await handleVerticalRequest(req("POST", "/holds", { body: { holdRef: "h3", product: "RADIOLOGY", orgRef: "org_a", serviceRef: "ct", startsAt: "2027-01-10T08:00:00Z", endsAt: "2027-01-10T08:30:00Z", channel: "KIORLY_APP", patientRef: "pk_1" } }), ports);
   assert.equal(h.status, 201); assert.deepEqual(holds, ["h3"]);
   const c = await handleVerticalRequest(req("POST", "/holds/hold_1/confirm", { body: {}, org: "org_a" }), ports); assert.equal(c.status, 409); assert.equal((c.body as { code: string }).code, "HOLD_EXPIRED");
   const n = await handleVerticalRequest(req("GET", "/patients/pk_1/plans", { org: "org_a" }), ports); assert.equal(n.status, 404); assert.equal((n.body as { code: string }).code, "ROUTE_NOT_SERVED");

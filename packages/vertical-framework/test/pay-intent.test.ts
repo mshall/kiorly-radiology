@@ -5,7 +5,7 @@ import { DomainError, cancelOpenIntents, payClientOf, payError, payKey, payments
 import type { PayClientPort } from "../src/index.ts";
 
 const calls: { op: string; key?: string; body?: unknown }[] = [];
-let fail: unknown = null; let linkUrl = "https://pay.kiorex.example/checkout/abc"; let noIntent = false;
+let fail: unknown = null; let linkUrl = "https://pay.kiorly.example/checkout/abc"; let noIntent = false;
 const gw: PayClientPort = {
   async createIntent() { throw new Error("unused"); },
   async createPaymentLink(x: any, c?: any) { calls.push({ op: "link", key: c?.idempotencyKey, body: x }); if (fail) throw fail; return { id: "lnk_1", url: linkUrl, ...(noIntent ? {} : { intentId: "pi_1" }) } as never; },
@@ -40,9 +40,9 @@ test("client and errors: not configured, gateway refusal code, unreachable; no s
 
 test("pay link: intent id required, checkout host allow-listed, refusals mapped, idempotency key passed", async () => {
   const r = await startPaymentLink(gw, { orgId: "o1", merchantId: "m_a", subject: { type: "radiology_booking", id: "b1" }, amountMinor: 5000, currency: "EGP", idempotencyKey: "rad.b1.DEPOSIT.0" });
-  assert.deepEqual(r, { intentId: "pi_1", checkoutUrl: "https://pay.kiorex.example/checkout/abc", status: "REQUIRES_METHOD" }); assert.equal(calls.at(-1)!.key, "rad.b1.DEPOSIT.0");
+  assert.deepEqual(r, { intentId: "pi_1", checkoutUrl: "https://pay.kiorly.example/checkout/abc", status: "REQUIRES_METHOD" }); assert.equal(calls.at(-1)!.key, "rad.b1.DEPOSIT.0");
   noIntent = true; await assert.rejects(startPaymentLink(gw, { orgId: "o1", merchantId: "m", subject: { type: "t", id: "b1" }, amountMinor: 1, currency: "EGP", idempotencyKey: "k" }), (e: DomainError) => e.code === "PAY_UNAVAILABLE"); noIntent = false;
-  process.env.PAY_REDIRECT_HOSTS = "pay.kiorex.example"; linkUrl = "https://evil.example/pay"; await assert.rejects(startPaymentLink(gw, { orgId: "o1", merchantId: "m", subject: { type: "t", id: "b1" }, amountMinor: 1, currency: "EGP", idempotencyKey: "k" }), (e: DomainError) => e.code === "CHECKOUT_HOST_NOT_ALLOWED"); linkUrl = "https://pay.kiorex.example/checkout/abc"; delete process.env.PAY_REDIRECT_HOSTS;
+  process.env.PAY_REDIRECT_HOSTS = "pay.kiorly.example"; linkUrl = "https://evil.example/pay"; await assert.rejects(startPaymentLink(gw, { orgId: "o1", merchantId: "m", subject: { type: "t", id: "b1" }, amountMinor: 1, currency: "EGP", idempotencyKey: "k" }), (e: DomainError) => e.code === "CHECKOUT_HOST_NOT_ALLOWED"); linkUrl = "https://pay.kiorly.example/checkout/abc"; delete process.env.PAY_REDIRECT_HOSTS;
   fail = { status: 409, body: { code: "MERCHANT_INACTIVE" } }; await assert.rejects(startPaymentLink(gw, { orgId: "o1", merchantId: "m", subject: { type: "t", id: "b1" }, amountMinor: 1, currency: "EGP", idempotencyKey: "k" }), (e: DomainError) => e.code === "PAY_MERCHANT_INACTIVE"); fail = null;
   await assert.rejects(startPaymentLink(gw, { orgId: "o1", merchantId: "m", subject: { type: "t", id: "b1" }, amountMinor: 0, currency: "EGP", idempotencyKey: "k" }), (e: DomainError) => e.code === "NOTHING_DUE");
 });

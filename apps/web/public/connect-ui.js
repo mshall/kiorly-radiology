@@ -6,7 +6,7 @@ export function initConnect({ api, tr, errText, el, $, confirm }) {
   if (!box) return { load: async () => {} };
   const say = (t, bad) => { msg.textContent = t; msg.className = bad ? "err" : "hint"; };
   const tag = (text, cls) => el("span", text, cls ? `tag ${cls}` : "tag");
-  const STEP_CLS = { done: "ok", action_needed: "warn", waiting_kiorex: "", blocked: "bad" };
+  const STEP_CLS = { done: "ok", action_needed: "warn", waiting_kiorly: "", blocked: "bad" };
   let v = null;
 
   function render() {

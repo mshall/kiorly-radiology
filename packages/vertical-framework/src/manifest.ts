@@ -18,6 +18,8 @@ export interface FeatureFlagDef {
   defaultOn: boolean;
   /** Needs gate evidence before it can be on in production (ADR-024). */
   launchLocked: boolean;
+  /** SP-5: owner of the flag decision (product lane). */
+  owner?: string;
 }
 export interface NavItem { id: string; labelKey: string; route: string; permission: string }
 export interface WidgetDef { id: string; labelKey: string; permission: string }
@@ -27,7 +29,7 @@ export interface EventDef { name: string; version: string; description: string }
 export interface DependencyDef { vertical: string; range: string }
 /**
  * KVF 1.1 (ADR-074 addendum): binds the two framework roles to flag keys that already exist in the Kiorly control-plane
- * catalogue (`kiorex-contracts/flags/catalogue.json`, ADR-023), so a live product never needs a second flag naming scheme.
+ * catalogue (`kiorly-contracts/flags/catalogue.json`, ADR-023), so a live product never needs a second flag naming scheme.
  * Defaults: `<id>.enabled` and `<id>.marketplace`. `enabled: null` means the vertical has no master flag (a base product
  * gated by entitlement only); allowed only for BETA and GA verticals.
  */

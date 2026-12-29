@@ -13,7 +13,7 @@ const dicomLike = (s: string) => { const b = new Uint8Array(140); b.set(new Text
 
 export async function seedDemo(app: App, o: { orgId: string; orgName?: string; orgCode?: string; date: string; registerStudy?: (uid: string, patientKey: string) => void }) {
   const kiorly: Principal = { userId: "kiorly-admin", orgId: o.orgId, role: "KIORLY_ADMIN", permissions: [], departmentIds: "*" };
-  const onboarded = await app.onboardOrganization(kiorly, { id: o.orgId, name: o.orgName ?? "Demo Imaging Centre", orgCode: o.orgCode ?? "DEMO", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED", modalities: ["XRAY", "US", "CT"], equipmentAe: { CT: "DEMO_CT", XRAY: "DEMO_DX", US: "DEMO_US" }, releasePolicy: { releaseRequiresPayment: false, peerReviewRequired: false, notifyPatient: true, patientImages: false } });
+  const onboarded = await app.onboardOrganization(kiorly, { id: o.orgId, name: o.orgName ?? "Demo Imaging Centre", orgCode: o.orgCode ?? "DEMO", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED", modalities: ["XRAY", "US", "CT"], equipmentAe: { CT: "DEMO_CT", XRAY: "DEMO_DX", US: "DEMO_US" }, releasePolicy: { releaseRequiresPayment: false, peerReviewRequired: false, notifyPatient: true, patientImages: false } });
   const P = (userId: string, perms: string[], extra: Partial<Principal> = {}): Principal => ({ userId, orgId: o.orgId, role: "STAFF", permissions: perms, departmentIds: "*", ...extra });
   const admin = P("demo-admin", ["radiology.view", "radiology.admin", "radiology.equipment.manage", "radiology.finance.view", "radiology.register"]);
   const recep = P("demo-reception", ["radiology.view", "radiology.register"], { clinicalRole: "RECEPTIONIST" });

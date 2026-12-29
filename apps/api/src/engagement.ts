@@ -328,7 +328,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
       const inv = (await c.query("select * from survey_invitations where org_id=$1 and survey_ref=$2", [orgId, surveyRef])).rows[0]; if (!inv) throw new DomainError("NOT_FOUND", "survey");
       const prior = (await c.query("select id from feedback_responses where org_id=$1 and booking_id=$2", [orgId, inv.booking_id])).rows[0];
       if (prior) { if (prior.id === r.responseId) return { recorded: true, replayed: true }; throw new DomainError("ALREADY_ANSWERED", "this visit already has an answer"); }
-      await recordFeedback(c, orgId, "kiorex-survey-page", inv.booking_id, inv.patient_key, { nps: r.nps, ...(r.comment ? { comment: r.comment.slice(0, 1000) } : {}) }, "PATIENT_APP", r.responseId);
+      await recordFeedback(c, orgId, "kiorly-survey-page", inv.booking_id, inv.patient_key, { nps: r.nps, ...(r.comment ? { comment: r.comment.slice(0, 1000) } : {}) }, "PATIENT_APP", r.responseId);
       return { recorded: true, replayed: false };
     });
   }
@@ -347,7 +347,7 @@ export function engagementApi(d: Deps, x: { createBooking: Book; bookingEvent: E
         [orgId, r.ratingId, r.providerRef, r.average, r.count, JSON.stringify(r.distribution), JSON.stringify(r.dimensions), r.updatedAt, r.eventId]);
       // a new 1-2 star review: a quality task for the manager (opaque Kiorly review id only)
       if (r.lowScoreReviewRef) await c.query("insert into rating_low_scores(org_id,review_ref,rating_id,received_at) values($1,$2,$3,$4) on conflict do nothing", [orgId, r.lowScoreReviewRef, r.ratingId, d.now()]);
-      await audit(c, orgId, "kiorex-reviews", "PROVIDER_RATING_UPDATED", "provider", r.providerRef, { average: r.average, count: r.count, lowScore: !!r.lowScoreReviewRef });
+      await audit(c, orgId, "kiorly-reviews", "PROVIDER_RATING_UPDATED", "provider", r.providerRef, { average: r.average, count: r.count, lowScore: !!r.lowScoreReviewRef });
       return { recorded: true };
     });
   }

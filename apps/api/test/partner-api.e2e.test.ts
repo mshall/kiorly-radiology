@@ -10,7 +10,7 @@ import { buildServer } from "../src/http.ts";
 import { passportVerifier } from "../src/passport-token.ts";
 import type { Principal } from "../src/auth.ts";
 
-const ISS = "https://passport.test", AUD = "kiorly-radiology", CLIENT = "kiorex-marketplace";
+const ISS = "https://passport.test", AUD = "kiorly-radiology", CLIENT = "kiorly-marketplace";
 const kp = generateKeyPairSync("rsa", { modulusLength: 2048 }), other = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const jwk = { ...kp.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" };
 let jwksUp = true;
@@ -25,10 +25,10 @@ function token(claims: Record<string, unknown> = {}, o: { key?: typeof kp.privat
 
 let w: World; let S: Site; let base = ""; let srv: ReturnType<typeof buildServer>;
 let bare: World; let bareBase = ""; let bareSrv: ReturnType<typeof buildServer>;
-const svc = (org: string): Principal => ({ userId: "kiorex-platform", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
+const svc = (org: string): Principal => ({ userId: "kiorly-marketplace", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
 const call = async (b: string, method: string, path: string, auth?: string, body?: unknown) => { const r = await fetch(b + path, { method, headers: { "content-type": "application/json", ...(auth ? { authorization: auth } : {}) }, ...(body ? { body: JSON.stringify(body) } : {}) }); return { status: r.status, body: await r.json() as any }; };
 const digest = "c".repeat(64);
-const announce = async (ref: string, patientRef = "clinic-pt") => w.app.deliverInbound(svc(S.orgId), { source: "kiorex", event: { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:00:00.000Z",
+const announce = async (ref: string, patientRef = "clinic-pt") => w.app.deliverInbound(svc(S.orgId), { source: "kiorly", event: { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:00:00.000Z",
   data: { referralId: ref, clinicId: "clinic-x", patientRef, version: 1, modality: "US", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: digest, trustLevel: "PLATFORM_ATTESTED", consentToken: `ct-${ref}` } } });
 const bookBody = (sourceRef: string, ref: string, at: string, extra: Record<string, unknown> = {}) => ({ sourceRef, facilityId: S.branchId, serviceId: S.usService, slotStartsAt: at, patient: { kiorlyPatientRef: "kxp-partner-1" }, referral: { referralId: ref, version: 1, digestSha256: digest, consentToken: `ct-${ref}` }, ...extra });
 const flags = (on: boolean) => w.app.setConfig(who.kiorly(S.orgId), "flags", { enabled: ["radiology.enabled", "radiology.marketplace", "radiology.inbound_inbox", ...(on ? ["radiology.partner_api"] : [])], gateEvidence: { "radiology.enabled": "G", "radiology.marketplace": "G", "radiology.inbound_inbox": "G", ...(on ? { "radiology.partner_api": "G-test" } : {}) } }, "partner test");
@@ -36,7 +36,7 @@ const flags = (on: boolean) => w.app.setConfig(who.kiorly(S.orgId), "flags", { e
 before(async () => {
   w = await createWorld(() => ({ partnerVerify: passportVerifier({ issuer: ISS, audience: AUD, jwksUrl: `${ISS}/jwks`, allowedClients: [CLIENT] }, { fetch: fakeFetch }) }));
   S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "partner" });
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp-partner-1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp-partner-1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   srv = buildServer(w.app, w.tokens); await new Promise<void>((r) => srv.listen(0, "127.0.0.1", () => r())); base = `http://127.0.0.1:${(srv.address() as AddressInfo).port}`;
   bare = await createWorld(); bareSrv = buildServer(bare.app, bare.tokens); await new Promise<void>((r) => bareSrv.listen(0, "127.0.0.1", () => r())); bareBase = `http://127.0.0.1:${(bareSrv.address() as AddressInfo).port}`;
 });
@@ -81,7 +81,7 @@ test("book: a linked patient with the received referral and its consent token is
   const at = "2027-01-12T06:00:00.000Z";
   const r = await call(base, "POST", "/partner/v1/bookings", token(), bookBody("kx_ib_1", "rr-p1", at)); assert.equal(r.status, 201, JSON.stringify(r.body)); assert.equal(r.body.status, "CONFIRMED"); assert.equal(r.body.created, true);
   const again = await call(base, "POST", "/partner/v1/bookings", token(), bookBody("kx_ib_1", "rr-p1", at)); assert.equal(again.status, 200); assert.equal(again.body.created, false); assert.equal(again.body.bookingRef, r.body.bookingRef);
-  const b = (await w.db.system((c) => c.query("select channel, state, referral_id from bookings where id=$1", [r.body.bookingRef]))).rows[0]; assert.equal(b.channel, "KIOREX"); assert.equal(b.state, "CONFIRMED");
+  const b = (await w.db.system((c) => c.query("select channel, state, referral_id from bookings where id=$1", [r.body.bookingRef]))).rows[0]; assert.equal(b.channel, "KIORLY"); assert.equal(b.state, "CONFIRMED");
   const slots = (await call(base, "GET", `/partner/v1/facilities/${S.branchId}/slots?serviceId=${S.usService}&from=2027-01-12T06:00:00.000Z&to=2027-01-12T07:00:00.000Z`, token())).body;
   assert.ok(!slots.some((x: any) => x.startsAt === at), "the booked time is no longer offered");
   await announce("rr-p2"); assert.equal((await call(base, "POST", "/partner/v1/bookings", token(), bookBody("kx_ib_2", "rr-p2", at))).body.code, "SLOT_UNAVAILABLE");
@@ -99,7 +99,7 @@ test("refusals: patient not linked, referral never received, digest or version m
   assert.equal(await code(bookBody("kx_r2", "rr-never", at)), "REFERRAL_REQUIRED");
   assert.equal(await code({ ...bookBody("kx_r3", "rr-p3", at), referral: { referralId: "rr-p3", version: 1, digestSha256: "d".repeat(64), consentToken: "ct-rr-p3" } }), "REFERRAL_NOT_VALID");
   assert.equal(await code({ ...bookBody("kx_r4", "rr-p3", at), referral: { referralId: "rr-p3", version: 1, digestSha256: digest, consentToken: "wrong" } }), "REFERRAL_NOT_VALID");
-  await w.app.deliverInbound(svc(S.orgId), { source: "kiorex", event: { eventId: randomUUID(), type: "RadiologyReferralCancelled", aggregateType: "RadiologyReferral", aggregateId: "rr-p3", occurredAt: "2027-01-10T09:00:00.000Z", data: { referralId: "rr-p3", clinicId: "clinic-x", patientRef: "clinic-pt", version: 1, reasonCode: "CLINICAL_CHANGE", cancelledAt: "2027-01-10T09:00:00.000Z" } } });
+  await w.app.deliverInbound(svc(S.orgId), { source: "kiorly", event: { eventId: randomUUID(), type: "RadiologyReferralCancelled", aggregateType: "RadiologyReferral", aggregateId: "rr-p3", occurredAt: "2027-01-10T09:00:00.000Z", data: { referralId: "rr-p3", clinicId: "clinic-x", patientRef: "clinic-pt", version: 1, reasonCode: "CLINICAL_CHANGE", cancelledAt: "2027-01-10T09:00:00.000Z" } } });
   assert.equal(await code(bookBody("kx_r5", "rr-p3", at)), "REFERRAL_WITHDRAWN");
   await announce("rr-p4"); await w.app.setMarketplaceSwitch(who.admin(S.orgId), "service", S.usService, false, "closed for the test");
   assert.equal(await code(bookBody("kx_r6", "rr-p4", at)), "MARKETPLACE_CLOSED");
@@ -120,11 +120,11 @@ test("cancel is refused once the examination has started", async () => {
 test("1.36.0 relay: Kiorly relays a referral into the centre's inbox with radiology.partner.inbox; duplicates are ignored; unknown or disconnected organisations are 404; then the referral can be booked", async () => {
   const ev = { eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: "rr-relay", occurredAt: "2027-01-10T08:00:00.000Z",
     data: { referralId: "rr-relay", clinicId: "clinic-x", patientRef: "clinic-pt", version: 1, modality: "US", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: digest, trustLevel: "PLATFORM_ATTESTED", consentToken: "ct-rr-relay" } };
-  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.read" }), { organizationId: S.orgId, source: "kiorex", event: ev })).body.code, "FORBIDDEN_SCOPE");
-  const r = await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox radiology.partner.book" }), { organizationId: S.orgId, source: "kiorex", event: ev });
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.read" }), { organizationId: S.orgId, source: "kiorly", event: ev })).body.code, "FORBIDDEN_SCOPE");
+  const r = await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox radiology.partner.book" }), { organizationId: S.orgId, source: "kiorly", event: ev });
   assert.equal(r.status, 202); assert.deepEqual(r.body, { outcome: "APPLIED", eventId: ev.eventId });
-  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: S.orgId, source: "kiorex", event: ev })).body.outcome, "DUPLICATE_IGNORED");
-  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: "no-such-org", source: "kiorex", event: ev })).status, 404);
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: S.orgId, source: "kiorly", event: ev })).body.outcome, "DUPLICATE_IGNORED");
+  assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: "no-such-org", source: "kiorly", event: ev })).status, 404);
   assert.equal((await call(base, "POST", "/partner/v1/inbound/events", token({ scope: "radiology.partner.inbox" }), { organizationId: S.orgId, source: "clinic", event: ev })).body.code, "INVALID_INPUT");
   const b = await call(base, "POST", "/partner/v1/bookings", token(), bookBody("kx_relay_1", "rr-relay", "2027-01-12T09:00:00.000Z")); assert.equal(b.status, 201, JSON.stringify(b.body));
 });
@@ -143,7 +143,7 @@ test("1.36.0 read-through: released reports of the linked patient only, no name 
   const one = await call(base, "GET", path(`/partner/v1/patients/kxp-partner-1/reports/${f.reportId}`), rd);
   assert.equal(one.status, 200); assert.equal(one.body.imagesAvailable, false); assert.equal(one.body.document.state, "RELEASED"); assert.match(one.body.document.contentHash, /^[a-f0-9]{64}$/);
   assert.ok(!("patientName" in one.body.document) && !("patientDob" in one.body.document) && !JSON.stringify(one.body).includes("Synthetic Patient"), "no name or date of birth");
-  await w.db.system((c) => c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,kiorex_passport_ref) values('pt-other',$1,'pk-other','Other Synthetic','1980-01-01','h','kxp-other')", [S.orgId]));
+  await w.db.system((c) => c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,kiorly_passport_ref) values('pt-other',$1,'pk-other','Other Synthetic','1980-01-01','h','kxp-other')", [S.orgId]));
   assert.equal((await call(base, "GET", path(`/partner/v1/patients/kxp-other/reports/${f.reportId}`), rd)).status, 404, "another patient's reference cannot read it");
 });
 
@@ -193,7 +193,7 @@ test("OB-29 handshake: Kiorly's Passport client-credentials ping is accepted wit
   assert.equal((await call(base, "GET", "/partner/v1/handshake", token({ aud: "kiorly-dental" }))).status, 401);
   assert.equal((await call(base, "GET", "/partner/v1/handshake", token({ scope: "radiology.partner.book" }))).status, 403);
   const ok = await call(base, "GET", "/partner/v1/handshake", token());
-  assert.equal(ok.status, 200); assert.equal(ok.body.contract, "kiorex.partner-handshake.v1"); assert.equal(ok.body.product, "RADIOLOGY"); assert.equal(ok.body.clientId, CLIENT);
+  assert.equal(ok.status, 200); assert.equal(ok.body.contract, "kiorly.partner-handshake.v1"); assert.equal(ok.body.product, "RADIOLOGY"); assert.equal(ok.body.clientId, CLIENT);
   assert.deepEqual(ok.body.scopes, ["radiology.partner.book", "radiology.partner.read"]); assert.equal(ok.body.organisation, undefined);
   await flags(false);
   assert.deepEqual((await call(base, "GET", `/partner/v1/handshake?orgRef=${S.orgId}`, token())).body.organisation, { reachable: false }, "partner API off for this centre");

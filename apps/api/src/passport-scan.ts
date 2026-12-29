@@ -51,7 +51,7 @@ export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
     for (const r of runs) for (const c of r.candidates) { const cur = best.get(c.patientKey); if (!cur || c.score > cur.score) best.set(c.patientKey, c); }
     const candidates = [...best.values()].sort((a, b) => b.score - a.score);
     const first = runs[0]!;
-    const linked = await db.tenant(p.orgId, async (c) => (await c.query("select patient_key from patients where org_id=$1 and kiorex_passport_ref=$2", [p.orgId, ref])).rows[0]?.patient_key as string | undefined);
+    const linked = await db.tenant(p.orgId, async (c) => (await c.query("select patient_key from patients where org_id=$1 and kiorly_passport_ref=$2", [p.orgId, ref])).rows[0]?.patient_key as string | undefined);
     return { match: { ...first, outcome: candidates[0]?.outcome ?? (first.outcome === "INSUFFICIENT_INFO" ? "INSUFFICIENT_INFO" : "NO_MATCH"), candidates }, linkedPatientKey: linked ?? null };
   }
 
@@ -87,16 +87,16 @@ export function passportApi(d: Deps, register: RegisterCore, match: Matcher) {
   async function passportConfirm(p: Principal, i: { action: "LINK" | "CREATE"; kiorlyPatientRef: string; patientKey?: string; draft?: { fullName: string; dob: string; phone?: string; sex?: "M" | "F"; nationalId?: string; confirmNotDuplicate?: string } }) {
     requirePermission(p, "radiology.register");
     if (!PASSPORT_REF_RE.test(String(i?.kiorlyPatientRef ?? ""))) throw new DomainError("PASSPORT_REF_INVALID", "kiorlyPatientRef is not valid");
-    const taken = await db.tenant(p.orgId, async (c) => (await c.query("select patient_key from patients where org_id=$1 and kiorex_passport_ref=$2", [p.orgId, i.kiorlyPatientRef])).rows[0]?.patient_key as string | undefined);
+    const taken = await db.tenant(p.orgId, async (c) => (await c.query("select patient_key from patients where org_id=$1 and kiorly_passport_ref=$2", [p.orgId, i.kiorlyPatientRef])).rows[0]?.patient_key as string | undefined);
     if (i.action === "LINK") {
       if (!i.patientKey) throw new DomainError("PATIENT_KEY_REQUIRED", "patientKey is required to link");
       return db.tenant(p.orgId, async (c) => {
-        const row = (await c.query("select patient_key, kiorex_passport_ref from patients where org_id=$1 and patient_key=$2 for update", [p.orgId, i.patientKey])).rows[0] as { patient_key: string; kiorex_passport_ref: string | null } | undefined;
+        const row = (await c.query("select patient_key, kiorly_passport_ref from patients where org_id=$1 and patient_key=$2 for update", [p.orgId, i.patientKey])).rows[0] as { patient_key: string; kiorly_passport_ref: string | null } | undefined;
         if (!row) throw new DomainError("NOT_FOUND", "patient");
         if (taken && taken !== row.patient_key) throw new DomainError("PASSPORT_REF_ALREADY_LINKED", `this Kiorly marketplace patient is already linked to another patient (${taken})`);
-        if (row.kiorex_passport_ref && row.kiorex_passport_ref !== i.kiorlyPatientRef) throw new DomainError("PATIENT_LINKED_TO_OTHER_PASSPORT", "this patient is already linked to a different Kiorly marketplace patient");
-        if (!row.kiorex_passport_ref) { await c.query("update patients set kiorex_passport_ref=$3 where org_id=$1 and patient_key=$2", [p.orgId, i.patientKey, i.kiorlyPatientRef]); await audit(c, p.orgId, p.userId, "PATIENT_PASSPORT_LINKED", "patient", row.patient_key, { via: "passport" }); }
-        return { action: "LINK" as const, patientKey: row.patient_key, alreadyLinked: !!row.kiorex_passport_ref };
+        if (row.kiorly_passport_ref && row.kiorly_passport_ref !== i.kiorlyPatientRef) throw new DomainError("PATIENT_LINKED_TO_OTHER_PASSPORT", "this patient is already linked to a different Kiorly marketplace patient");
+        if (!row.kiorly_passport_ref) { await c.query("update patients set kiorly_passport_ref=$3 where org_id=$1 and patient_key=$2", [p.orgId, i.patientKey, i.kiorlyPatientRef]); await audit(c, p.orgId, p.userId, "PATIENT_PASSPORT_LINKED", "patient", row.patient_key, { via: "passport" }); }
+        return { action: "LINK" as const, patientKey: row.patient_key, alreadyLinked: !!row.kiorly_passport_ref };
       });
     }
     if (taken) throw new DomainError("PASSPORT_REF_ALREADY_LINKED", `this Kiorly marketplace patient is already registered here (${taken}): open the existing record`);

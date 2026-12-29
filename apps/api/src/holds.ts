@@ -62,11 +62,11 @@ function placeHoldStateCheck(h: BookingHold, now: string) {
 
 export function holdsApi(d: Deps) {
   const { db } = d;
-  /** Places a hold (front desk: STAFF; the partner API passes KIOREX_APP or WEB_WIDGET). Validated by KVF placeHold; the machine's lock and the exclusion constraint decide races. */
+  /** Places a hold (front desk: STAFF; the partner API passes KIORLY_APP or WEB_WIDGET). Validated by KVF placeHold; the machine's lock and the exclusion constraint decide races. */
   async function placeBookingHold(p: Principal, i: { serviceId?: unknown; equipmentId?: unknown; start?: unknown; end?: unknown; patientKey?: unknown; channel?: unknown; holdMinutes?: unknown; sourceRef?: string }) {
     requirePermission(p, "radiology.register"); const now = d.now();
     for (const k of ["serviceId", "equipmentId", "start", "end"] as const) if (typeof i[k] !== "string" || !i[k]) throw new DomainError("INVALID_INPUT", `${k} is required`);
-    const channel = (i.channel ?? "STAFF") as HoldChannel; if (!["KIOREX_APP", "WEB_WIDGET", "STAFF"].includes(channel)) throw new DomainError("INVALID_INPUT", "channel");
+    const channel = (i.channel ?? "STAFF") as HoldChannel; if (!["KIORLY_APP", "WEB_WIDGET", "STAFF"].includes(channel)) throw new DomainError("INVALID_INPUT", "channel");
     return db.tenant(p.orgId, async (c) => {
       if (!(await featureOn(c, p.orgId, FLAG_ONLINE_BOOKING))) throw new DomainError("FEATURE_DISABLED", `${FLAG_ONLINE_BOOKING} is off for this organisation`);
       const svc = (await c.query("select s.id, s.price_minor, s.modality, dp.branch_id from services s join departments dp on dp.id=s.department_id where s.id=$1", [i.serviceId])).rows[0]; if (!svc) throw new DomainError("NOT_FOUND", "service");

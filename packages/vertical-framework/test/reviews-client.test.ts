@@ -25,6 +25,6 @@ test("errors keep Kiorly's codes and never echo text; bounds, unreachable and un
   await assert.rejects(c.replyToReview("org_a", "rv_1", "x".repeat(1001)), (e: any) => e.code === "INVALID_INPUT");
   await assert.rejects(c.replyToReview("org_a", "../admin", "thanks"), (e: any) => e.code === "INVALID_INPUT");
   const down = reviewsClient({ baseUrl: "https://kx.test", sign: () => ({}), fetch: (async () => { throw new Error("ECONNREFUSED secret-host"); }) as never });
-  await assert.rejects(down.listReviews("org_a"), (e: any) => e.code === "KIOREX_UNAVAILABLE" && !/secret-host/.test(e.message));
+  await assert.rejects(down.listReviews("org_a"), (e: any) => e.code === "KIORLY_UNAVAILABLE" && !/secret-host/.test(e.message));
   await assert.rejects(reviewsClient(null).listReviews("org_a"), (e: any) => e.code === "NOT_CONFIGURED");
 });

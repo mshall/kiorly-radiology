@@ -1,5 +1,5 @@
--- S08 public rating from Kiorex (contracts 1.67.0 ProviderRatingUpdated, 4 Dec 2026, additive): the latest aggregate per ratingId (ids and numbers only),
--- the event ids seen (idempotency) and the low-score reviews to look at (an opaque Kiorex review id, no text, no patient).
+-- S08 public rating from Kiorly (contracts 1.67.0 ProviderRatingUpdated, 4 Dec 2026, additive): the latest aggregate per ratingId (ids and numbers only),
+-- the event ids seen (idempotency) and the low-score reviews to look at (an opaque Kiorly review id, no text, no patient).
 create table if not exists provider_ratings (
   org_id text not null, rating_id text not null, provider_ref text not null, average numeric not null, count int not null, distribution jsonb not null,
   dimensions jsonb not null, updated_at timestamptz not null, last_event_id text not null, primary key (org_id, rating_id)

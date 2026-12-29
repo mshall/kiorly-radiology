@@ -1,4 +1,4 @@
--- E20 (4 Dec 2026, additive): the LOINC/RSNA Radiology Playbook from the Kiorex reference feed (contracts 1.70.0 kind RAD_LOINC_PLAYBOOK), synced like
+-- E20 (4 Dec 2026, additive): the LOINC/RSNA Radiology Playbook from the Kiorly reference feed (contracts 1.70.0 kind RAD_LOINC_PLAYBOOK), synced like
 -- Lab's LOINC list. One platform-wide list, the same for every centre (no tenant data). Empty until the founder records the dataset and both licences
 -- (LOINC and RadLex, launch guide LG-REF-11): the screen then says "being licensed". Written only by the sync; centres read it.
 create table if not exists reference_rad_procedures (

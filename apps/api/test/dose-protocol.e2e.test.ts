@@ -13,7 +13,7 @@ after(async () => { await w?.close(); });
 
 async function scheduledCt(hh: string) {
   const clinic = `clinic_${S.orgId}`; const doc = who.doctor(clinic);
-  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLN", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" }).catch(() => undefined);
+  await w.app.provisionOrganization(who.kiorly(clinic), { id: clinic, name: clinic, orgCode: "CLN", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" }).catch(() => undefined);
   const refId = `ref_${randomUUID().slice(0, 8)}`;
   const issued = await w.app.issueDigitalReferral(doc, { referralId: refId, patientKey: S.patientKey, source: "KIORLY_CLINIC", items: [{ itemId: "i1", modality: "CT", procedureCode: "CT-HEAD", bodyRegion: "HEAD" }], clinicalIndication: "synthetic", priority: "ROUTINE", expiresAt: "2027-03-01T00:00:00.000Z" });
   const recep = who.reception(S.orgId), tech = who.tech(S.orgId), rad = who.radiologist(S.orgId);

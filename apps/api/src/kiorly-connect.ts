@@ -1,7 +1,7 @@
 /**
  * Mode B: standalone Radiology asks to join the Kiorly marketplace (ADR-040).
  * Intake signing is `@kiorly/contracts` (shared with Clinic/Pharmacy/Lab/Dental).
- * State lives in config_versions key `kiorex_connect` (versioned, audited).
+ * State lives in config_versions key `kiorly_connect` (versioned, audited).
  */
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 import { INTAKE_PATH, enrolmentIdOf, newIntakeNonce, signIntakeRequest } from "@kiorly/contracts";
@@ -11,8 +11,8 @@ import type { Principal } from "./auth.ts";
 import { requirePermission } from "./auth.ts";
 import { audit } from "./db.ts";
 import type { Deps } from "./deps.ts";
+import { kiorlyMarketplaceBase, publicApiBase } from "./kiorly-peer.ts";
 import { canRequest, computeRadiologySteps, progressPct, type ConnectStatus, type ConnectStep } from "./kiorly-connect.logic.ts";
-import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
  * Provider policy advice from the shared engines helper (engines 0.14.0 providerOnboarding.adviceFor, OB-06): no local copy of the policy mapping. The
@@ -24,7 +24,7 @@ function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus
   try {
     return providerOnboarding.adviceFor({
       verticals: ["RADIOLOGY"], market: (input.market ?? "EG").toUpperCase().slice(0, 2) || "EG", organizationType: "SINGLE_BRANCH",
-      operatingMode: marketplaceIntent ? "KIOREX_MARKETPLACE" : "KIORLY_STANDALONE", status: "CONFIGURATION_IN_PROGRESS",
+      operatingMode: marketplaceIntent ? "KIORLY_MARKETPLACE" : "KIORLY_STANDALONE", status: "CONFIGURATION_IN_PROGRESS",
       verification: { verificationMode: "FIXTURE", agreementsSigned: input.termsAccepted, subscriptionReady: true, payReady: false, workspaceProvisioned: true, marketplaceEligible: marketplaceIntent },
     });
   } catch (e) {
@@ -33,7 +33,7 @@ function radiologyProviderPolicy(input: { market?: string; status: ConnectStatus
   }
 }
 
-const KEY = "kiorex_connect";
+const KEY = "kiorly_connect";
 const TERMS = "2026-12";
 type Doc = {
   status: ConnectStatus;
@@ -41,7 +41,7 @@ type Doc = {
   payoutLabel?: string;
   request?: { id: string; submittedAt: string; clientKey: string };
   intakeKeyEnc?: string;
-  kiorex?: { status: string; at: string };
+  kiorly?: { status: string; at: string };
   contactEmail?: string;
 };
 
@@ -82,9 +82,13 @@ export const unseal = (enc: string): string | undefined => {
   return tag === p[3] ? s : undefined;
 };
 const isEnrolment = (code: unknown): code is string => typeof code === "string" && !!enrolmentIdOf(code);
-const marketplaceHost = () => (withKiorlyEnv(process.env).KIORLY_BASE_URL ?? withKiorlyEnv(process.env).KIORLY_API_URL ?? "http://localhost:4000").replace(/\/+$/, "").replace(/\/api\/v1$/, "");
-const publicApiBase = () => (process.env.PUBLIC_API_BASE_URL ?? `http://localhost:${process.env.PORT ?? "3300"}`).replace(/\/+$/, "");
-const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorex-connect-status:${orgId}`).digest("base64url");
+/**
+ * W454 (Business-without-Marketplace): is a Kiorly host actually configured? An explicit `KIORLY_BASE_URL` / `KIORLY_API_URL`, or any non-production mode
+ * (RM_MODE other than production: the local default host is only a developer convenience). A production deployment that sets neither has no Marketplace
+ * to talk to, so the connection request answers KIORLY_NOT_CONFIGURED instead of sending a signed request to a loopback address.
+ */
+export const marketplaceConfigured = (env: Record<string, string | undefined> = process.env): boolean => kiorlyMarketplaceBase(env) !== null;
+const deriveStatusToken = (orgId: string) => createHmac("sha256", createHash("sha256").update(kek()).digest()).update(`kiorly-connect-status:${orgId}`).digest("base64url");
 const newClientKey = () => `kr_${randomBytes(9).toString("hex")}`;
 const newSecret = () => randomBytes(32).toString("base64url");
 
@@ -99,8 +103,8 @@ export function marketplaceConnectApi(d: Deps) {
     await db.tenant(p.orgId, async (c) => {
       const cur = await c.query("select coalesce(max(version),0) v from config_versions where org_id=$1 and key=$2", [p.orgId, KEY]);
       const version = (cur.rows[0].v as number) + 1;
-      await c.query("insert into config_versions(org_id,key,version,value,created_by,reason) values($1,$2,$3,$4,$5,$6)", [p.orgId, KEY, version, JSON.stringify(next), p.userId, "kiorex_connect"]);
-      await audit(c, p.orgId, p.userId, "KIOREX_CONNECT_STATE", "config", KEY, { status: next.status, requestId: next.request?.id ?? null });
+      await c.query("insert into config_versions(org_id,key,version,value,created_by,reason) values($1,$2,$3,$4,$5,$6)", [p.orgId, KEY, version, JSON.stringify(next), p.userId, "kiorly_connect"]);
+      await audit(c, p.orgId, p.userId, "KIORLY_CONNECT_STATE", "config", KEY, { status: next.status, requestId: next.request?.id ?? null });
     });
   }
 
@@ -126,8 +130,8 @@ export function marketplaceConnectApi(d: Deps) {
   async function get(p: Principal) {
     requirePermission(p, "radiology.admin");
     const doc = await loadDoc(p.orgId);
-    const org = (await db.system((c) => c.query("select kiorex, name, country from organizations where id=$1", [p.orgId]))).rows[0];
-    const status: ConnectStatus = org?.kiorex === "CONNECTED" && !doc.request ? "APPROVED" : doc.status;
+    const org = (await db.system((c) => c.query("select kiorly, name, country from organizations where id=$1", [p.orgId]))).rows[0];
+    const status: ConnectStatus = org?.kiorly === "CONNECTED" && !doc.request ? "APPROVED" : doc.status;
     const steps = computeRadiologySteps(await facts(p.orgId, status, doc));
     const providerPolicy = radiologyProviderPolicy({ market: org?.country as string | undefined, status, termsAccepted: !!doc.terms });
     return {
@@ -135,7 +139,7 @@ export function marketplaceConnectApi(d: Deps) {
       progress: progressPct(steps),
       canRequest: canRequest(steps, status),
       steps,
-      kiorex: doc.kiorex ?? null,
+      kiorly: doc.kiorly ?? null,
       requestId: doc.request?.id ?? null,
       clientKey: doc.request?.clientKey ?? null,
       enrolmentCodeRequired: !doc.intakeKeyEnc,
@@ -168,6 +172,10 @@ export function marketplaceConnectApi(d: Deps) {
   async function request(p: Principal, o: { enrolmentCode?: string; contactEmail?: string } = {}) {
     requirePermission(p, "radiology.admin");
     kek(); // fail closed before anything is generated or sent
+    if (!marketplaceConfigured()) throw new DomainError("KIORLY_NOT_CONFIGURED", "Kiorly connection is not configured for this deployment");
+    // W511: both origins are resolved before anything is generated, signed or sent; production never falls back to a loopback address
+    const host = kiorlyMarketplaceBase(), callbackBase = publicApiBase();
+    if (!host || !callbackBase) throw new DomainError("KIORLY_NOT_CONFIGURED", "Kiorly connection is not configured for this deployment");
     const state = await get(p);
     const doc0 = await loadDoc(p.orgId);
     if (!state.canRequest && state.status !== "REQUESTED") throw new DomainError("CONFLICT", "Finish every required Connect step first");
@@ -188,12 +196,12 @@ export function marketplaceConnectApi(d: Deps) {
       market: (org?.country as string) ?? "EG",
       locale: "en",
       contactEmail: o.contactEmail ?? doc0.contactEmail,
-      baseUrl: publicApiBase(),
+      baseUrl: callbackBase,
       clientKey,
       clientSecret,
       webhookSecret,
       readiness: {
-        operatingMode: "KIOREX_MARKETPLACE",
+        operatingMode: "KIORLY_MARKETPLACE",
         counts: { facilities: state.steps.find((s) => s.key === "facility")?.detail?.branches, services: state.steps.find((s) => s.key === "catalogue")?.detail?.services },
         documents: { licence: state.steps.find((s) => s.key === "licence")?.status === "done" },
         termsAcceptedAt: doc0.terms?.at,
@@ -202,7 +210,6 @@ export function marketplaceConnectApi(d: Deps) {
       },
     });
     const ts = Math.floor(Date.now() / 1000);
-    const host = marketplaceHost();
     const headers = signIntakeRequest({ secret: code ?? intakeKey!, body, timestamp: ts, enrolmentCode: code });
     let res: Response;
     try {

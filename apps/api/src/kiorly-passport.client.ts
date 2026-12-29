@@ -1,26 +1,16 @@
 import { createHash, createHmac, randomUUID } from "node:crypto";
-import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
  * Kiorly Digital Health Passport, provider side: the adapter to the Kiorly partner routes
- *   POST {kiorex}/api/v1/partner/passport/redeem        { token, providerProduct, requestedFields?, providerName? }
- *   GET  {kiorex}/api/v1/partner/passport/approvals/:id
+ *   POST {kiorly}/api/v1/partner/passport/redeem        { token, providerProduct, requestedFields?, providerName? }
+ *   GET  {kiorly}/api/v1/partner/passport/approvals/:id
  * MODE mock | real (KIORLY_PASSPORT_MODE, default mock). The mock runs the same code path (same result shapes, same refusal codes) and needs no network.
  * Real signs the request exactly like every other Kiorly -> Kiorly call (X-Kiorly-Client-Key, -Timestamp, -Nonce, -Signature) with this tenant's integration client.
  * Nothing here ever logs or stores the token or a returned value.
  */
 
-/**
- * TEMPORARY (readers-first deploy sequencing, 20 Dec 2026): the marketplace still emits the legacy-spelled key on the redeem
- * response until its rename PR merges. Prefer kiorlyPatientRef; fall back to the old key ONLY here.
- * TODO(remove with the marketplace passport-redeem rename PR): delete the fallback line so only kiorlyPatientRef is read.
- */
-export function readRedeemPatientRef(j: Record<string, unknown>): string {
-  return String(j.kiorlyPatientRef ?? j.kiorexPatientRef);
-}
-
 export type PassportMode = "mock" | "real";
-export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (withKiorlyEnv(env).KIORLY_PASSPORT_MODE === "real" ? "real" : "mock");
+export const passportMode = (env: Record<string, string | undefined> = process.env): PassportMode => (env.KIORLY_PASSPORT_MODE === "real" ? "real" : "mock");
 
 export const PASSPORT_PRODUCT = "RADIOLOGY";
 export const PASSPORT_REQUEST_FIELDS = ["name", "dob", "sex", "phone", "nationalIdLast4"] as const;
@@ -145,7 +135,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
     try { res = await this.doFetch(`${conn.baseUrl.replace(/\/+$/, "")}${path}`, { method, headers: { ...headers, ...(raw ? { "content-type": "application/json" } : {}) }, body: raw || undefined, signal: AbortSignal.timeout(8000) }); }
     catch { throw new PassportClientError(503, "PASSPORT_UNREACHABLE", "Kiorly could not be reached"); }
     const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-    if (res.status >= 400) throw new PassportClientError(res.status, typeof json.code === "string" ? json.code : `KIOREX_${res.status}`);
+    if (res.status >= 400) throw new PassportClientError(res.status, typeof json.code === "string" ? json.code : `KIORLY_${res.status}`);
     return { status: res.status, json };
   }
 
@@ -154,7 +144,7 @@ export class RealMarketplacePassportClient implements MarketplacePassportClient 
     if (status === 202 || s === "PENDING_PATIENT_APPROVAL") return { kind: "PENDING", approvalId: String(j.approvalId ?? ""), expiresAt: typeof j.expiresAt === "string" ? j.expiresAt : undefined, pollAfterSeconds: Number(j.pollAfterSeconds ?? 3) };
     if (s === "GRANTED") {
       const f = (j.fields ?? {}) as PassportFields;
-      return { kind: "GRANTED", kiorlyPatientRef: readRedeemPatientRef(j), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
+      return { kind: "GRANTED", kiorlyPatientRef: String(j.kiorlyPatientRef), subjectKind: j.subjectKind === "DEPENDANT" ? "DEPENDANT" : "SELF", contactIsGuardian: j.contactIsGuardian === true, grantedFields: (j.grantedFields as string[]) ?? [], notGrantedFields: (j.notGrantedFields as string[]) ?? [], fields: f };
     }
     if (s === "DENIED" || s === "EXPIRED" || s === "REVOKED" || s === "ALREADY_DELIVERED") return { kind: s };
     throw new PassportClientError(502, "PASSPORT_BAD_RESPONSE");

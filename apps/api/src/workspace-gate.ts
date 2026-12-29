@@ -1,5 +1,4 @@
 import { signControlPlaneRequest } from "@kiorly/contracts";
-import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
  * Workspace stale check and observe-only authorization against Kiorly Passport and the marketplace registry. Standalone by default:
@@ -16,7 +15,7 @@ export interface GateInput { sub: string; localOrgId: string; localBranchId?: st
 const checking = (env: Env) => !!(env.KIORLY_WORKSPACE_CHECK_URL && env.KIORLY_WORKSPACE_CHECK_KEY);
 const observing = (env: Env) => env.KIORLY_AUTHZ_OBSERVE === "true" && !!(env.KIORLY_IDENTITY_URL && env.KIORLY_IDENTITY_PRODUCT_KEY && env.KIORLY_IDENTITY_PRODUCT_SECRET);
 /** Cheap test so a caller can skip looking up the Passport subject when the feature is off. */
-export const workspaceGateOn = (raw: Env = process.env) => { const env = withKiorlyEnv(raw); return checking(env) || observing(env); };
+export const workspaceGateOn = (raw: Env = process.env) => { const env = raw; return checking(env) || observing(env); };
 
 const seen = new Map<string, number>();
 const fresh = (key: string) => (seen.get(key) ?? 0) > Date.now();
@@ -37,7 +36,7 @@ async function observe(i: GateInput, env: Env, send: typeof fetch): Promise<void
 
 /** True only when Passport answers that the tab's workspace context is stale. */
 export async function workspaceStale(i: GateInput, raw: Env = process.env, send: typeof fetch = fetch): Promise<boolean> {
-  const env = withKiorlyEnv(raw);
+  const env = raw;
   if (observing(env)) {
     const key = `a ${i.sub} ${i.localOrgId} ${i.localBranchId ?? ""}`;
     if (!fresh(key)) { remember(key, 300_000); void observe(i, env, send); }

@@ -1,0 +1,4 @@
+{
+  "_doc": "Contracts index version this repo was last aligned with; used by test/contracts-pin.test.ts when no kiorly-contracts checkout is present. Raise it when re-vendoring.",
+  "version": "2.0.1"
+}

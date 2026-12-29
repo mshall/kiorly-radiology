@@ -18,13 +18,13 @@ for (const m of MODES) {
   test(`mode ${m.name}: full clinical flow, one engine, same outcome`, async () => {
     const s = await buildSite(w, { structure: m.structure, connected: m.connected, label: `m${m.name[0]}` });
     // the patient linked their Kiorly account (Passport scan); only then can a Kiorly reader match the release, so only then is it queued (src/outbox.ts)
-    await w.db.system((c) => c.query("update patients set kiorex_passport_ref=$2 where org_id=$1", [s.orgId, `kxp_${s.orgId}`]));
+    await w.db.system((c) => c.query("update patients set kiorly_passport_ref=$2 where org_id=$1", [s.orgId, `kxp_${s.orgId}`]));
     const f = await fullFlow(w, s);
 
     // operating mode resolved by the framework
     const mode = await w.app.operatingMode(who.reception(s.orgId), { branchId: s.branchId, departmentId: s.deptId, serviceId: s.ctService });
     assert.equal(mode.mode.verticalAvailable, true);
-    assert.equal(mode.mode.hardKiorexDependency, false);
+    assert.equal(mode.mode.hardKiorlyDependency, false);
     assert.equal(mode.mode.marketplaceActive, m.connected);
     assert.equal(mode.mode.patientRegistry, m.structure === "INTEGRATED_DEPARTMENT" ? "HOST_ORGANIZATION_SHARED" : "OWN");
 
@@ -87,7 +87,7 @@ test("unsupported department type and unentitled organisation are refused", asyn
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "ent" });
   await rejectsCode(w.app.addDepartment(who.admin(s.orgId), { id: "x", branchId: s.branchId, type: "dentistry", name: "x" }), "UNSUPPORTED_DEPARTMENT_TYPE");
   const id = `noent_${Date.now()}`;
-  await w.app.provisionOrganization(who.kiorly(id), { id, name: id, orgCode: "NOE", structure: "INDEPENDENT_ORGANIZATION", kiorex: "DISCONNECTED" });
+  await w.app.provisionOrganization(who.kiorly(id), { id, name: id, orgCode: "NOE", structure: "INDEPENDENT_ORGANIZATION", kiorly: "DISCONNECTED" });
   await w.app.addBranch(who.admin(id), { id: `${id}b`, name: "b" }); await w.app.addDepartment(who.admin(id), { id: `${id}d`, branchId: `${id}b`, type: "radiology", name: "d" });
   const m = await w.app.operatingMode(who.reception(id), { branchId: `${id}b`, departmentId: `${id}d` });
   assert.equal(m.mode.verticalAvailable, false); assert.ok(m.mode.unavailableReasons.includes("NOT_ENTITLED")); assert.ok(!m.mode.unavailableReasons.includes("VERTICAL_FLAG_OFF"), "GA: the master switch is ON by default; the entitlement still decides");

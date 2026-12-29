@@ -37,7 +37,7 @@ export async function receiveHubStatus<Tx extends SqlClient>(db: SqlDb<Tx>, rawB
   const ev = p.parse(rawBody); const orgId = ev?.data.orgId;
   if (!ev || typeof orgId !== "string" || !orgId) throw fail("INVALID_INPUT", "not a communication status event");
   return db.tenant(orgId, async (c) => {
-    const fresh = await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,attempts,payload,processed_at) values($1,'kiorex-comms',$2,$3,'PROCESSED',1,$4,now()) on conflict (org_id,source,event_id) do nothing",
+    const fresh = await c.query("insert into inbound_events(org_id,source,event_id,event_type,state,attempts,payload,processed_at) values($1,'kiorly-comms',$2,$3,'PROCESSED',1,$4,now()) on conflict (org_id,source,event_id) do nothing",
       [orgId, ev.eventId, ev.type, JSON.stringify({ type: ev.type, communicationId: ev.data.communicationId ?? null, idempotencyKey: ev.data.idempotencyKey ?? null })]);
     if (!fresh.rowCount) return { status: "DUPLICATE" as const };
     if (ev.type !== "CommunicationOptOutRecorded" && typeof ev.data.idempotencyKey === "string")

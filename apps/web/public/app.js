@@ -179,6 +179,9 @@ Object.assign(T.ar, {
   rvEdit: "تحديث الرد",
   rvRephrase: "تطلب Kiorly إعادة صياغة هذا الرد.",
 });
+// "My Website" menu entry (provider website workspace)
+Object.assign(T.en, { myWebsite: "My Website" });
+Object.assign(T.ar, { myWebsite: "موقعي الإلكتروني" });
 Object.assign(T.en, {
   patients: "Patients", ptTitle: "Find or register a patient", ptHint: "Look up first: a shared phone number alone is not the same person. Nothing is merged or linked automatically.",
   ptName: "Full name", ptDob: "Date of birth", ptSex: "Sex", ptSexNone: "Not stated", ptF: "Female", ptM: "Male", ptPhone: "Phone", ptNid: "National ID",
@@ -947,6 +950,9 @@ Object.assign(T.en, {
 Object.assign(T.ar, {
   sfTitle: "عرض الأعمال المشترك", sfUnavailable: "غير متاح", sfNature_ACTUAL: "فعلي", sfNature_ESTIMATED: "تقديري", sfStatus_INSUFFICIENT_DATA: "بيانات غير كافية", sfStatus_UNSUPPORTED: "غير مسجل", sfComplete: "الاكتمال", sfChange: "التغير عن الفترة السابقة", sfHow: "طريقة الحساب", sfMoneyLost: "أموال ضائعة", sfWaste: "الهدر", sfAttention: "يحتاج إلى متابعة", sfCauses: "أسباب محتملة", sfSuggested: "إجراءات مقترحة", sfNoneFound: "لم تجد القواعد التي عملت شيئًا.", sfActions: "الإجراءات", sfNoActions: "لا توجد إجراءات بعد.", sfNotChecked: "لم يتم فحصه", sfState_DETECTED: "تم الاكتشاف", sfState_INVESTIGATING: "قيد التحقيق", sfState_ANALYZED: "تم التحليل", sfState_RECOMMENDED: "تمت التوصية", sfState_APPROVED: "معتمد", sfState_ASSIGNED: "مُسند", sfState_EXECUTING: "قيد التنفيذ", sfState_EXECUTED: "منفذ", sfState_MEASURED: "تم القياس", sfState_VERIFIED: "تم التحقق", sfState_DISMISSED: "مستبعد", sfState_COMPENSATED: "تم عكسه", fiTitle: "الذكاء المالي", fiHint: "يوضح كل رقم طريقة حسابه ومصدره. الرقم الذي ينقصه مُدخل يظهر «غير معروف» وليس صفرًا.", fiUnknown: "غير معروف", fiKnownPart: "الجزء المعروف فقط", fiSource: "المصدر", fiNewest: "أحدث سجل", fiCoverage: "الصفوف التي لها قيمة", fiDetails: "عرض التفاصيل", fiNoRows: "لا توجد صفوف في هذه الفترة.", fiKind_ACTUAL: "فعلي", fiKind_ESTIMATED: "تقديري", fiKind_UNKNOWN: "غير معروف", fi_revenue_booked: "الإيراد المسجل", fiHow_revenue_booked: "الرسوم ناقص الرسوم الملغاة.", fi_cash_collected: "المبالغ المحصلة", fiHow_cash_collected: "المدفوعات المستلمة ناقص المبالغ المردودة.", fi_receivables_patient: "المستحق على المرضى", fiHow_receivables_patient: "رسوم الدفع الذاتي غير المسددة.", fi_receivables_insurance: "المستحق على شركات التأمين", fiHow_receivables_insurance: "المطالبات المفتوحة، بالمبلغ المعتمد أو المطالَب به، ناقص المدفوع.", fi_cost_consumables: "المستهلكات المستخدمة", fiHow_cost_consumables: "الكمية المستخدمة بتكلفة الوحدة الحالية.", fi_margin_after_consumables: "الإيراد بعد المستهلكات", fiHow_margin_after_consumables: "ليس ربحًا: تكلفة العاملين والأجهزة والمصروفات العامة غير مسجلة.", fi_equipment_utilisation: "استغلال الأجهزة", fiHow_equipment_utilisation: "وقت الحجز من وقت العمل المحدد.", ccCustomize: "تخصيص", ccUp: "تحريك لأعلى", ccDown: "تحريك لأسفل", ccAlways: "ظاهر دائمًا", ccShow: "إظهار", ccHide: "إخفاء", ccRestore: "استعادة الافتراضي", cc_studiesOnHold: "دراسات معلّقة", cc_identityOrSafetyHold: "تعليق للهوية أو السلامة", cc_transferFailed: "فشل نقل الصور", cc_criticalUnacknowledged: "نتائج حرجة لم يُقر باستلامها", cc_equipmentOutOfService: "أجهزة خارج الخدمة", cc_referralsToBook: "إحالات تنتظر الحجز", cc_examsToday: "فحوص محجوزة اليوم", cc_awaitingScreening: "في انتظار فحص السلامة", cc_awaitingReport: "في انتظار تقرير موقّع", cc_archiveTestFailed: "فشل اختبار أرشيف الصور"
 });
+// Guides (KFB): the workspace code and the guide bundle load on first open, so the initial page weight is unchanged
+let helpMod = null;
+const helpModule = () => (helpMod ??= import("./help.js").then((m) => m.initHelp({ tr, getLang: () => lang, can: (x) => ris?.can?.(x) ?? false, ensureMe: () => ris?.loadMe?.(), el, openTab: (t) => document.querySelector(`[role=tab][data-tab="${t}"]`)?.click() })));
 for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => {
   nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false");
   for (const t of document.querySelectorAll("[data-tab]")) { t.setAttribute("aria-selected", String(t === tab)); $("#" + t.dataset.tab).hidden = t !== tab; }
@@ -954,6 +960,7 @@ for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener(
   if (tab.dataset.tab === "overview") { void quality.loadAnalytics(); if (token) void tour?.firstRun(); }
   if (tab.dataset.tab === "ops") void ops.loadAll();
   if (tab.dataset.tab === "integrations") void connect?.load();
+  if (tab.dataset.tab === "help") void helpModule().then((h) => h.refresh());
   if (tab.dataset.tab === "admin") { void loadStaff(); void quality.loadCredentials(); void quality.loadFollowups(); void loadSubscription(); }
 });
 const forms = {
@@ -1346,7 +1353,7 @@ Object.assign(T.en, {
   cxPolicy: "What Kiorly will ask for", cxPolicyHint: "Advice from the Kiorly provider policy for imaging centres in your market. It is guidance only: a person at Kiorly decides.", cxDocuments: "Documents", cxCredentials: "Credentials", cxRequired: "Required", cxOptional: "Optional",
   cxRisk: "Review level", cxDecision: "Kiorly always reviews by hand: nothing is approved automatically.", risk_LOW: "Standard", risk_MEDIUM: "Enhanced", risk_HIGH: "Full review",
   cxs_STANDALONE: "Not started", cxs_CONSENTED: "In progress", cxs_REQUESTED: "Waiting for Kiorly", cxs_CHANGES_REQUESTED: "Changes requested", cxs_REJECTED: "Not accepted", cxs_APPROVED: "Live on Kiorly", cxs_PAUSED: "Paused",
-  cxt_done: "Done", cxt_action_needed: "To do", cxt_waiting_kiorex: "Waiting for Kiorly", cxt_blocked: "Not yet",
+  cxt_done: "Done", cxt_action_needed: "To do", cxt_waiting_kiorly: "Waiting for Kiorly", cxt_blocked: "Not yet",
   cxk_facility: "Branch set up", cxk_catalogue: "Examinations listed", cxk_price_list: "Every examination priced", cxk_licence: "Facility and radiation licences recorded", cxk_payout: "Payout label", cxk_terms: "Marketplace terms", cxk_request: "Request sent", cxk_live: "Live on Kiorly",
   cxh_licence: "Record each branch's facility licence and radiation licence in Configuration.", cxh_price_list: "Set a price on every examination in your catalogue.",
   paneHead: "Your imaging centre, in one place", paneSub: "Bookings, worklists, reporting and billing, connected to your PACS and to Kiorly.",
@@ -1391,13 +1398,23 @@ Object.assign(T.ar, {
   cxPolicy: "ما ستطلبه كيورلي", cxPolicyHint: "إرشاد من سياسة مقدمي الخدمة في كيورلي لمراكز الأشعة في سوقك. هو إرشاد فقط: القرار لشخص في كيورلي.", cxDocuments: "المستندات", cxCredentials: "الاعتمادات", cxRequired: "مطلوب", cxOptional: "اختياري",
   cxRisk: "مستوى المراجعة", cxDecision: "تراجع كيورلي دائمًا يدويًا: لا يُعتمد شيء تلقائيًا.", risk_LOW: "عادي", risk_MEDIUM: "مُعزّز", risk_HIGH: "مراجعة كاملة",
   cxs_STANDALONE: "لم يبدأ", cxs_CONSENTED: "قيد الإعداد", cxs_REQUESTED: "بانتظار كيورلي", cxs_CHANGES_REQUESTED: "مطلوب تعديلات", cxs_REJECTED: "لم يُقبل", cxs_APPROVED: "ظاهر على كيورلي", cxs_PAUSED: "متوقف مؤقتًا",
-  cxt_done: "تم", cxt_action_needed: "مطلوب", cxt_waiting_kiorex: "بانتظار كيورلي", cxt_blocked: "ليس بعد",
+  cxt_done: "تم", cxt_action_needed: "مطلوب", cxt_waiting_kiorly: "بانتظار كيورلي", cxt_blocked: "ليس بعد",
   cxk_facility: "إعداد الفرع", cxk_catalogue: "قائمة الفحوصات", cxk_price_list: "تسعير كل الفحوصات", cxk_licence: "تسجيل ترخيص المنشأة وترخيص الإشعاع", cxk_payout: "اسم حساب التحويل", cxk_terms: "شروط السوق", cxk_request: "إرسال الطلب", cxk_live: "الظهور على كيورلي",
   cxh_licence: "سجّل ترخيص المنشأة وترخيص الإشعاع لكل فرع من الإعدادات.", cxh_price_list: "حدّد سعرًا لكل فحص في القائمة.",
   paneHead: "مركز الأشعة كله في مكان واحد", paneSub: "الحجوزات وقوائم العمل والتقارير والفواتير، متصلة بنظام PACS الخاص بك وبكيورلي.",
   hl1: "قوائم العمل والتقارير", hl1d: "قوائم عمل الفني وأخصائي الأشعة، تقارير منظمة، واعتماد.", hl2: "الحجوزات والاستقبال", hl2d: "حجز عبر الإنترنت، وطابور، وتسجيل حضور ذاتي.",
   hl3: "الفواتير والتأمين", hl3d: "الفواتير والمطالبات والتسويات.", paneTrust: "تسجيل دخول آمن بكيورلي باسبورت", byKiorlyCaps: "من سوق كيورلي", productName: "كيورلي راديولوجي",
   e_NO_ACTIVE_PRICE: "لا يوجد سعر لهذه الباقة في سوقك بعد. ستؤكده كيورلي.", e_PLAN_REQUIRED: "اختر باقة مدفوعة.", e_ALREADY_PAID: "المركز على باقة مدفوعة بالفعل.", e_PAN_NOT_ACCEPTED: "لا تُدخل أرقام البطاقات هنا أبدًا.",
+});
+Object.assign(T.en, {
+  helpTab: "Guides", helpTitle: "Step-by-step guides", helpSubtitle: "Short guides for the work your role does in Kiorly Radiology. Each one can open the screen it describes.",
+  helpSearch: "Search guides", helpShown: "Guides shown", helpDraft: "Draft translation", helpFallback: "Shown in English", helpNeedsFeature: "Needs a feature that may be switched off",
+  helpOpen: "Open this screen", helpAppliesWhen: "Applies when", helpEmpty: "No guide matches your search.", helpNone: "There are no guides for your role yet.", helpLoadFailed: "The guides could not be loaded. Try again.",
+});
+Object.assign(T.ar, {
+  helpTab: "الأدلة", helpTitle: "أدلة خطوة بخطوة", helpSubtitle: "أدلة قصيرة لما يقوم به دورك في كيورلي راديولوجي. يمكن لكل دليل فتح الشاشة التي يشرحها.",
+  helpSearch: "ابحث في الأدلة", helpShown: "الأدلة المعروضة", helpDraft: "ترجمة مسودة", helpFallback: "معروض بالإنجليزية", helpNeedsFeature: "يحتاج إلى ميزة قد تكون متوقفة",
+  helpOpen: "افتح هذه الشاشة", helpAppliesWhen: "ينطبق عندما", helpEmpty: "لا يوجد دليل يطابق بحثك.", helpNone: "لا توجد أدلة لدورك بعد.", helpLoadFailed: "تعذّر تحميل الأدلة. حاول مرة أخرى.",
 });
 /** Hides every section whose feature is off for this centre (GA: base modules are on unless the centre switched them off; gated ones stay hidden). */
 async function applyFeatures() {

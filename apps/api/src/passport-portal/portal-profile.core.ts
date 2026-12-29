@@ -1,5 +1,5 @@
 /** Branded provider portal rules (PASSPORT_SCALE_01 section 08), the same contract as the Clinic (kiorly-clinic PR #299, portal-profile.core.ts): validation, public projection, safe URLs. Pure. */
-export const RESERVED_SLUGS = new Set(["admin", "api", "app", "www", "passport", "kiorly", "kiorex", "login", "portal", "static", "assets", "health", "status", "help", "support", "billing", "pay", "marketplace", "radiology", "healthz", "readyz", "metrics", "partner", "vertical"]);
+export const RESERVED_SLUGS = new Set(["admin", "api", "app", "www", "passport", "kiorly", "kiorly", "login", "portal", "static", "assets", "health", "status", "help", "support", "billing", "pay", "marketplace", "radiology", "healthz", "readyz", "metrics", "partner", "vertical"]);
 export const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{1,38}[a-z0-9])$/;
 
 export function validateSlug(slug: string): { ok: true } | { ok: false; reason: "FORMAT" | "RESERVED" | "DOUBLE_HYPHEN" } {

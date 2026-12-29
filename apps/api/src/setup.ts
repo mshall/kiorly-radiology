@@ -8,7 +8,7 @@ import { checkReferenceLevels } from "./dose.ts";
 import { checkLedgerVat } from "./accountant-export.ts";
 import { checkCodeMap } from "./terminology.ts";
 import { createHash, randomUUID } from "node:crypto";
-import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest } from "@kiorly/radiology-domain";
+import { checkFollowupRules, checkContrastPolicy, DomainError, radiologyManifest, parseQuota, parseCostRates } from "@kiorly/radiology-domain";
 import { resolveOperatingMode, marketplaceDecision } from "@kiorly/vertical-framework";
 import type { OperatingContext, OrganizationType, KiorlyConnectivity } from "@kiorly/vertical-framework";
 import { audit } from "./db.ts";
@@ -18,9 +18,10 @@ import type { Principal } from "./auth.ts";
 import { DEFAULT_ONBOARDING_POLICIES, assessCompleteness, type PatientRecord } from "@kiorly/patient-identity";
 import { canonicalPhoneDigits, identityApi, nidHashFor, validateNationalIdOrThrow } from "./patient-identity.ts";
 import type { Deps } from "./deps.ts";
+import { isKuxfKillSwitch } from "./kuxf-flags.ts";
 
 const sha = (s: string) => createHash("sha256").update(s).digest("hex");
-export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds", "cost_inputs", "staff_reading_modalities", "staff_on_leave"] as const;
+export const CONFIG_KEYS = ["entitlements", "flags", "release_policy", "retention", "walk_in_modalities", "screening_rules", "comms_hub", "kiorly_pay", "credential_rules", "contrast_safety", "structured_followup", "booking_deposit", "capacity", "tat_targets", "dsr_policy", "retention_rules", "inventory_kits", "prep_instructions", "protocols", "dose_reference_levels", "ledger_vat", "procedure_code_map", "fi_thresholds", "cost_inputs", "imaging_storage_quota", "imaging_cost_rates", "staff_reading_modalities", "staff_on_leave"] as const;
 type ConfigKey = (typeof CONFIG_KEYS)[number];
 
 export async function getConfig<T>(c: Tx, orgId: string, key: ConfigKey, fallback: T): Promise<T> {
@@ -33,11 +34,11 @@ export function setupApi(d: Deps) {
   const ident = identityApi(d);
 
   /** Kiorly staff provisioning of a tenant. Entitlements start empty: nothing is on until explicitly granted. */
-  async function provisionOrganization(p: Principal, i: { id: string; name: string; orgCode: string; structure: OrganizationType; kiorex: KiorlyConnectivity; hostVerticals?: string[]; country?: string }) {
+  async function provisionOrganization(p: Principal, i: { id: string; name: string; orgCode: string; structure: OrganizationType; kiorly: KiorlyConnectivity; hostVerticals?: string[]; country?: string }) {
     requireRole(p, "KIORLY_ADMIN");
     return db.system(async (c) => {
-      await c.query("insert into organizations(id,name,org_code,structure,kiorex,host_verticals,country) values($1,$2,$3,$4,$5,$6,$7)", [i.id, i.name, i.orgCode, i.structure, i.kiorex, i.hostVerticals ?? [], i.country ?? "EG"]);
-      await audit(c, i.id, p.userId, "ORG_PROVISIONED", "organization", i.id, { structure: i.structure, kiorex: i.kiorex });
+      await c.query("insert into organizations(id,name,org_code,structure,kiorly,host_verticals,country) values($1,$2,$3,$4,$5,$6,$7)", [i.id, i.name, i.orgCode, i.structure, i.kiorly, i.hostVerticals ?? [], i.country ?? "EG"]);
+      await audit(c, i.id, p.userId, "ORG_PROVISIONED", "organization", i.id, { structure: i.structure, kiorly: i.kiorly });
       return { id: i.id };
     });
   }
@@ -114,7 +115,7 @@ export function setupApi(d: Deps) {
       }
       // world-class features ship ON (contracts 1.56.0); an organisation may switch one OFF here (never a launch-locked flag or a safety control)
       // the master switch is not the centre's to turn off (suspension is the subscription's or a Kiorly administrator's act)
-      for (const f of ((v?.disabled ?? []) as string[])) { const def = defs.get(f); if (!def || def.launchLocked || f === "radiology.enabled") throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
+      for (const f of ((v?.disabled ?? []) as string[])) { if (isKuxfKillSwitch(f)) continue; const def = defs.get(f); if (!def || def.launchLocked || f === "radiology.enabled") throw new DomainError("INVALID_CONFIG", `${f} cannot be switched off here`); }
     } else if (key === "release_policy") {
       if (typeof v?.releaseRequiresPayment !== "boolean" || typeof v?.peerReviewRequired !== "boolean") throw new DomainError("INVALID_CONFIG", "release policy needs two booleans");
     } else if (key === "retention") {
@@ -126,6 +127,10 @@ export function setupApi(d: Deps) {
       try { parseThresholds(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
     } else if (key === "cost_inputs") {
       try { parseCostInputs(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
+    } else if (key === "imaging_storage_quota") {
+      try { parseQuota(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
+    } else if (key === "imaging_cost_rates") {
+      try { parseCostRates(value); } catch (e) { throw new DomainError("INVALID_CONFIG", (e as Error).message); }
     } else if (key === "screening_rules") {
       if (!Array.isArray(value)) throw new DomainError("INVALID_CONFIG", "list of rules");
     } else if (key === "procedure_code_map") {
@@ -209,10 +214,10 @@ export function setupApi(d: Deps) {
     // GA: the effective flags (defaults ON unless switched off; launch-locked only with their gate), not only the explicit enabled list
     const eff = await effectiveFlags(c, p.orgId);
     return {
-      structure: org.structure, kiorex: org.kiorex, country: org.country, grantedEntitlements: ent, enabledFlags: Object.keys(eff).filter((k) => eff[k]),
+      structure: org.structure, kiorly: org.kiorly, country: org.country, grantedEntitlements: ent, enabledFlags: Object.keys(eff).filter((k) => eff[k]),
       hostOrganizationVerticals: org.host_verticals,
       marketplaceSwitches: { organization: org.marketplace_enabled, branch: br.marketplace_enabled, department: dep.marketplace_enabled, service: svc.marketplace_enabled },
-      kiorexReachable: true,
+      kiorlyReachable: true,
     };
   }
 
@@ -253,7 +258,7 @@ export function setupApi(d: Deps) {
     return db.tenant(p.orgId, async (c) => {
       const r = await c.query(`update ${table} set marketplace_enabled=$2 where id=$1`, [id, enabled]);
       if (!r.rowCount) throw new DomainError("NOT_FOUND", level);
-      const inflight = await c.query("select count(*)::int n from bookings where channel='KIOREX' and state in ('REQUESTED','CONFIRMED','CHECKED_IN')");
+      const inflight = await c.query("select count(*)::int n from bookings where channel='KIORLY' and state in ('REQUESTED','CONFIRMED','CHECKED_IN')");
       await audit(c, p.orgId, p.userId, enabled ? "MARKETPLACE_ENABLED" : "MARKETPLACE_DISABLED", level, id, { reason, inFlightKept: inflight.rows[0].n });
       return { level, id, enabled, inFlightBookingsKept: inflight.rows[0].n as number };
     });
@@ -328,7 +333,7 @@ export function setupApi(d: Deps) {
       if (suspects.length && !i.confirmNotDuplicate?.trim()) throw Object.assign(new DomainError("DUPLICATE_SUSPECTED", "a patient with the same date of birth and phone or name exists"), { candidates: suspects });
       const key = i.externalPatientKey ?? ident.newPatientKey();
       const phoneHash = phone ? sha(`${orgCode}:${canonicalPhoneDigits(phone)}`) : null;
-      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorex_passport_ref,registration) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
+      await c.query("insert into patients(id,org_id,patient_key,full_name,dob,phone_hash,sex,national_id_hash,national_id_last4,kiorly_passport_ref,registration) values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         [randomUUID(), p.orgId, key, i.fullName, i.dob, phoneHash, i.sex ?? nid?.sex ?? null, nid ? nidHashFor(d.identityKey, orgCode, nid.nid) : null, nid ? nid.nid.slice(-4) : null, o.passportRef ?? null, mode?.ok ? JSON.stringify(mode.registration) : null]);
       await audit(c, p.orgId, p.userId, o.passportRef ? "PATIENT_REGISTERED_FROM_PASSPORT" : "PATIENT_REGISTERED", "patient", key, suspects.length ? { duplicateOverride: i.confirmNotDuplicate } : {});
       await ident.auditSharedPhone(c, p, key, r.samePhone, "booking_intake");

@@ -1,4 +1,4 @@
--- S21 referrer accounts through Kiorex Passport (4 Dec 2026, additive): a referring doctor who opened a consent-gated referrer link signs in with Passport
+-- S21 referrer accounts through Kiorly Passport (4 Dec 2026, additive): a referring doctor who opened a consent-gated referrer link signs in with Passport
 -- (verified phone) and the account is bound to their referrer identity at this centre; afterwards they see every referral that names them and still has
 -- an active, consented link. Staff can revoke an account.
 create table if not exists referrer_accounts (

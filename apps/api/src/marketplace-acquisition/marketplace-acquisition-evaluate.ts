@@ -80,7 +80,7 @@ export class MarketplaceAcquisitionEvaluateService {
         messagingConsentForInviteChannel: false,
         priorInvitationCount: 0,
         patientOptedOut: false,
-        alreadyLinkedToKiorex: false,
+        alreadyLinkedToKiorly: false,
       });
     } catch (e) {
       console.warn(`${LOG_PREFIX}: marketplace acquisition evaluate failed open: ${(e as Error)?.message ?? e}`);

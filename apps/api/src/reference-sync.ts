@@ -4,7 +4,6 @@ import { DomainError } from "@kiorly/radiology-domain";
 import { requirePermission, requireRole } from "./auth.ts";
 import type { Principal } from "./auth.ts";
 import type { Db } from "./db.ts";
-import { withKiorlyEnv } from "./env-alias.ts";
 
 /**
  * E20 feed: the LOINC/RSNA Radiology Playbook from the Kiorly reference catalogue (contracts 1.70.0 RAD_LOINC_PLAYBOOK), the same signed snapshot feed
@@ -21,7 +20,7 @@ export interface FeedConn { baseUrl: string; key: string; secret: string; scheme
  * _SECRET, secret at least 32 characters); origin KIORLY_REFERENCE_FEED_URL, else that of KIORLY_FLAGS_URL. Nothing configured = null.
  */
 export function feedConn(raw: Record<string, string | undefined>): FeedConn | null {
-  const env = withKiorlyEnv(raw);
+  const env = raw;
   const pk = env.KIORLY_PRODUCT_KEY?.trim(), ps = env.KIORLY_PRODUCT_SECRET?.trim();
   const sk = env.KIORLY_REFERENCE_FEED_CLIENT_KEY?.trim(), ss = env.KIORLY_REFERENCE_FEED_CLIENT_SECRET?.trim();
   const cred = pk && ps ? { key: pk, secret: ps, scheme: "product-key" as const } : sk && ss && sk.length >= 8 && ss.length >= 32 ? { key: sk, secret: ss, scheme: "client" as const } : null;

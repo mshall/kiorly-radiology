@@ -196,18 +196,18 @@ test("configuration safety: no self-granted entitlements, locked flags need gate
   await rejectsCode(w.app.configHistory(who.reception(A.orgId), "retention"), "FORBIDDEN");
 });
 
-test("marketplace bypass attempts: closed switches and disconnected organisations reject KIOREX bookings; in-flight bookings survive disabling", async () => {
+test("marketplace bypass attempts: closed switches and disconnected organisations reject KIORLY bookings; in-flight bookings survive disabling", async () => {
   const s = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: true, label: "mk" });
   const d = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "mkoff" });
   const recep = who.reception(s.orgId), adm = who.admin(s.orgId);
   await w.app.setConfig(who.kiorly(s.orgId), "walk_in_modalities", ["US"], "policy");
   await w.app.setConfig(who.kiorly(d.orgId), "walk_in_modalities", ["US"], "policy");
-  const b1 = await w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("09"), channel: "KIOREX" });
+  const b1 = await w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("09"), channel: "KIORLY" });
   await w.app.bookingEvent(recep, b1.bookingId, "confirm", "c1");
-  await rejectsCode(w.app.createBooking(who.reception(d.orgId), { serviceId: d.usService, patientKey: d.patientKey, equipmentId: d.us, ...slot("09"), channel: "KIOREX" }), "MARKETPLACE_CLOSED");
+  await rejectsCode(w.app.createBooking(who.reception(d.orgId), { serviceId: d.usService, patientKey: d.patientKey, equipmentId: d.us, ...slot("09"), channel: "KIORLY" }), "MARKETPLACE_CLOSED");
   const off = await w.app.setMarketplaceSwitch(adm, "service", s.usService, false, "pause listing");
   assert.equal(off.inFlightBookingsKept, 1);
-  await rejectsCode(w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("11"), channel: "KIOREX" }), "MARKETPLACE_CLOSED");
+  await rejectsCode(w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("11"), channel: "KIORLY" }), "MARKETPLACE_CLOSED");
   // existing marketplace booking is untouched and still completes; direct bookings still work
   assert.equal((await w.app.bookingEvent(recep, b1.bookingId, "check_in", "ci1")).state, "CHECKED_IN");
   assert.ok((await w.app.createBooking(recep, { serviceId: s.usService, patientKey: s.patientKey, equipmentId: s.us, ...slot("12"), channel: "DIRECT" })).bookingId);

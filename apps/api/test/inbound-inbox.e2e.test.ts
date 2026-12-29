@@ -8,7 +8,7 @@ import { inboxApi, PermanentError } from "../src/inbox.ts";
 import type { Principal } from "../src/auth.ts";
 
 let w: World; let S: Site; let T: Site;
-const svc = (org: string): Principal => ({ userId: "kiorex-platform", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
+const svc = (org: string): Principal => ({ userId: "kiorly-marketplace", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
 const ops = (org: string): Principal => ({ ...who.admin(org), userId: "ops-1", permissions: ["radiology.inbox.replay", "radiology.view"] });
 const SRC = "clinic-7";
 const issued = (ref: string, version: number, extra: Record<string, unknown> = {}) => ({ eventId: randomUUID(), type: "RadiologyReferralIssued", aggregateType: "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:00:00.000Z",

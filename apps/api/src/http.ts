@@ -14,11 +14,11 @@ import { renderNotFound, renderPortal } from "./passport-portal/portal-render.ts
 import { publicQrUrl } from "./passport-portal/portal-profile.core.ts";
 import { pickLocale } from "./passport-portal/portal-strings.ts";
 import { WORKSPACE_HEADER, workspaceGateOn, workspaceStale } from "./workspace-gate.ts";
-import { activeFlagCache } from "./flag-snapshot-cache.ts";
+import { flagCacheMeta } from "./flag-snapshot-cache.ts";
 
-const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIOREX_UNAVAILABLE: 503, KIOREX_UNAUTHENTICATED: 502,
+const STATUS: Record<string, number> = { REPLY_NEEDS_REPHRASE: 422, REVIEW_NOT_FOUND: 404, PARTNER_ORG_MISMATCH: 403, KIORLY_UNAVAILABLE: 503, KIORLY_UNAUTHENTICATED: 502,
   WORKSPACE_STALE: 409, UNAUTHENTICATED: 401, FORBIDDEN: 403, NOT_STAFF: 403, ORG_CHOICE_REQUIRED: 409, PASSPORT_NOT_CONFIGURED: 503, PASSPORT_UNAVAILABLE: 503, DEPARTMENT_FORBIDDEN: 403, NOT_FOUND: 404, VERSION_CONFLICT: 409, SLOT_UNAVAILABLE: 409, ROOM_UNAVAILABLE: 409, DUPLICATE: 409, DUPLICATE_SUSPECTED: 409,
-  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
+  ALREADY_CLAIMED: 409, INVALID_TRANSITION: 409, TERMINAL_STATE: 409, SIGNED_IMMUTABLE: 409, MARKETPLACE_CLOSED: 409, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, INVALID_SIGNATURE: 401, COMMS_NOT_CONFIGURED: 503, KIORLY_NOT_CONFIGURED: 409, PACS_UNAVAILABLE: 503, UPLOAD_TYPE_REJECTED: 415, UPLOAD_SIZE: 413,
   PASSPORT_TOKEN_INVALID: 400, PASSPORT_TOKEN_EXPIRED: 410, PASSPORT_TOKEN_REPLAYED: 409, PASSPORT_TOKEN_REVOKED: 403, PASSPORT_WRONG_SCOPE: 403, PASSPORT_WRONG_PURPOSE: 403, PASSPORT_GRANT_REQUIRED: 403, PASSPORT_SUBJECT_UNAVAILABLE: 403,
   PASSPORT_APPROVAL_NOT_FOUND: 404, PASSPORT_DISABLED: 409, PASSPORT_NOT_AVAILABLE: 503, PASSPORT_RATE_LIMITED: 429, PASSPORT_UNREACHABLE: 503, PASSPORT_NOT_CONNECTED: 503, PASSPORT_REFUSED: 400, PASSPORT_REF_INVALID: 400, PASSPORT_REF_ALREADY_LINKED: 409,
   PACS_AUTH: 502, PACS_TIMEOUT: 504, PACS_TLS: 502, PACS_NOT_FOUND: 404, PACS_CONFIG: 422, FEATURE_DISABLED: 409, FOUR_EYES_REQUIRED: 403, CONTRAST_RADIOLOGIST_REQUIRED: 403, STRUCTURED_MODALITY_MISMATCH: 409, SLOT_TAKEN: 409, HOLD_EXPIRED: 409, HOLD_MISMATCH: 409, SLOT_NOT_BOOKABLE: 409, TEMPLATE_NOT_PUBLISHED: 409, IDENTITY_NOT_VERIFIED: 409, NO_CONTRACTED_PRICE: 409, INSURANCE_ILLEGAL_TRANSITION: 409, INSURANCE_REAL_PAYER_REFUSED: 403, INSURANCE_OVERPAYMENT: 409, LEGAL_REVIEW_REQUIRED: 409, ANSWER_REQUIRED: 400, SIGNATURE_REQUIRED: 400, GUARDIAN_REQUIRED: 400, CREDENTIAL_NOT_VERIFIABLE: 409, SECRETS_NOT_CONFIGURED: 503, SECRET_NOT_FOUND: 422, SECRET_REF_INVALID: 400, SECRET_VALUE_INVALID: 400,
@@ -60,7 +60,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
     const g = await app.opsGauges().catch(() => null); const lines = ["# TYPE rm_http_requests_total counter"];
     for (const [k, v] of [...counters].sort()) lines.push(`rm_http_requests_total{class="${k}"} ${v}`);
     if (g) for (const [k, v] of Object.entries(g)) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
-    const fm = activeFlagCache()?.meta(); // flag cache gauges: versions, ages and counts only
+    const fm = flagCacheMeta(); // flag cache gauges: versions, ages and counts only
     if (fm) for (const [k, v] of Object.entries({ flag_cache_age_seconds: fm.ageSeconds ?? -1, flag_cache_state_code: ["FRESH", "STALE", "EXPIRED", "COLD"].indexOf(fm.state), flag_cache_refresh_failed_total: fm.refreshFailed, flag_cache_consecutive_failures: fm.consecutiveFailures, flag_cache_stale_reads_total: fm.servedStaleReads })) lines.push(`# TYPE rm_${k} gauge`, `rm_${k} ${v}`);
     for (const [w, b] of Object.entries(requestStats.availabilityReport(stats, AVAILABILITY).alert.burn)) lines.push(`rm_slo_burn_rate{slo="${AVAILABILITY.name}",window="${w}"} ${Number.isFinite(b) ? b : 1e9}`);
     lines.push("rm_up 1"); return lines.join("\n") + "\n";
@@ -111,13 +111,9 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   add("PUT", "/v1/marketplace/:level/:id", ({ p, params, body }) => app.setMarketplaceSwitch(p, params[0] as any, params[1]!, body.enabled, body.reason));
   // Mode B: Connect to Kiorly (shared ADR-040 intake; kind RADIOLOGY)
   add("GET", "/v1/kiorly-connect", ({ p }) => app.kiorlyConnectGet(p));
-  add("GET", "/v1/kiorex-connect", ({ p }) => app.kiorlyConnectGet(p));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/kiorly-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));
-  add("POST", "/v1/kiorex-connect/terms", ({ p, body }) => app.kiorlyConnectAcceptTerms(p, String(body?.version ?? "")));  // legacy path, kept so an older web build keeps working
   add("PUT", "/v1/kiorly-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));
-  add("PUT", "/v1/kiorex-connect/payout", ({ p, body }) => app.kiorlyConnectSetPayout(p, body?.label));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/kiorly-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));
-  add("POST", "/v1/kiorex-connect/request", ({ p, body }) => app.kiorlyConnectRequest(p, { enrolmentCode: body?.enrolmentCode, contactEmail: body?.contactEmail }));  // legacy path, kept so an older web build keeps working
   add("POST", "/v1/patients/identity/match", ({ p, body }) => app.matchPatients(p, body));
   add("POST", "/v1/patients/identity/passport/redeem", ({ p, body }) => app.passportRedeem(p, String(body?.token ?? ""), body?.requestedFields));
   add("GET", "/v1/patients/identity/passport/approvals/:id", ({ p, params }) => app.passportApproval(p, decodeURIComponent(params[0]!)));
@@ -285,6 +281,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   add("GET", "/v1/analytics/turnaround", ({ p, query }) => app.turnaround(p, { from: query.get("from") ?? "", to: query.get("to") ?? "" }));
   add("GET", "/v1/finance/profitability", ({ p, query }) => app.financeProfitability(p, { by: query.get("by") ?? undefined, from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/finance/intelligence", ({ p, query }) => app.financeIntelligence(p, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
+  add("GET", "/v1/imaging/storage-overview", ({ p, query }) => app.imagingStorageOverview(p, { month: query.get("month") ?? undefined }));
   add("GET", "/v1/finance/intelligence/:metric", ({ p, params, query }) => app.financeDrilldown(p, params[0]!, { from: query.get("from") ?? undefined, to: query.get("to") ?? undefined }));
   add("GET", "/v1/command-center", ({ p }) => app.commandCenter(p));
   add("PUT", "/v1/accounting/cutover", ({ p, body }) => app.setCutover(p, body));
@@ -344,7 +341,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
   }
   add("GET", "/v1/schedule", ({ p, query }) => app.daySchedule(p, query.get("date") ?? ""));
   add("GET", "/v1/finance/summary", ({ p }) => app.financeSummary(p));
-  add("GET", "/v1/ops/flag-cache", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only"); return activeFlagCache()?.meta() ?? { state: "UNMANAGED" }; });
+  add("GET", "/v1/ops/flag-cache", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only"); return flagCacheMeta() ?? { state: "UNMANAGED" }; });
   add("GET", "/v1/ops/slo", async ({ p }) => { if (p.role !== "KIORLY_ADMIN") throw new DomainError("FORBIDDEN", "platform operations only: the figures cover every tenant served by this process"); return sloReport(); });
   add("POST", "/v1/inbound/events", ({ p, body }) => app.deliverInbound(p, body));
   add("GET", "/v1/inbound/events", ({ p, query }) => app.listInbound(p, query.get("state") ?? undefined));
@@ -449,7 +446,7 @@ export function buildServer(app: App, tokens: TokenService, opts: { db?: Db; sta
     const o = await app.openShare(String(body?.token ?? ""), "json"); return JSON.parse(o.body.toString());
   }, false);
   // ADR-101 hub status callback: authenticated by the hub's signature over the raw body (no user token), de-duplicated on the event id
-  add("POST", "/api/v1/webhooks/kiorex/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
+  add("POST", "/api/v1/webhooks/kiorly/communications", ({ raw, headers }) => app.receiveCommsStatus(raw, headers), false);
   // G-XP-01 partner API for Kiorly (contracts 1.35.0): no user token; each handler verifies the Passport client-credentials token itself. Errors use the contract shape {code, message}.
   const PARTNER_STATUS: Record<string, number> = { SLOT_TAKEN: 409, HOLD_EXPIRED: 409, HOLD_MISMATCH: 409, SLOT_NOT_BOOKABLE: 409, UNAUTHENTICATED: 401, FORBIDDEN_SCOPE: 403, FEATURE_DISABLED: 403, PARTNER_API_NOT_CONFIGURED: 503, NOT_FOUND: 404, SLOT_UNAVAILABLE: 409, REFERRAL_REQUIRED: 403, REFERRAL_NOT_VALID: 422, REFERRAL_WITHDRAWN: 409, PATIENT_NOT_LINKED: 409, MARKETPLACE_CLOSED: 409, NOT_CANCELLABLE: 409, INVALID_INPUT: 400 };
   const partner = (fn: (ctx: { body: any; params: string[]; query: URLSearchParams; auth: string | undefined }) => Promise<unknown>) => async ({ body, params, query, headers }: any) => {

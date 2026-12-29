@@ -115,14 +115,14 @@ test("audit chain: the shared adapter seals with the real engine, verifies, catc
 // ---------------------------------------------------------------------------------------------------------------- outbox emit with contracts 1.56.0
 const contracts = createRequire(import.meta.url)("@kiorly/contracts");
 test("outbox emit: strict contract check, queued only when connected and routed, local otherwise, idempotent insert, no SQL injection through the conflict target", async () => {
-  const rows: unknown[][] = []; let kiorex = "CONNECTED";
-  const c: SqlClient = { async query(sql: string, p: unknown[] = []) { if (sql.startsWith("select kiorex")) return res([{ kiorex }]); if (sql.startsWith("insert into outbox")) { rows.push([sql, ...p]); return res([]); } throw new Error(sql); } };
+  const rows: unknown[][] = []; let kiorly = "CONNECTED";
+  const c: SqlClient = { async query(sql: string, p: unknown[] = []) { if (sql.startsWith("select kiorly")) return res([{ kiorly }]); if (sql.startsWith("insert into outbox")) { rows.push([sql, ...p]); return res([]); } throw new Error(sql); } };
   const port = contractPortFrom(contracts);
   const ev = { eventId: "ev1", name: "FormSubmitted", occurredAt: "2027-03-01T08:00:00.000Z", tenantId: "org_1", idempotencyKey: "form:s1", payload: { submissionId: "s1", product: "DENTAL", orgRef: "org_1", templateRef: "tpl", templateVersion: 1, kind: "INTAKE", channel: "KIOSK", patientRef: "pt_1", answersSha256: "a".repeat(64), submittedAt: "2027-03-01T08:00:00.000Z" } };
   const o = { aggregates: VERTICAL_AGGREGATES, contract: port, routed: new Set(["FormSubmitted"]), strict: true };
   assert.equal(await emitOutboxEvent(c, ev, o), "PENDING");
-  kiorex = "STANDALONE"; assert.equal(await emitOutboxEvent(c, ev, o), "LOCAL_ONLY");
-  kiorex = "CONNECTED"; assert.equal(await emitOutboxEvent(c, ev, { ...o, routed: new Set() }), "LOCAL_ONLY");
+  kiorly = "STANDALONE"; assert.equal(await emitOutboxEvent(c, ev, o), "LOCAL_ONLY");
+  kiorly = "CONNECTED"; assert.equal(await emitOutboxEvent(c, ev, { ...o, routed: new Set() }), "LOCAL_ONLY");
   assert.equal(await emitOutboxEvent(c, ev, { ...o, keepLocal: () => true }), "LOCAL_ONLY");
   assert.match(String(rows[0]![0]), /on conflict \(org_id, idempotency_key\) do nothing/); assert.deepEqual(rows[0]!.slice(1, 3), ["org_1", "form:s1"]);
   await assert.rejects(emitOutboxEvent(c, { ...ev, payload: { ...ev.payload, answersSha256: "nope" } }, o), /CONTRACT_INVALID FormSubmitted/);

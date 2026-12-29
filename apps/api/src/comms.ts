@@ -59,7 +59,7 @@ export async function buildRequest(c: Tx, orgId: string, i: SendIn, dryRun: bool
   const patientKey = i.recipientUserId.startsWith("pt-") ? i.recipientUserId.slice(3) : null;
   let recipient: commsClient.CommsRequest["recipient"];
   if (patientKey) {
-    const ref = (await c.query("select kiorex_passport_ref from patients where patient_key=$1", [patientKey])).rows[0]?.kiorex_passport_ref as string | undefined;
+    const ref = (await c.query("select kiorly_passport_ref from patients where patient_key=$1", [patientKey])).rows[0]?.kiorly_passport_ref as string | undefined;
     if (!ref) return { req: null, reason: "RECIPIENT_UNREACHABLE" };
     recipient = { ref: patientKey, kind: "PATIENT", subjectRef: ref };
   } else {
@@ -111,7 +111,7 @@ export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: 
     };
   }
   /**
-   * Hub status callback (`POST /api/v1/webhooks/kiorex/communications`): signature over the raw body with the current or previous secret, de-duplicated on the event id,
+   * Hub status callback (`POST /api/v1/webhooks/kiorly/communications`): signature over the raw body with the current or previous secret, de-duplicated on the event id,
    * final status recorded on the outbox row, dead push devices revoked, opt-outs audited (Radiology messages are transactional or safety; it keeps no marketing list).
    */
   async function receiveCommsStatus(rawBody: string, headers: Record<string, string | string[] | undefined>) {
@@ -128,7 +128,7 @@ export function commsApi(d: { db: Db; now: () => string; commsCallbackSecrets?: 
         if (dead.length) await c.query("update push_devices set revoked_at=now() where org_id=$1 and id = any($2) and revoked_at is null", [orgId, dead]);
         (ev as { devicesRevoked?: number }).devicesRevoked = dead.length;
       },
-      audit: (c, orgId, ev) => audit(c, orgId, "kiorex-comms", `COMMS_${ev.type.replace("Communication", "").toUpperCase()}`, "communication", String(ev.data.communicationId ?? ev.data.idempotencyKey ?? ev.eventId), { devicesRevoked: (ev as { devicesRevoked?: number }).devicesRevoked ?? 0 }),
+      audit: (c, orgId, ev) => audit(c, orgId, "kiorly-comms", `COMMS_${ev.type.replace("Communication", "").toUpperCase()}`, "communication", String(ev.data.communicationId ?? ev.data.idempotencyKey ?? ev.eventId), { devicesRevoked: (ev as { devicesRevoked?: number }).devicesRevoked ?? 0 }),
     });
   }
   return { hubRouted, receiveCommsStatus, commsStore: store, commsMode: (orgId: string) => commsModeOf(db, orgId) };

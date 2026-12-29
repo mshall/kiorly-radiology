@@ -32,7 +32,7 @@ test("an unknown market fails closed in the engine; the view then shows no advic
 /** The deleted local mapping, kept here only as the parity reference (test file, not product code). */
 function legacyRadiologyPolicy(marketplaceIntent: boolean, termsAccepted: boolean) {
   const pack = providerOnboarding.EGYPT_POLICY_PACK_V1;
-  const operatingMode: providerOnboarding.OperatingMode = marketplaceIntent ? "KIOREX_MARKETPLACE" : "KIORLY_STANDALONE";
+  const operatingMode: providerOnboarding.OperatingMode = marketplaceIntent ? "KIORLY_MARKETPLACE" : "KIORLY_STANDALONE";
   const organizationType: providerOnboarding.OrganizationType = "SINGLE_BRANCH";
   const req = providerOnboarding.requirementsFor(pack, { verticals: ["RADIOLOGY"], organizationType, operatingMode });
   const draft = providerOnboarding.seedRequiredTasks({ applicationId: "radiology-connect", countryCode: "EG", verticals: ["RADIOLOGY"], organizationType, operatingMode, status: "CONFIGURATION_IN_PROGRESS", verificationMode: "FIXTURE",

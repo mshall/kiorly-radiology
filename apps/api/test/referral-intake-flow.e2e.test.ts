@@ -8,8 +8,8 @@ import type { World, Site } from "./helpers.ts";
 import type { Principal } from "../src/auth.ts";
 
 let w: World; let S: Site;
-const SRC = "kiorex";
-const svc = (org: string): Principal => ({ userId: "kiorex-platform", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
+const SRC = "kiorly";
+const svc = (org: string): Principal => ({ userId: "kiorly-marketplace", orgId: org, role: "SERVICE", permissions: ["radiology.inbox.deliver"], departmentIds: "*" });
 const env = (type: string, ref: string, data: Record<string, unknown>) => ({ eventId: randomUUID(), type, aggregateType: type.startsWith("Patient") ? "PatientConsent" : "RadiologyReferral", aggregateId: ref, occurredAt: "2027-01-10T08:00:00.000Z", data });
 const issued = (ref: string, v: number, patientRef = "pt-ext-1") => env("RadiologyReferralIssued", ref, { referralId: v === 1 ? ref : `${ref}:v${v}`, clinicId: "clinic-9", patientRef, version: v, modality: "CT", priority: "ROUTINE", issuedAt: "2027-01-10T08:00:00.000Z", validUntil: "2027-02-10T08:00:00.000Z", digestSha256: "b".repeat(64), trustLevel: "PLATFORM_ATTESTED", consentToken: `ct-${ref}-${v}` });
 const cancelled = (ref: string, v: number) => env("RadiologyReferralCancelled", ref, { referralId: ref, clinicId: "clinic-9", patientRef: "pt-ext-1", version: v, reasonCode: "CLINICAL_CHANGE", cancelledAt: "2027-01-10T09:00:00.000Z" });
@@ -75,7 +75,7 @@ test("consent revocation: announced referrals for that patient stop (CONSENT_REV
   const link = await w.app.issueReferrerPortalLink(who.reception(S.orgId), accepted5.referralId, { consentRef: "patient-consent-synthetic-rev", days: 30 });
   assert.equal((await w.app.openReferrerPortal(S.orgId, link.linkId, link.secret)).state, "ACCEPTED", "the link opens while the patient's consent stands");
   // a share of a released report for a patient linked to that Kiorly reference is revoked
-  await w.db.system((c) => c.query("update patients set kiore\u0078_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp_rev_1' where org_id=$1 and patient_key=$2", [S.orgId, S.patientKey]));
   await w.db.system(async (c) => {
     await c.query("insert into bookings(id,org_id,branch_id,department_id,service_id,modality,patient_key,state,state_version) values('bk-cr4',$1,$2,$3,$4,'CT',$5,'COMPLETED',0)", [S.orgId, S.branchId, S.deptId, S.ctService, S.patientKey]);
     await c.query("insert into exams(id,org_id,branch_id,department_id,booking_id,patient_key,modality,accession,state,state_version,applied_keys,history) values('ex-cr4',$1,$2,$3,'bk-cr4',$4,'CT','ACC-CR4','REPORTED',0,'[]','[]')", [S.orgId, S.branchId, S.deptId, S.patientKey]);

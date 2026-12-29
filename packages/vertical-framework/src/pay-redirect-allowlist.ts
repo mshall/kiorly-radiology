@@ -5,7 +5,7 @@
  * Production: anything else is refused (the caller shows no link and logs the host, never the query). Outside production with no list set, any https host and
  * localhost pass, so local and mock gateways keep working. Pure; the same rule is in every product (Kiorly, Clinic, Pharmacy, Lab; here for Radiology and Dental).
  */
-export const PAY_REDIRECT_ENV_KEYS = ["KIORLY_PAY_URL", "KIOREX_PAY_URL"] as const;
+export const PAY_REDIRECT_ENV_KEYS = ["KIORLY_PAY_URL", "KIORLY_PAY_URL"] as const;
 
 const hostOf = (u: string | undefined) => { try { return u ? new URL(u).hostname.toLowerCase() : null; } catch { return null; } };
 const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\]|.+\.localhost)$/;

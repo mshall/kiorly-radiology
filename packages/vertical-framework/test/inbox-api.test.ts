@@ -45,22 +45,22 @@ const ev = (id: string, data: Record<string, unknown> = { n: 1 }): InboundEnvelo
 
 test("deliver: service identity and the delivery port (a partner-relay permission counts), envelope checks, flag; applied once, redelivery is a duplicate", async () => {
   const w = world();
-  await assert.rejects(w.api.deliverInbound({ ...svc(), role: "STAFF" }, { source: "kiorex", event: ev("e1") }), (e: DomainError) => e.code === "FORBIDDEN");
-  await assert.rejects(w.api.deliverInbound(svc([]), { source: "kiorex", event: ev("e1") }), (e: DomainError) => e.code === "FORBIDDEN");
+  await assert.rejects(w.api.deliverInbound({ ...svc(), role: "STAFF" }, { source: "kiorly", event: ev("e1") }), (e: DomainError) => e.code === "FORBIDDEN");
+  await assert.rejects(w.api.deliverInbound(svc([]), { source: "kiorly", event: ev("e1") }), (e: DomainError) => e.code === "FORBIDDEN");
   await assert.rejects(w.api.deliverInbound(svc(), { source: "bad source!", event: ev("e1") }), (e: DomainError) => e.code === "INVALID_INPUT");
-  await assert.rejects(w.api.deliverInbound(svc(), { source: "kiorex", event: { ...ev("e1"), data: [] } }), (e: DomainError) => e.code === "INVALID_INPUT");
-  assert.equal((await w.api.deliverInbound(svc(["x.partner.inbox"]), { source: "kiorex", event: ev("e1") })).outcome, "APPLIED");
-  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorex", event: ev("e1") })).outcome, "DUPLICATE");
+  await assert.rejects(w.api.deliverInbound(svc(), { source: "kiorly", event: { ...ev("e1"), data: [] } }), (e: DomainError) => e.code === "INVALID_INPUT");
+  assert.equal((await w.api.deliverInbound(svc(["x.partner.inbox"]), { source: "kiorly", event: ev("e1") })).outcome, "APPLIED");
+  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorly", event: ev("e1") })).outcome, "DUPLICATE");
   assert.equal(w.effects.length, 1);
-  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorex", event: { ...ev("e2"), type: "Unknown" } })).outcome, "IGNORED_NO_CONSUMER");
-  const off = world({ flag: false }); await assert.rejects(off.api.deliverInbound(svc(), { source: "kiorex", event: ev("e1") }), (e: DomainError) => e.code === "FEATURE_DISABLED" && e.details?.key === "x.inbound_inbox");
+  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorly", event: { ...ev("e2"), type: "Unknown" } })).outcome, "IGNORED_NO_CONSUMER");
+  const off = world({ flag: false }); await assert.rejects(off.api.deliverInbound(svc(), { source: "kiorly", event: ev("e1") }), (e: DomainError) => e.code === "FEATURE_DISABLED" && e.details?.key === "x.inbound_inbox");
 });
 
 test("stored payload is redacted (the consent token is kept only as a hash); a malformed event is dead at once; replay needs names and a reason, is audited, skips non-dead events", async () => {
   const w = world();
-  await w.api.deliverInbound(svc(), { source: "kiorex", event: ev("e3", { consentToken: "secret-token-value" }) });
+  await w.api.deliverInbound(svc(), { source: "kiorly", event: ev("e3", { consentToken: "secret-token-value" }) });
   assert.ok(!JSON.stringify(w.rows).includes("secret-token-value")); assert.ok(JSON.stringify(w.rows).includes(`sha:${createHash("sha256").update("secret-token-value").digest("hex")}`));
-  w.set.malformed(true); assert.equal((await w.api.deliverInbound(svc(), { source: "kiorex", event: ev("e4") })).outcome, "DEAD_LETTERED"); w.set.malformed(false);
+  w.set.malformed(true); assert.equal((await w.api.deliverInbound(svc(), { source: "kiorly", event: ev("e4") })).outcome, "DEAD_LETTERED"); w.set.malformed(false);
   const ops = { orgId: "org-a", userId: "ops-1", role: "STAFF", perms: ["x.inbox.replay"] };
   await assert.rejects(w.api.replayInbound({ ...ops, perms: [] }, { eventIds: ["e4"], reason: "fixed" }), (e: DomainError) => e.code === "FORBIDDEN");
   await assert.rejects(w.api.replayInbound(ops, { eventIds: [], reason: "fixed" }), (e: DomainError) => e.code === "INVALID_INPUT");
@@ -73,7 +73,7 @@ test("stored payload is redacted (the consent token is kept only as a hash); a m
 
 test("a transient failure is retried by the tick and then applied", async () => {
   const w = world(); w.set.failOnce();
-  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorex", event: ev("e5") })).outcome, "RETRY_SCHEDULED");
+  assert.equal((await w.api.deliverInbound(svc(), { source: "kiorly", event: ev("e5") })).outcome, "RETRY_SCHEDULED");
   assert.deepEqual(await w.api.inboxTick(), { retried: 1, applied: 1, dead: 0 });
   assert.equal(w.effects.length, 1);
 });

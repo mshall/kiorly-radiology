@@ -8,7 +8,7 @@ import { buildSite, createWorld, rejectsCode, who } from "./helpers.ts";
 import type { World, Site } from "./helpers.ts";
 
 let S_BRANCH = ""; const BRANCH = () => S_BRANCH;
-const SECRET = "kiorex-webhook-secret-0123456789abc"; let w: World; let S: Site; const calls: { path: string; org: string; ok: boolean; body?: string }[] = [];
+const SECRET = "kiorly-webhook-secret-0123456789abc"; let w: World; let S: Site; const calls: { path: string; org: string; ok: boolean; body?: string }[] = [];
 const fake = (async (url: string, init: any) => {
   const u = new URL(url); const ok = verifyKiorlyRequest({ headers: init.headers, method: init.method, path: u.pathname, ...(init.body ? { body: init.body } : {}), secret: SECRET }).ok;
   calls.push({ path: u.pathname + u.search, org: init.headers["X-Kiorly-Org-Ref"], ok, body: init.body });
@@ -18,7 +18,7 @@ const fake = (async (url: string, init: any) => {
   if (/stupid/i.test(text)) return new Response(JSON.stringify({ code: "REPLY_NEEDS_REPHRASE", categories: ["insult"] }), { status: 422 });
   return new Response(JSON.stringify({ id: "rv_1", reply: { text, at: "2027-01-13T09:00:00Z" } }));
 }) as typeof fetch;
-before(async () => { w = await createWorld(() => ({ kiorexReviews: { baseUrl: "https://api.kiorex.test", clientKey: "kx_rad_webhook", secret: SECRET, fetch: fake } }) as never); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rvw" }); S_BRANCH = S.branchId; });
+before(async () => { w = await createWorld(() => ({ kiorlyReviews: { baseUrl: "https://api.kiorly.test", clientKey: "kx_rad_webhook", secret: SECRET, fetch: fake } }) as never); S = await buildSite(w, { structure: "INDEPENDENT_ORGANIZATION", connected: false, label: "rvw" }); S_BRANCH = S.branchId; });
 after(async () => { await w?.close(); });
 
 test("the manager lists and replies, signed for this centre; the reply is audited by review id only; Kiorly refusals keep their codes", async () => {

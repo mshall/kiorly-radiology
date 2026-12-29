@@ -5,12 +5,11 @@
  *  - RM_MODE=production: real secrets of real strength, HTTPS public URL, no mock Drive, no mock Passport, no loopback PACS exemption; provider families with
  *    no sandbox or live adapter fail closed (src/providers.ts), never the simulated fixture.
  */
-import { withKiorlyEnv } from "./env-alias.ts";
 export type RadiologyMode = "simulated" | "production";
 export interface RadiologyConfig { mode: RadiologyMode; kxEnv: string }
 
 export function loadRadiologyConfig(raw: NodeJS.ProcessEnv): RadiologyConfig {
-  const env = withKiorlyEnv(raw);
+  const env = raw;
   const problems: string[] = [];
   const mode = env.RM_MODE;
   if (mode !== "simulated" && mode !== "production") problems.push("RM_MODE must be simulated (local development, in-process simulators) or production (no simulators; unconfigured dependencies fail closed)");

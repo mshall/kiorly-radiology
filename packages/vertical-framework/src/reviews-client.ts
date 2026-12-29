@@ -1,5 +1,5 @@
 /**
- * KVF 1.11: provider replies to Kiorly patient reviews, from the product (kiorex-platform 3c397cce, tag "partner" of the Kiorly API: GET
+ * KVF 1.11: provider replies to Kiorly patient reviews, from the product (kiorly-marketplace 3c397cce, tag "partner" of the Kiorly API: GET
  * /api/v1/vertical/reviews and PUT /api/v1/vertical/reviews/{id}/reply). Signed with the marketplace HMAC by the product's signer (KVF imports no
  * contracts code), with X-Kiorly-Org-Ref = the organisation the staff member acts for. One reply per review, editable (last write wins); Kiorly strips
  * personal data, refuses offensive wording (REPLY_NEEDS_REPHRASE) and audits every create and edit. Nothing about the patient is kept by the product:
@@ -7,8 +7,8 @@
  */
 import { DomainError } from "./errors.ts";
 
-export interface KiorexReview { id: string; providerType: string; providerRef: string; overall: number; dimensions: Record<string, number>; tags: string[]; comment: string | null; commentPending: boolean; author: string | null; createdAt: string; reply: { text: string; at: string } | null }
-export interface ReviewPage { page: number; total: number; items: KiorexReview[] }
+export interface KiorlyReview { id: string; providerType: string; providerRef: string; overall: number; dimensions: Record<string, number>; tags: string[]; comment: string | null; commentPending: boolean; author: string | null; createdAt: string; reply: { text: string; at: string } | null }
+export interface ReviewPage { page: number; total: number; items: KiorlyReview[] }
 export interface ReviewsClientConfig {
   /** Kiorly API origin, e.g. https://api.test.kiorly.com (no trailing slash). */
   baseUrl: string;
@@ -17,7 +17,7 @@ export interface ReviewsClientConfig {
   fetch?: typeof fetch;
   timeoutMs?: number;
 }
-const CODES: Record<number, string> = { 401: "KIOREX_UNAUTHENTICATED", 403: "FORBIDDEN", 404: "REVIEW_NOT_FOUND", 409: "CONFLICT", 422: "INVALID_INPUT", 429: "RATE_LIMITED" };
+const CODES: Record<number, string> = { 401: "KIORLY_UNAUTHENTICATED", 403: "FORBIDDEN", 404: "REVIEW_NOT_FOUND", 409: "CONFLICT", 422: "INVALID_INPUT", 429: "RATE_LIMITED" };
 const ID = /^[A-Za-z0-9_.:-]{1,128}$/;
 
 export function reviewsClient(cfg: ReviewsClientConfig | null) {
@@ -28,10 +28,10 @@ export function reviewsClient(cfg: ReviewsClientConfig | null) {
     const headers = { "content-type": "application/json", accept: "application/json", ...c.sign({ method, path, ...(raw ? { body: raw } : {}) }), "X-Kiorly-Org-Ref": orgRef };
     let res: Response;
     try { res = await (c.fetch ?? fetch)(`${c.baseUrl}${pathAndQuery}`, { method, headers, ...(raw ? { body: raw } : {}), signal: AbortSignal.timeout(c.timeoutMs ?? 10_000) }); }
-    catch { throw new DomainError("KIOREX_UNAVAILABLE", "Kiorly could not be reached"); }
+    catch { throw new DomainError("KIORLY_UNAVAILABLE", "Kiorly could not be reached"); }
     const json = await res.json().catch(() => ({})) as Record<string, unknown>;
     if (res.ok) return json as T;
-    const code = typeof json.code === "string" && /^[A-Z0-9_]{1,60}$/.test(json.code) ? json.code : CODES[res.status] ?? "KIOREX_UNAVAILABLE";
+    const code = typeof json.code === "string" && /^[A-Z0-9_]{1,60}$/.test(json.code) ? json.code : CODES[res.status] ?? "KIORLY_UNAVAILABLE";
     const cats = Array.isArray(json.categories) ? (json.categories as unknown[]).filter((x): x is string => typeof x === "string").slice(0, 10) : undefined;
     throw new DomainError(code, `Kiorly answered ${res.status} (${code})`, cats ? { categories: cats } : undefined);
   }

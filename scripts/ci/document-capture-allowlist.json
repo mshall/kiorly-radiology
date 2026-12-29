@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "note": "One entry per file, exact per-signal counts, generated from the current tree for W583-D2 (Document Capture fitness rule adoption, Kiorly Radiology). Rows are only ever removed or lowered. Rules: Clinic _docs/document-capture/FITNESS_RULE.md; inventory row: Clinic _docs/document-capture/INVENTORY.md (RD-01).",
+  "entries": [
+    {"id":"RD-01","file":"apps/web/public/ris-ui.js","signals":{"FILE_INPUT":1},"class":"DICOM_IMAGING","owner":"DC-10","expiry":null,"expiryRef":"exempt: RD-01 manual radiology study upload into the archive for sites without machine integration or during an archive outage (accept .dcm,application/dicom,application/pdf,image/jpeg,image/png); the bytes are SHA-256 hashed and forwarded unchanged to /v1/exams/:id/upload, import only, never transformed"}
+  ]
+}

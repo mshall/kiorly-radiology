@@ -8,21 +8,25 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import vm from "node:vm";
-import ts from "typescript";
+import { createRequire } from "node:module";
+// TypeScript 7 (the compiler) has no JS API; this test parses the web sources with the TypeScript 6 API kept in the dev-only workspace tools/ts-api.
+type TsApi = typeof import("../../../tools/ts-api/node_modules/typescript/lib/typescript.js");
+const ts = createRequire(import.meta.url)("../../../tools/ts-api/node_modules/typescript") as TsApi;
+type TsNode = import("../../../tools/ts-api/node_modules/typescript/lib/typescript.js").Node;
 import { buildCoverageRows, localeSupportFromFlags, DEFAULT_SUPPORT, formatMinorUnits, parseFormattedMinorUnits, placeholdersOf } from "@kiorly/contracts/i18n";
 import { labelsFor, sealedHtml } from "../src/sealed-document.ts";
 import { SEALED_ES, SEALED_FR } from "../src/sealed-labels-i18n.ts";
 
 const WEB = join(import.meta.dirname, "../../web/public");
 const read = (f: string) => readFileSync(join(WEB, f), "utf8");
-const lit = (n: ts.Node, src: string) => vm.runInNewContext(`(${src.slice(n.getStart(), n.end)})`) as Record<string, string>;
+const lit = (n: TsNode, src: string) => vm.runInNewContext(`(${src.slice(n.getStart(), n.end)})`) as Record<string, string>;
 type Cat = Record<string, { en: Record<string, string>; ar: Record<string, string> }>;
 
 /** The Arabic and English dictionaries exactly as the web files define them (the fr/es catalogues must cover precisely these keys). */
 function sourceCatalogues(): Cat {
   const out: Cat = {};
   const add = (s: string, l: "en" | "ar", o: Record<string, string>) => { out[s] ??= { en: {}, ar: {} }; Object.assign(out[s]![l], o); };
-  const scan = (file: string, visit: (n: ts.Node, src: string) => void) => { const src = read(file); const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true); const w = (n: ts.Node) => { visit(n, src); ts.forEachChild(n, w); }; w(sf); };
+  const scan = (file: string, visit: (n: TsNode, src: string) => void) => { const src = read(file); const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true); const w = (n: TsNode) => { visit(n, src); ts.forEachChild(n, w); }; w(sf); };
   scan("app.js", (n, src) => {
     if (ts.isCallExpression(n) && n.expression.getText() === "Object.assign" && /^T\.(en|ar)$/.test(n.arguments[0]!.getText()) && n.arguments[1] && ts.isObjectLiteralExpression(n.arguments[1])) add("app", n.arguments[0]!.getText().slice(2) as "en" | "ar", lit(n.arguments[1], src));
     if (ts.isVariableDeclaration(n) && n.name.getText() === "T" && n.initializer && ts.isObjectLiteralExpression(n.initializer)) { const o = lit(n.initializer, src) as unknown as { en: Record<string, string>; ar: Record<string, string> }; add("app", "en", o.en); add("app", "ar", o.ar); }
@@ -40,8 +44,8 @@ const CAT = await import(pathToFileURL(join(WEB, "i18n/catalog-fr.js")).href) as
 const CAT_ES = await import(pathToFileURL(join(WEB, "i18n/catalog-es.js")).href) as { ES: Record<string, Record<string, string>>; HELD_ES: string[]; REVIEW_STATUS: string };
 const SRC = sourceCatalogues();
 
-test("the Arabic and English dictionaries are unchanged by this work (hash pinned from origin/main of 16 Dec 2026)", () => {
-  assert.equal(sha(canonical(SRC)), "18f6ac301f775e99491a43aa402abce6f589112c2b13d36d3269e7718dfe15ab");
+test("the Arabic and English dictionaries are unchanged by this work (hash pinned from origin/main of 16 Dec 2026, re-pinned 20 Dec 2026 for the legacy-brand rename (text only); re-pinned 23 Dec 2026 for the one added key myWebsite; re-pinned 24 Dec 2026 for the 13 Guides workspace keys help*, W-KFB)", () => {
+  assert.equal(sha(canonical(SRC)), "c507a6f784f5efd552565fbc8515317d874900508479200f5950857621e71503");
 });
 
 test("coverage matrix L01: French and Spanish cover every key of every surface, no blank, no placeholder or plural gap", () => {

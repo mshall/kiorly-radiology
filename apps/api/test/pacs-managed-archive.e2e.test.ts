@@ -19,7 +19,7 @@ const env = { KX_SECRET_ORTHANC_USER: "kx", KX_SECRET_ORTHANC_PASS: PW };
 const FLAGS = ["radiology.enabled", "radiology.marketplace", "radiology.pacs.dicomweb", "radiology.partner_api"];
 
 // a stand-in Passport for the Kiorly read-through (real RS256 tokens, JWKS served in process)
-const ISS = "https://passport.test", CLIENT = "kiorex-platform-service";
+const ISS = "https://passport.test", CLIENT = "kiorly-marketplace-service";
 const kp = generateKeyPairSync("rsa", { modulusLength: 2048 }); const jwk = { ...kp.publicKey.export({ format: "jwk" }), kid: "k1", alg: "RS256", use: "sig" };
 const fakeFetch = (async (url: string) => { if (url !== `${ISS}/jwks`) throw new Error("down"); return new Response(JSON.stringify({ keys: [jwk] }), { status: 200 }); }) as unknown as typeof fetch;
 const b64u = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
@@ -69,7 +69,7 @@ const archiveDelete = async (studyUid: string) => {
 
 t("modality C-STORE -> background index -> report -> release -> patient and Kiorly read-through; every view audited once; objects are encrypted in the bucket", async () => {
   await enable(A); await connect(A);
-  await w.db.system((c) => c.query("update patients set kiorex_passport_ref='kxp-managed-1' where org_id=$1 and patient_key=$2", [A.orgId, A.patientKey]));
+  await w.db.system((c) => c.query("update patients set kiorly_passport_ref='kxp-managed-1' where org_id=$1 and patient_key=$2", [A.orgId, A.patientKey]));
   const f = await fullFlow(w, A, { hh: "09", until: "acquired" }); const studyUid = newUid();
   const ident = { studyInstanceUid: studyUid, accessionNumber: await acc(f.examId), patientId: A.patientKey, patientName: PHI.name, studyDateTime: "2027-01-11T09:00:00Z" };
   const ct = buildSyntheticCt(ident);

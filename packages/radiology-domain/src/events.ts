@@ -16,7 +16,7 @@ export const RADIOLOGY_EVENTS = {
   RadiologyReportSigned: ["reportId", "versionNo", "organizationId", "contentHash"],
   RadiologyReportAmended: ["reportId", "versionNo", "supersedesVersionNo", "organizationId"],
   RadiologyReportReleased: ["reportId", "versionNo", "organizationId", "patientKey"],
-  // Name and fields match the published contract kiorex-contracts RadiologyCriticalFindingEscalated (ADR-096 G-07).
+  // Name and fields match the published contract kiorly-contracts RadiologyCriticalFindingEscalated (ADR-096 G-07).
   RadiologyCriticalFindingEscalated: ["findingId", "reportId", "organizationId", "toLevel", "escalatedAt"],
   RadiologyChargeCaptured: ["examId", "organizationId", "serviceCode", "amountMinor"],
   RadiologyReportShared: ["reportId", "versionNo", "organizationId", "audience"],
