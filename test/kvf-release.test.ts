@@ -10,9 +10,9 @@ test("vertical-framework pins typescript to an exact version", () => {
   assert.match(pkg.devDependencies?.typescript ?? "", /^\d+\.\d+\.\d+$/);
 });
 
-test("vertical-framework is past 2.0.0 (2.0.0 is the published tarball of commit 113f773; later source needs a new version)", () => {
+test("vertical-framework is past 2.1.0 (2.0.0 is the published tarball of commit 113f773; 2.0.1 was never published; 2.1.0 is on main; later source needs a new version)", () => {
   const [maj, min, pat] = pkg.version.split(".").map(Number) as [number, number, number];
-  assert.ok(maj > 2 || (maj === 2 && (min > 0 || pat > 0)), `version ${pkg.version} would re-use 2.0.0 for changed content`);
+  assert.ok(maj > 2 || (maj === 2 && (min > 1 || (min === 1 && pat > 0))), `version ${pkg.version} would re-use 2.0.0, 2.0.1 or 2.1.0 for changed content`);
 });
 
 test("two packs of the same source are byte-identical", () => {
